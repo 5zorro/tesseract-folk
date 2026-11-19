@@ -265,6 +265,8 @@ class Config:
     walk_to_shift: bool = True            # walk late workers in until they first arrive (off = no walk at all)
     wage_rule: str = "clean"              # "clean": O1's wage into the hands after a clean shift;
                                           # "meal": wage x (ticks at the post / shift_length), eaten at its end
+    meal_breaks: int = 1                  # "meal": meals per shift, evenly spaced, the last at its end (5zorro,
+                                          # 2026-11-19); each pays for the ticks at the post since the last
     post_layout: str = "random"           # "random" (keyed cells) or "ring" (evenly on a circle, axes 0-1)
     # Outhouses (5zorro, 2026-11-19): one beside each post (its cell + 1 on axis 0).
     # A worker is walked there just in time (when the ticks until its bowel

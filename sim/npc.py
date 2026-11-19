@@ -199,7 +199,7 @@ class NPC:
     # Config.n_posts (occupations, O1): the post held (-1 = none), being walked
     # there by the fallback, ticks of the frazzled debuff left, reached the post
     # this shift, and this shift worked cleanly so far (on time, never walked).
-    # O2: ticks within reach of the post this shift (the meal wage's share).
+    # O2: ticks within reach of the post since the last meal (the meal wage's share).
     post: int = -1
     walking: bool = False
     frazzled: int = 0

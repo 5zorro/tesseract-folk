@@ -55,7 +55,7 @@ CASES = {
     "occupations O2, 4d, no walk": dict(dims=4, size=5, food_growth_rate=0.005, old_age=120, n_posts=1,
                                         workers_per_post=0, walk_to_shift=False, forced_share=0.0,
                                         wage_rule="meal", wage=1.0, day_length=30, shift_length=10),
-    "outhouses": dict(n_posts=2, workers_per_post=0, forced_share=0.5, wage_rule="meal", wage=1.5,
+    "outhouses": dict(n_posts=2, workers_per_post=0, forced_share=0.5, wage_rule="meal", wage=1.5, meal_breaks=4,
                       outhouses=True, metabolism_rate=0.02, day_length=40, shift_length=15, frazzled_ticks=0,
                       reaction_queue=2),
     "outhouses, 4d": dict(dims=4, size=5, food_growth_rate=0.005, old_age=120, n_posts=1, workers_per_post=0,

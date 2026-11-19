@@ -62,18 +62,20 @@ class StayAtWork:
         return work.walk_action({a: i for i, a in enumerate(sim.actions)}, npc.pos, cell, sim.cfg.size)
 
 
-def rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: bool = False) -> dict:
+def rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: bool = False,
+          breaks: int = 1) -> dict:
     growth = round(Config().food_growth_rate * food, 10)
     extra = {"food_growth_rate": growth}
     if arm != "no work":
-        extra.update(RUNG_A, n_posts=posts, wage=wage, post_layout=LAYOUT[dims], outhouses=outhouses)
+        extra.update(RUNG_A, n_posts=posts, wage=wage, post_layout=LAYOUT[dims], outhouses=outhouses,
+                     meal_breaks=breaks)
     return play_rules(dims, QUEUE, extra)
 
 
 def check(task: tuple) -> list[dict]:
     """One pool in one arm: every seed in one batch."""
-    dims, arm, source, seeds, ticks, food, posts, wage, outhouses = task
-    overrides = {**rules(dims, arm, food, posts, wage, outhouses), "brains_from": str(ROOT / source)}
+    dims, arm, source, seeds, ticks, food, posts, wage, outhouses, breaks = task
+    overrides = {**rules(dims, arm, food, posts, wage, outhouses, breaks), "brains_from": str(ROOT / source)}
     runs = [Run(dict(overrides), s, ticks, 0.5, LOG_EVERY) for s in seeds]
     intakes = [Intake(r.sim, ticks // 2) for r in runs]
     worker = StayAtWork()
@@ -129,6 +131,7 @@ def main() -> None:
     ap.add_argument("--posts", type=int, default=2)
     ap.add_argument("--wage", type=float, default=2.5)
     ap.add_argument("--outhouses", action="store_true")
+    ap.add_argument("--meal-breaks", type=int, default=1)
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--ticks", type=int, default=10_000)
     ap.add_argument("--csv", default="runs/o2-check.json")
@@ -140,14 +143,14 @@ def main() -> None:
         report(json.loads(csv.read_text()))
         return
     seeds = list(range(a.seeds))
-    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.outhouses)
+    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.outhouses, a.meal_breaks)
              for d in a.dims for src in NURSERIES[d] for arm in ARMS]
     tasks.sort(key=lambda t: -t[0])
     print(f"O2 check: {len(tasks)} cells x {a.seeds} seeds x {a.ticks} ticks, physics{physics_tag() or ' (old)'}",
           flush=True)
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:
         rows = [r for cell in pool.map(check, tasks) for r in cell]
-    settings = {"dims": a.dims, "food": a.food, "posts": a.posts, "wage": a.wage, "outhouses": a.outhouses,
+    settings = {"dims": a.dims, "food": a.food, "posts": a.posts, "wage": a.wage, "outhouses": a.outhouses, "meal_breaks": a.meal_breaks,
                 "seeds": a.seeds,
                 "ticks": a.ticks, "queue": QUEUE, "rung_a": RUNG_A, "layout": LAYOUT, "physics": physics_tag()}
     saved = {"settings": settings, "rows": rows}

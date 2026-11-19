@@ -406,3 +406,26 @@ def test_bad_outhouse_settings_are_refused():
     sim = Simulation(Config(**LOO))
     with pytest.raises(ValueError):
         sim.set_rule("outhouses", False)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_meal_breaks_spread_the_wage_over_the_shift(engine, monkeypatch):
+    from sim import work
+    meals = []
+    real = work.meal
+    monkeypatch.setattr(work, "meal", lambda sim, npc, amount: (meals.append((sim.tick, amount)),
+                                                                real(sim, npc, amount)))
+    sim = still(engine(Config(**{**O2, "meal_breaks": 3})))   # shift 6: meals at offsets 2, 4 and 6
+    first(sim).pos = sim.posts[0][0]
+    sim.run(19)
+    meals.clear()
+    sim.run(7)                                              # ticks 20-26: one whole shift at the post
+    assert [t for t, _ in meals] == [22, 24, 26]
+    assert [a for _, a in meals] == [pytest.approx(1.2 * 2 / 6)] * 3
+
+
+def test_bad_meal_breaks_are_refused():
+    for kw in (dict(meal_breaks=0), dict(meal_breaks=7)):
+        with pytest.raises(ValueError, match="meal_breaks"):
+            Simulation(Config(**{**O2, **kw}))
+

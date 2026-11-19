@@ -16,7 +16,8 @@ O2 (5zorro, 2026-11-19): a post can take many workers (`workers_per_post`, 0 =
 no cap); the walk covers only the first `forced_share` of a shift, plus the
 way in until a worker first arrives (`walk_to_shift`); with `wage_rule`
 "meal" the wage is graded by the ticks spent within reach and eaten at the
-shift's end; `post_layout` "ring" puts posts evenly on a circle. A worker
+shift's end (or in `meal_breaks` meals spread over the shift: one lump is
+mostly wasted by satiation); `post_layout` "ring" puts posts evenly on a circle. A worker
 within reach of its post on shift is busy, not idle: no idle hunger (5zorro:
 "idling should not be penalized" for occupations).
 """
@@ -68,8 +69,17 @@ def check_work_settings(cfg) -> None:
         raise ValueError(f"post_layout must be one of {POST_LAYOUTS}, got {cfg.post_layout!r}")
     if cfg.post_layout == "ring" and cfg.dims < 2:
         raise ValueError("post_layout 'ring' needs at least 2 dimensions")
+    if not 1 <= cfg.meal_breaks <= cfg.shift_length:
+        raise ValueError(f"meal_breaks must be within 1-{cfg.shift_length}, got {cfg.meal_breaks!r}")
     if cfg.outhouse_margin < 0:
         raise ValueError(f"outhouse_margin must be >= 0, got {cfg.outhouse_margin!r}")
+
+
+def meal_offsets(cfg) -> set[int]:
+    """Shift offsets of the meal breaks before the shift's end (meal_breaks - 1
+    of them, evenly spaced); the last meal is at the first tick off shift."""
+    n = cfg.meal_breaks
+    return {k * cfg.shift_length // n for k in range(1, n)}
 
 
 def outhouse_cell(post_cell, size: int) -> tuple:
@@ -230,6 +240,10 @@ def tend(sim, npc, posts) -> None:
     if not on:
         return
     sim.stats.count("work_shift_ticks")
+    if cfg.wage_rule == "meal" and cfg.meal_breaks > 1 and offset in meal_offsets(cfg):
+        if npc.shift_ticks and cfg.wage > 0:          # a meal break: pay the ticks so far
+            meal(sim, npc, cfg.wage * npc.shift_ticks / cfg.shift_length)
+        npc.shift_ticks = 0
     if offset == 0:
         npc.on_post = npc.shift_clean = reach
         npc.shift_ticks = 0

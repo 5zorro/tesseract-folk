@@ -454,6 +454,18 @@ to the next rung.
        a now tiny collapse rate); worker collapses below naive **missed**
        (2D hunger, above); worker births above naive in 2D held (28 vs 8);
        4D up mostly in n100 held.
+   - **Meal breaks (5zorro, 2026-11-19: "Meal breaks on shift"):**
+     `Config.meal_breaks` meals per shift, evenly spaced, the last at the
+     first tick off shift; each pays wage x (ticks within reach since the
+     last meal / shift_length), so the shift's total is unchanged. 1 = one
+     meal at the end (as before).
+   - **Check with outhouses and 5 meal breaks** (one every 20 ticks;
+     `--outhouses --meal-breaks 5 --csv runs/o2-check-breaks.json`).
+     **Prediction (AI-LLM, before results):** 2D hunger collapses in the
+     worker arm fall well below no work's (from 2.06 to under 1.0), so its
+     collapses drop below naive's; fed to mate rises (32% -> 50%+) and births
+     rise again (28 -> 40+). Naive improves less (it's at work 42% of the
+     time). 4D changes little (hunger wasn't its limit).
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 
