@@ -232,7 +232,7 @@ to the next rung.
        **missed** (predicted 0.4-0.6 per shift, got 1.5). "Births fall as
        food gets scarcer" **missed** down to x 0.25; "intake falls less than
        births" held. Timing as predicted.
-   - **Step 0b (running 2026-11-19):** food growth x 0.25, 0.1, 0.05, 0.02,
+   - **Step 0b (2026-11-19):** food growth x 0.25, 0.1, 0.05, 0.02,
      0.01, adding the share of adult time with the body mass to mate
      (`reproduce_min_mass`), to find where food starts to limit breeding.
      **Prediction (AI-LLM):** intake holds near 1.5 until x 0.05, then
@@ -241,6 +241,29 @@ to the next rung.
      fed (lowest nutrient 0.9), so the fed share is high and births are
      limited by finding partners, not food: scarcity can't be the lever
      there until it bites far down.
+   - **Step 0b results** (`--report-only --csv runs/o2-step0b.json`):
+
+     | food growth | 2D eaten/shift | 2D fed to mate | 2D births | 2D collapses | 4D eaten/shift | 4D fed to mate | 4D births | 4D collapses |
+     |---|---|---|---|---|---|---|---|---|
+     | x 0.25 | 1.47 | 71% | 24 | 0.30 | 1.46 | 99.6% | 4.9 | 0.0009 |
+     | x 0.1 | 1.38 | 64% | 16 | 0.42 | 1.34 | 99.4% | 2.7 | 0.0011 |
+     | x 0.05 | 1.28 | 54% | 8.8 | 0.58 | 1.16 | 99.2% | 2.8 | 0.0005 |
+     | x 0.02 | 1.07 | 32% | 2.7 | 1.30 | 0.83 | 96% | 1.3 | 0.006 |
+     | x 0.01 | 0.77 | 8% | 0 | 2.25 | 0.56 | 74% | 0.7 | 0.025 |
+
+     - **In 2D, food gates breeding below x 0.1:** the share of adult time
+       with the body to mate falls 71% -> 32% -> 8%, births 24 -> 2.7 -> 0,
+       collapses 0.3 -> 1.3 -> 2.2. "Barely survive, rarely breed" is about
+       x 0.02 (x 0.05 is gentler: half the adults fed, births ~9).
+     - **In 4D, food doesn't gate breeding:** adults are fed to mate 96-99%
+       of the time down to x 0.02, yet 3 of 4 pools never breed at any food
+       level (only n100 does: 20 births at x 0.25). Breeding there is
+       limited by something else (finding partners in 4D, most likely), so
+       a 4D wage can only select through collapses (the hall of fame), which
+       barely move until x 0.01.
+     - **Prediction check:** fed share falls before intake (2D) held; 2D
+       births near zero by x 0.02 held (2.7); 4D fed and partner-limited
+       held. "Intake holds near 1.5 until x 0.05" roughly (1.28 2D, 1.16 4D).
 1. **Build:** workplaces without a cap and assignment for every adult; the
    forced part through the queue (`forced_share` of the shift, plus
    `walk_to_shift` on or off for rung C); the wage graded by ticks at the
