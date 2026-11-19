@@ -84,7 +84,7 @@ Shown to the game as a state for barks and animations.
 **On shift.** The NPC must stay within reach of the post until the shift
 ends; leaving counts like lateness (the fallback walks it back, frazzled).
 What it does there in the first slices: nothing but stay (eat from its hands,
-poop if needed). Sandbox duties come later (O4).
+poop if needed). Sandbox duties come later (O5).
 
 **Wages (open, 5zorro decides).** Without a wage, the only cost of lateness
 is the frazzled debuff and the lost control. A wage makes work worth
@@ -94,7 +94,7 @@ completed, from a post store filled from soil the way secret caches are
 worker is a little better fed than a late one. It's a game mechanic for
 the job itself, not a reward for an emergent behavior.
 
-**Two nets** (slice O2). The genome gains a worker net (the same shape as the
+**Two nets** (slice O3). The genome gains a worker net (the same shape as the
 forager by default) in `Brain`, beside the memory net, with its own mutation
 budget. The **switch**: off shift the forager acts; from `lead_ticks`
 before the shift until its end the worker net acts (the lead time is when
@@ -106,9 +106,9 @@ running (like a brain under a controller). Each switch emits an event
 **Controllers stay above everything:** a controller (LLM pawn, player
 script) overrides both nets, as today.
 
-## Next: 5zorro's direction after O1 (2026-11-18, not built)
+## Next: 5zorro's direction after O1 (2026-11-18, superseded the same day by O2 below)
 1. **Don't train foraging while training occupations:** train the worker
-   net in its own nursery with the forager frozen (O2's second net, trained
+   net in its own nursery with the forager frozen (O3's second net, trained
    apart).
 2. **A graded goal, not an all-or-nothing wage:** credit for each tick in
    the occupation area, extra for sandbox tasks done (forge, then
@@ -117,10 +117,96 @@ script) overrides both nets, as today.
    masking): only moves back toward work or along the area's edge are
    available, so being at work is guaranteed and the net learns the
    sandbox queue.
-Needs an occupation area of several cells with timed sandbox tiles (O4
+Needs an occupation area of several cells with timed sandbox tiles (O5
 moves up), a worker-nursery score (area ticks + tasks), and 5zorro's call
 on rule 6 (a designed job's task score vs a reward for emergent behavior).
 Details and the AI-LLM's notes in openitems (2026-11-18).
+
+## O2: work feeds them, then the support comes off (5zorro, 2026-11-18)
+5zorro: "I don't want to add any other kinds of 'task scoring' or similar
+complexity until we have the basics down, then we can add complexity
+incrementally and see if any kinds of emergent behavior comes." So no task
+score, no masking and no second net yet. Work is how they forage: food is
+the only reward, as it was for foraging, and the hall of fame stays as it
+is (collapses, lifespan, births).
+
+**Design (5zorro's, with the AI-LLM's proposed details marked "proposed"):**
+1. **Reaction queue on** (Q = 3, as in O1).
+2. **The script brings the brain to work** at the shift start (O1's
+   fallback walk).
+3. **Forced part:** for the first part of the shift, a worker who leaves
+   gets "return to work" steps put in its reaction queue until it is back.
+   Proposed: each tick off post, the queue's entries are replaced by the
+   walk step (the brain's own choices come out only after arrival + Q
+   ticks), so nothing stale fires on arrival.
+4. **Optional part:** the rest of the shift. Nothing brings them back. Each
+   tick a worker is within reach of its post and not under the script, it
+   is paid food (proposed: `wage_per_tick`, the food rich in its lowest
+   nutrient, into its hands up to carry room, from the soil as today). No
+   pay in the forced part, so the forced part costs and gives everyone the
+   same and selection acts only on the optional part.
+5. **Off shift:** forage and mate as usual. Wild food is scarce enough that
+   a brain that skips the optional part barely survives and rarely breeds
+   (5zorro: "yup food supply"), while one that stays has plenty to eat and
+   share. Set by the food supply, never by a rule like "only workers may
+   mate".
+6. **Enough jobs for every brain in training** (5zorro: many could work one
+   shift at once, e.g. miners in a mineshaft). Proposed: a post becomes a
+   workplace with no cap; every adult gets one (the one with the fewest
+   workers, lowest index on a tie). Training worlds may use one workplace.
+   Play worlds and manager nets may have fewer jobs than workers (later).
+7. **Frazzled off** (`frazzled_ticks` 0) for the basics.
+8. **One brain.** The worker net (O3) waits until the basics work.
+
+**The ladders** (5zorro: "potentially 3 ladders, but we might be able to get
+there sooner or with one"). Each rung warm-starts from the last passing
+rung's best brains (its M2 pools for the first), and is scored against
+those same brains before the rung's training (**naive**), by nursery:
+- **A. Forced first part, optional second part** (proposed: half and half).
+- **B. All of the shift optional:** the script still brings them at the
+  shift start, then lets go.
+- **C. No help getting there:** no walk at all; they come on their own
+  (the time-to-shift and direction senses are already there).
+If a rung fails, add a rung between it and the last passing one (e.g.
+forced share 0.25 between A and B; for C, pay from the shift start so
+arriving early pays more, with the walk starting later each rung).
+Proposed pass for a rung: optional-part attendance (share of optional
+ticks at the post) at least 50% and above naive in 5 of 6 nurseries in
+2D, and in most nurseries in 4D. 5zorro decides the bar.
+
+**Steps:**
+0. **Measure first (no rule change):** how much food a forager eats per
+   tick today in 2D and 4D, and how births fall as wild food gets scarcer
+   (`food_growth_rate` or hunger). This sets `wage_per_tick` (proposed: two
+   to three times the forager's intake) and the scarcity where foragers
+   without work rarely breed. Also time the work phase at ~40-60 workers
+   per world: O1's per-worker loop (Known gaps) may need vectorizing first.
+1. **Build:** workplaces without a cap and assignment for every adult; the
+   forced part through the queue (`forced_share` of the shift, plus
+   `walk_to_shift` on or off for rung C); pay per tick in the optional
+   part; both engines, tests, fingerprints unchanged with posts off. Fix
+   the O1 known gaps that touch it (`set_rule` checks, `meta.json`).
+2. **Check before training:** a hand-built "stay while on shift and within
+   reach" controller in these worlds earns food, breeds well above a
+   forager that skips work, and attends the optional part ~100%. If it
+   doesn't, the world is wrong, not the brains.
+3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
+   prediction written first; then B and C if it passes.
+
+**Prediction (AI-LLM, before building):**
+- Naive brains attend 5-15% of the optional part (O1: walked-in brains
+  wander off within a few ticks of the queue emptying).
+- Rung A: "stay while on shift and within reach" is one conditional on two
+  senses the brain already has, and every tick of it is food, so selection
+  finds it: optional attendance 2D 50-80%, 4D 30-60%, above naive in most
+  nurseries; births up against naive wherever scarcity bites.
+- Rung B passes almost as easily as A (the brain is still delivered).
+- Rung C is the hard one: heading out before the shift needs the
+  time-to-shift sense, a slower signal. On time 2D 10-30%, 4D 5-15% after
+  one rung; it likely needs the in-between rungs.
+- The risk is step 0, not selection: if scarce worlds crash before work can
+  feed them, or the wage needed is so large that foraging stops mattering,
+  the ladder needs a different food setting first.
 
 ## Known gaps (pre-compaction review, 2026-11-18)
 - **`set_rule` skips the work checks:** changing `day_length` or
@@ -128,9 +214,9 @@ Details and the AI-LLM's notes in openitems (2026-11-18).
   pay tick), and post shift starts stay where `day_length` put them at
   build. Refuse these in `set_rule` or re-check.
 - **No checked way to assign a post from outside:** a controller (the LLM
-  pawn, O3) setting `npc.post` out of range would crash at the next work
+  pawn, O4) setting `npc.post` out of range would crash at the next work
   phase (IndexError), and nothing re-checks it mid-run (only snapshots
-  are checked). Add `assign_post(npc, k)` with checks in O3.
+  are checked). Add `assign_post(npc, k)` with checks in O4.
 - **Senses written twice:** `work.sense` (reference) and
   `Batch._work_senses` (array) must match; only the engine tests guard it.
 - **Per-worker Python loop:** the work phase and the walk build an NPCView
@@ -245,12 +331,14 @@ Details and the AI-LLM's notes in openitems (2026-11-18).
       nutrient, workers vs free foragers in the same worlds), and check a
       hand-built "stay while on shift" controller earns wages and stays
       unfrazzled, before changing any rule (5zorro decides).
-- **O2. Two nets.** Add the worker net and the shift switch; same training
+- **O2. Work feeds them, then the support comes off** (above): steps 0-3,
+  ladders A, B, C. One brain, no task score.
+- **O3. Two nets.** Add the worker net and the shift switch; same training
   and scoring as O1, paired by nursery. Prediction first.
-- **O3. Switch events and controller assignment.** The event stream for
+- **O4. Switch events and controller assignment.** The event stream for
   barks, the LLM pawn's "assign occupation" seam (no frazzled), the
   player-delays-a-worker case from 5zorro's examples.
-- **O4. Sandbox duties.** Task tiles at a post that open on timers, first
+- **O5. Sandbox duties.** Task tiles at a post that open on timers, first
   come, first served (5zorro, 2026-11-03).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,

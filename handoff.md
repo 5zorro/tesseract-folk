@@ -77,16 +77,17 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-18, after compaction):** 5zorro's new direction for
-training occupations (plan-occupations "Next"): don't train foraging while
-training occupations (worker net in its own nursery, forager frozen); a
-graded goal (ticks in the occupation area plus sandbox tasks) instead of an
-all-or-nothing wage; mask moves that leave the area during a shift so the
-net learns the sandbox queue (forge -> grindstone -> quencher). Discuss the
-design (area size, sandbox tiles, nursery score, rule 6) before building.
-Also open: the plan's "Known gaps" for O1. Memory work is parked: "not all
-nets need memory" (5zorro); MR2c design kept. Social kin-sense idea in
-openitems (2026-11-18).
+**Pick up here (2026-11-18): O2 designed, waiting for 5zorro's go-ahead.**
+`docs/plan-occupations.md` "O2": work is how they forage (food per tick at
+the post, the only reward; no task score, no masking, one brain). The script
+brings them to work and pulls them back through the reaction queue for the
+forced part of the shift; the optional part pays; scarce wild food means
+skipping work leaves them barely alive and rarely breeding. Ladders A (forced
+then optional), B (all optional, still delivered), C (no help getting there).
+Every training adult has a job (workplaces without a cap). Step 0 is a
+measurement (forager intake per tick, births vs scarcity, work-phase cost),
+then build, then a hand-built controller check, then rung A with a
+prediction. Memory work is parked; social kin-sense idea in openitems.
 
 **Before that (2026-11-10, 5zorro's design): reaction queue and memory net.** Plan:
 `docs/plan-memory-reaction.md` (results, predictions, known gaps).
