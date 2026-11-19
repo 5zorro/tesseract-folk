@@ -290,3 +290,20 @@ def test_o1_work_measures_are_per_shift_start():
     assert m == {"shifts": 4, "on_time_share": 0.25, "left_per_shift": 0.5, "walk_per_shift": 10.0,
                  "paid_share": 0.25}
     assert o1.work_measures(rows[:1], since=500)["shifts"] == 0
+
+
+def test_o2_intake_counts_food_eaten_per_npc_tick():
+    import numpy as np
+    import scripts.o2_step0 as step0
+    from sim import Config, Simulation
+    sim = Simulation(Config(size=12, initial_npcs=6, seed=3), log_every=10_000)
+    intake = step0.Intake(sim, since=0)
+    eaten = npc_ticks = 0.0
+    for _ in range(40):
+        before = {n.id: n.eaten.sum() for n in sim.npcs}
+        sim.step()
+        intake.after_tick()
+        eaten += sum(n.eaten.sum() - before.get(n.id, 0.0) for n in sim.npcs)
+        npc_ticks += len(sim.npcs)
+    assert eaten > 0 and intake.npc_ticks == npc_ticks
+    assert intake.per_tick() == np.float64(eaten / npc_ticks) or abs(intake.per_tick() - eaten / npc_ticks) < 1e-9

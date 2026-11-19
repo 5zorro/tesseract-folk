@@ -139,24 +139,30 @@ is (collapses, lifespan, births).
    Proposed: each tick off post, the queue's entries are replaced by the
    walk step (the brain's own choices come out only after arrival + Q
    ticks), so nothing stale fires on arrival.
-4. **Optional part:** the rest of the shift. Nothing brings them back. Each
-   tick a worker is within reach of its post and not under the script, it
-   is paid food (proposed: `wage_per_tick`, the food rich in its lowest
-   nutrient, into its hands up to carry room, from the soil as today). No
-   pay in the forced part, so the forced part costs and gives everyone the
-   same and selection acts only on the optional part.
-5. **Off shift:** forage and mate as usual. Wild food is scarce enough that
+4. **Optional part:** the rest of the shift. Nothing brings them back.
+5. **Pay (5zorro, 2026-11-19):** the forced part pays the same as the
+   optional part ("no pay during the forced part ... will be too harsh and
+   no brains will survive long enough to adapt"). The wage is graded, not
+   all or nothing: "count of ticks in the area gives a % of the potential
+   ending wage of food", paid at the end of the shift (the food rich in the
+   worker's lowest nutrient, into its hands up to carry room, from the soil
+   as today). So everyone earns the forced part's share, a floor to
+   survive on, and selection acts on the optional part's share. If an
+   end-of-shift wage is too delayed to select for, the fallback is food
+   paid into the inventory each tick at the post: less like reality, so
+   for early rungs only.
+6. **Off shift:** forage and mate as usual. Wild food is scarce enough that
    a brain that skips the optional part barely survives and rarely breeds
    (5zorro: "yup food supply"), while one that stays has plenty to eat and
    share. Set by the food supply, never by a rule like "only workers may
    mate".
-6. **Enough jobs for every brain in training** (5zorro: many could work one
+7. **Enough jobs for every brain in training** (5zorro: many could work one
    shift at once, e.g. miners in a mineshaft). Proposed: a post becomes a
    workplace with no cap; every adult gets one (the one with the fewest
    workers, lowest index on a tie). Training worlds may use one workplace.
    Play worlds and manager nets may have fewer jobs than workers (later).
-7. **Frazzled off** (`frazzled_ticks` 0) for the basics.
-8. **One brain.** The worker net (O3) waits until the basics work.
+8. **Frazzled off** (`frazzled_ticks` 0) for the basics.
+9. **One brain.** The worker net (O3) waits until the basics work.
 
 **The ladders** (5zorro: "potentially 3 ladders, but we might be able to get
 there sooner or with one"). Each rung warm-starts from the last passing
@@ -170,21 +176,36 @@ those same brains before the rung's training (**naive**), by nursery:
 If a rung fails, add a rung between it and the last passing one (e.g.
 forced share 0.25 between A and B; for C, pay from the shift start so
 arriving early pays more, with the walk starting later each rung).
-Proposed pass for a rung: optional-part attendance (share of optional
-ticks at the post) at least 50% and above naive in 5 of 6 nurseries in
-2D, and in most nurseries in 4D. 5zorro decides the bar.
+Rung A's split: forced first half, optional second half (5zorro: "rung a
+works"). **No binary pass bar** (5zorro, 2026-11-19): each rung reports the
+share of the wage earned (= the share of shift ticks at the post) by
+nursery against naive, and 5zorro reads the trend and decides when to move
+to the next rung.
 
 **Steps:**
 0. **Measure first (no rule change):** how much food a forager eats per
    tick today in 2D and 4D, and how births fall as wild food gets scarcer
-   (`food_growth_rate` or hunger). This sets `wage_per_tick` (proposed: two
-   to three times the forager's intake) and the scarcity where foragers
+   (`food_growth_rate` or hunger). This sets the full-shift `wage` (proposed:
+   two to three times what a forager eats in a shift) and the scarcity where foragers
    without work rarely breed. Also time the work phase at ~40-60 workers
    per world: O1's per-worker loop (Known gaps) may need vectorizing first.
+   - **Run** (`scripts/o2_step0.py`, 2026-11-19): M2 pools, Q = 3, no
+     posts, `food_growth_rate` x 1, 0.7, 0.5, 0.35, 0.25, 3 seeds x 10k per
+     pool, measured over the late half; then batch seconds per tick with 0,
+     10 and 50 posts (every NPC an adult).
+   - **Prediction (AI-LLM, before results; a smoke run already showed 2D
+     eats ~0.013 per NPC per tick at x 1):** 2D ~1.3 per 100-tick shift,
+     so O1's wage of 0.4 was under a third of what a shift of foraging
+     brings (one reason O1 learned nothing). 4D eats less per tick (hunger
+     0.36x): 0.4-0.6 per shift. Births fall and top-ups rise as food gets
+     scarcer; 2D births near the floor by x 0.35, 4D sooner (its worlds are
+     sparser). Intake per tick falls less than births (NPCs that live eat
+     about what they need). 50 posts adds ~1 ms per tick per 4 worlds in
+     2D (smoke: 2.9 -> 5.5 ms), a large share but not a blocker.
 1. **Build:** workplaces without a cap and assignment for every adult; the
    forced part through the queue (`forced_share` of the shift, plus
-   `walk_to_shift` on or off for rung C); pay per tick in the optional
-   part; both engines, tests, fingerprints unchanged with posts off. Fix
+   `walk_to_shift` on or off for rung C); the wage graded by ticks at the
+   post (per-tick pay as the fallback); both engines, tests, fingerprints unchanged with posts off. Fix
    the O1 known gaps that touch it (`set_rule` checks, `meta.json`).
 2. **Check before training:** a hand-built "stay while on shift and within
    reach" controller in these worlds earns food, breeds well above a
@@ -195,7 +216,8 @@ ticks at the post) at least 50% and above naive in 5 of 6 nurseries in
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
-  wander off within a few ticks of the queue emptying).
+  wander off within a few ticks of the queue emptying), so they earn about
+  55% of the wage (the forced half plus a few ticks).
 - Rung A: "stay while on shift and within reach" is one conditional on two
   senses the brain already has, and every tick of it is food, so selection
   finds it: optional attendance 2D 50-80%, 4D 30-60%, above naive in most
