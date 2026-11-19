@@ -86,7 +86,7 @@ at the post isn't idling. With all of it on (food x 0.02, wage 2.5, 5 meals),
 a hand-built stay-at-work controller breeds 4x naive in 2D (44.5 vs 10.7)
 and 2x in 4D, with fewer collapses in 2D: a gradient for selection. Next:
 the rung A training run (settings in plan "O2: next and open"), prediction
-first. Open questions and O2 known gaps are in the plan. 13+ local commits
+first. Open questions and O2 known gaps are in the plan. 15 local commits
 for 5zorro to push.
 
 **Before that (2026-11-18): O2 designed.**
