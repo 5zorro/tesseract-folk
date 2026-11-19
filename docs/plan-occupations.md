@@ -371,6 +371,36 @@ to the next rung.
      against a few percent off shift; the worker arm worse than naive.
      Accidents (bowel overflow) are about as common as chosen poops are
      rare at work, so most workplace poop is accidents.
+   - **Stink probe results (2026-11-19;** `scripts/o2_stink.py --report-only`**).**
+
+     | | 2D naive | 2D worker | 4D naive | 4D worker |
+     |---|---|---|---|---|
+     | poop density near workplaces (x world) | 11x | 18x | 76x | 167x |
+     | stink near workplaces (x world mean) | 4.5x | 7.1x | 16x | 33x |
+     | cells near work above the hurt threshold | 53% | 83% | 8% | 23% |
+     | on shift, standing in hurting stink | 35% | 57% | 19% | 52% |
+     | off shift, same | 1.9% | 7.5% | 0.1% | 3.1% |
+     | chosen poops / accidents per 1k NPC-ticks | 45 / 16 | 33 / 17 | 7 / 19 | 6 / 21 |
+
+     (No work: 49 / 11 in 2D, 7 / 16 in 4D; off-shift stink 0.3% / 0.01%.)
+     - **Confirmed: the stink is at work.** Poop piles up 11-167x denser
+       near workplaces than across the world; workers spend a third to over
+       half of each shift in stink that hurts, against a few percent off
+       shift. The hand-built worker, who never leaves, is worst.
+     - **Accidents:** in 4D most pooping is bowel overflow (about 3 in 4);
+       in 2D most is chosen (about 3 in 4). The hand-built worker never
+       chooses `poop` on shift, so its workplace poop is accidents (or the
+       brain's queued poops). Where each kind lands wasn't measured.
+     - **Prediction check:** concentration higher than predicted (2D 11-18x
+       vs 4-8x, 4D 76-167x vs 20-50x); on-shift exposure 19-57% (predicted
+       30-70%, 4D naive below); off shift a few percent held; worker worse
+       held. "Most workplace poop is accidents" held for 4D and the worker
+       arm; 2D's chosen poops dominate overall (not split by place).
+     - **Reading:** a just-in-time outhouse visit (walk there before the
+       bowel overflows) would remove the accidents at work, which are most
+       of 4D's and all of the hand-built worker's. 2D brains' chosen poops
+       would still land wherever they choose, until a rung teaches the
+       outhouse.
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 
