@@ -322,6 +322,34 @@ to the next rung.
      pools even in the worker arm (a ring of 2 workplaces gathers workers
      for a third of the day; I expect it not to be enough), so 4D births
      up only where n100 already breeds.
+   - **Check results (2026-11-19;** `scripts/o2_check.py --report-only`**).**
+     Mean over pools and seeds, late half (collapse causes from the same
+     runs):
+
+     | | 2D no work | 2D naive | 2D worker | 4D no work | 4D naive | 4D worker |
+     |---|---|---|---|---|---|---|
+     | wage share | - | 33% | 62% | - | 37% | 79% |
+     | fed to mate | 32% | 45% | 41% | 96% | 98% | 98% |
+     | births | 2.7 | 11.7 | 5.0 | 1.3 | 15 | 2.4 |
+     | top-ups | 110 | 102 | 152 | 61 | 72 | 118 |
+     | collapses | 1.30 | 1.30 | 2.81 | 0.006 | 0.046 | 1.43 |
+     | collapses from stink | 0% | 45% | 73% | 0% | 100% | 100% |
+     | collapses from hunger | 97% | 51% | 18% | 98% | 0% | 0% |
+
+     - **The wage feeds them:** hunger collapses fall from ~all to half
+       (naive) or a fifth (worker) in 2D, and to none in 4D.
+     - **The workplace becomes a latrine:** workers gather, are fed, and poop
+       there; stink then causes 45-100% of collapses, and the more a worker
+       stays (the hand-built one), the more it collapses (2D 2.8 vs 1.3; 4D
+       1.4 vs 0.05). So the perfect worker does worse than the wandering one.
+     - **Work helps 4D breeding when it doesn't poison them:** naive 4D
+       births 1.3 -> 15 (n100 58, two other pools 1-2, from 0).
+     - **Prediction check:** wage share 2D worker 62% (predicted 75-85%,
+       missed low), 4D 79% (held); naive 33-37% (predicted 45-55%, missed
+       low). Worker fed to mate 41% in 2D (predicted 50-70%, missed);
+       worker births several times no work's **missed** (5.0 vs 2.7) and
+       collapses below no work's **missed** (the stink, not foreseen). 4D
+       "births up only where n100 breeds" roughly held (naive).
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 
