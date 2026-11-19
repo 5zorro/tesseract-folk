@@ -466,6 +466,30 @@ to the next rung.
      collapses drop below naive's; fed to mate rises (32% -> 50%+) and births
      rise again (28 -> 40+). Naive improves less (it's at work 42% of the
      time). 4D changes little (hunger wasn't its limit).
+   - **Meal-break check results (2026-11-19;** `--report-only --csv
+     runs/o2-check-breaks.json`**).** 464 tests pass; fingerprints
+     unchanged. Outhouses on, 5 meals a shift:
+
+     | | 2D no work | 2D naive | 2D worker | 4D no work | 4D naive | 4D worker |
+     |---|---|---|---|---|---|---|
+     | wage share | - | 45% | 90% | - | 43% | 93% |
+     | births | 2.7 | 10.7 | 44.5 | 1.3 | 59 | 113 |
+     | top-ups | 110 | 101 | 56 | 61 | 50 | 49 |
+     | collapses | 1.30 | 1.30 | 0.85 | 0.006 | 0.011 | 0.044 |
+     | fed to mate | 32% | 22% | 38% | 96% | 94% | 98% |
+
+     - **The world now rewards working:** the hand-built worker collapses
+       less than no work and naive in 2D (0.85 vs 1.30), breeds 4x naive
+       (44.5 vs 10.7) and needs half the top-ups; in 4D it breeds 2x naive
+       (113 vs 59, nearly all in pool n100). So there is a gradient for
+       selection to climb: brains that stay at work should out-breed and
+       out-survive brains that wander. This is the step-2 check passing.
+     - **Still open:** 3 of 4 4D pools don't breed at all, in any arm;
+       their selection runs through collapses only, which are tiny.
+     - **Prediction check:** 2D worker collapses below no work and naive
+       held (0.85); births 40+ held (44.5); fed to mate 50%+ **missed**
+       (38%); naive improves less held; 4D little change held (113 vs 152,
+       within pool noise).
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 
