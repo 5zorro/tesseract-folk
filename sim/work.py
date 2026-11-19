@@ -11,6 +11,12 @@ lasts `shift_length`. At a shift's first tick a worker within reach of its
 post (its cell or one step away) is on time; one that isn't, or that leaves
 during the shift, is walked there by the code and arrives frazzled. A shift
 worked cleanly (on time, never walked) is paid at the first tick after it.
+
+O2 (5zorro, 2026-11-19): a post can take many workers (`workers_per_post`, 0 =
+no cap); the walk covers only the first `forced_share` of a shift, plus the
+way in until a worker first arrives (`walk_to_shift`); with `wage_rule`
+"meal" the wage is graded by the ticks spent within reach and eaten at the
+shift's end; `post_layout` "ring" puts posts evenly on a circle.
 """
 from __future__ import annotations
 
@@ -20,7 +26,9 @@ from . import keyed
 from .world import wrapped_delta
 
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
-                 "work_paid")
+                 "work_paid", "work_shift_ticks", "work_post_ticks")
+WAGE_RULES = ("clean", "meal")
+POST_LAYOUTS = ("random", "ring")
 
 
 def work_inputs(cfg) -> int:
@@ -47,12 +55,43 @@ def check_work_settings(cfg) -> None:
             raise ValueError(f"{name} must be a number >= {low:g}, got {value!r}")
     if not (np.isfinite(cfg.frazzled_temperature) and cfg.frazzled_temperature > 0):
         raise ValueError(f"frazzled_temperature must be a number > 0, got {cfg.frazzled_temperature!r}")
+    if not (np.isfinite(cfg.forced_share) and 0.0 <= cfg.forced_share <= 1.0):
+        raise ValueError(f"forced_share must be within 0-1, got {cfg.forced_share!r}")
+    if cfg.workers_per_post < 0:
+        raise ValueError(f"workers_per_post must be >= 0 (0 = no cap), got {cfg.workers_per_post!r}")
+    if cfg.wage_rule not in WAGE_RULES:
+        raise ValueError(f"wage_rule must be one of {WAGE_RULES}, got {cfg.wage_rule!r}")
+    if cfg.post_layout not in POST_LAYOUTS:
+        raise ValueError(f"post_layout must be one of {POST_LAYOUTS}, got {cfg.post_layout!r}")
+    if cfg.post_layout == "ring" and cfg.dims < 2:
+        raise ValueError("post_layout 'ring' needs at least 2 dimensions")
+
+
+def forced_ticks(cfg) -> int:
+    """The first ticks of a shift with the fallback walk (forced_share)."""
+    return int(round(cfg.forced_share * cfg.shift_length))
 
 
 def place_posts(cfg, world, keys) -> list[tuple[tuple, int]]:
     """Each post's cell (keyed, so it follows from the seed) and shift start."""
-    return [(world.random_cell(keys.stream(0, i, keyed.POST)), i * cfg.day_length // cfg.n_posts)
-            for i in range(cfg.n_posts)]
+    starts = [i * cfg.day_length // cfg.n_posts for i in range(cfg.n_posts)]
+    if cfg.post_layout == "ring":
+        return list(zip(ring_cells(cfg), starts))
+    return [(world.random_cell(keys.stream(0, i, keyed.POST)), starts[i]) for i in range(cfg.n_posts)]
+
+
+def ring_cells(cfg) -> list[tuple]:
+    """Posts evenly on a circle of radius size / 4 around the world's middle,
+    in axes 0 and 1 (the other axes at the middle)."""
+    mid, r = cfg.size // 2, cfg.size / 4
+    cells = []
+    for i in range(cfg.n_posts):
+        a = 2 * np.pi * i / cfg.n_posts
+        cell = [mid] * cfg.dims
+        cell[0] = int(round(mid + r * np.cos(a))) % cfg.size
+        cell[1] = int(round(mid + r * np.sin(a))) % cfg.size
+        cells.append(tuple(cell))
+    return cells
 
 
 def check_worker(npc, n_posts: int) -> None:
@@ -62,6 +101,8 @@ def check_worker(npc, n_posts: int) -> None:
         raise ValueError(f"NPC {npc.id}: post {post} is out of range (this world has {n_posts})")
     if int(npc.frazzled) < 0:
         raise ValueError(f"NPC {npc.id}: frazzled must be >= 0")
+    if int(npc.shift_ticks) < 0:
+        raise ValueError(f"NPC {npc.id}: shift_ticks must be >= 0")
 
 
 def within_reach(pos, post, size: int) -> bool:
@@ -93,41 +134,83 @@ def sense(cfg, tick: int, npc, posts) -> np.ndarray:
     return out
 
 
-def assign(sim, free_posts: list[int], candidates: list) -> None:
-    """Free posts, lowest first, to adults without one, lowest id first."""
-    for k, npc in zip(free_posts, candidates):
+def assign(sim, counts: list[int], candidates: list) -> None:
+    """Adults without a post (lowest id first) each take the post with the
+    fewest workers (lowest index on a tie), up to workers_per_post (0 = no cap).
+    `counts` is each post's workers now; it is updated."""
+    cap = sim.cfg.workers_per_post
+    for npc in candidates:
+        k = min(range(len(counts)), key=lambda i: (counts[i], i))
+        if cap and counts[k] >= cap:
+            return
         npc.post = k
+        counts[k] += 1
         sim.stats.count("work_assigned")
 
 
 def tend(sim, npc, posts) -> None:
-    """A worker's start-of-tick update: pay a finished clean shift, end a walk
-    that arrived (or whose shift ended), and start the fallback walk for a
-    worker who is late or has left its post."""
+    """A worker's start-of-tick update: pay a finished shift, end a walk that
+    arrived (or whose shift ended), and start the fallback walk for a worker
+    who is late or has left its post while the walk applies (the forced part
+    of the shift, or on the way in with walk_to_shift)."""
     cfg = sim.cfg
     cell, start = posts[npc.post]
     offset = (sim.tick - start) % cfg.day_length
     on = offset < cfg.shift_length
     reach = within_reach(npc.pos, cell, cfg.size)
     if offset == cfg.shift_length:                # the first tick off shift
-        if npc.shift_clean and cfg.wage > 0:
-            pay(sim, npc)
+        if cfg.wage > 0:
+            if cfg.wage_rule == "meal":
+                if npc.shift_ticks:
+                    meal(sim, npc, cfg.wage * npc.shift_ticks / cfg.shift_length)
+            elif npc.shift_clean:
+                pay(sim, npc)
         npc.shift_clean = False
+        npc.shift_ticks = 0
     if npc.walking and (reach or not on):
         npc.walking = False
     if not on:
         return
+    sim.stats.count("work_shift_ticks")
     if offset == 0:
         npc.on_post = npc.shift_clean = reach
+        npc.shift_ticks = 0
         if reach:
             sim.stats.count("work_on_time")
     if reach:
         npc.on_post = True
+        npc.shift_ticks += 1
+        sim.stats.count("work_post_ticks")
     elif not npc.walking:
-        sim.stats.count("work_left" if npc.on_post else "work_late")
-        npc.walking = True
-        npc.frazzled = cfg.frazzled_ticks
         npc.shift_clean = False
+        if offset < forced_ticks(cfg) or (cfg.walk_to_shift and not npc.on_post):
+            sim.stats.count("work_left" if npc.on_post else "work_late")
+            npc.walking = True
+            npc.frazzled = cfg.frazzled_ticks
+
+
+def meal(sim, npc, amount: float) -> None:
+    """O2's wage, eaten at the end of the shift (5zorro: "eaten as a meal"):
+    taken from the soil, then eaten bite by bite, each bite the food that best
+    fixes the worker's deficits (eat's "need" rule, from any food type). The
+    whole meal goes into the body, like food eaten."""
+    cfg, w = sim.cfg, sim.world
+    got = w.take_from_soil(amount)
+    if got <= 0:
+        return
+    profiles = np.asarray(w.profiles)
+    left = got
+    while left > 1e-12:
+        frac = min(cfg.bite_size, left) / cfg.bite_size
+        value = (profiles @ (1.0 - npc.nutrients)) * (1.0 - npc.satiation)
+        t = int(np.argmax(value))
+        npc.nutrients = np.clip(
+            npc.nutrients + frac * cfg.nutrition_per_bite * profiles[t] * (1.0 - npc.satiation[t]), 0.0, 1.0)
+        npc.satiation[t] = min(1.0, npc.satiation[t] + cfg.satiation_gain * frac)
+        npc.eaten[t] += frac * cfg.bite_size
+        left -= frac * cfg.bite_size
+    npc.body += got
+    sim.stats.count("work_paid")
 
 
 def pay(sim, npc) -> None:

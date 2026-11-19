@@ -30,7 +30,7 @@ SCALARS = {
     "parent1": np.int64, "parent2": np.int64, "kids_alive": np.int64, "kid_lives": np.float64,
     "kid_excess_sum": np.float64, "trial_of": np.int64,
     "post": np.int64, "walking": np.bool_, "frazzled": np.int64, "on_post": np.bool_,
-    "shift_clean": np.bool_,
+    "shift_clean": np.bool_, "shift_ticks": np.int64,
 }
 VECTORS = ("nutrients", "satiation", "inventory", "memory", "eaten")   # float rows
 INT_VECTORS = ("queue",)                                               # whole-number rows

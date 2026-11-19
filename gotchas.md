@@ -323,3 +323,8 @@ Traps that already bit us, by area. Add to this when something surprises you.
   assigned mid-shift; a worker that wanders off after being walked in is
   counted again as `work_left` (untrained brains do this constantly).
 
+- **Standing at a post is idling (O2 smoke, 2026-11-19).** After
+  `idle_grace_ticks` of not moving, hunger runs `idle_hunger_multiplier`
+  (2.5x) faster, so a worker that stays put at its post burns food faster
+  than one that wanders. Check this before reading any "work costs food"
+  result.

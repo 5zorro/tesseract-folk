@@ -259,6 +259,13 @@ class Config:
     frazzled_hunger_multiplier: float = 1.5   # nutrient decay while frazzled
     frazzled_temperature: float = 2.0     # action temperature multiplier while frazzled
     wage: float = 0.4                     # food mass per clean shift (0 = unpaid), from the soil
+    # O2 (5zorro, 2026-11-19): work feeds them, then the support comes off.
+    workers_per_post: int = 1             # adults per post (0 = no cap: a shared workplace)
+    forced_share: float = 1.0             # first share of a shift with the fallback walk (1 = O1)
+    walk_to_shift: bool = True            # walk late workers in until they first arrive (off = no walk at all)
+    wage_rule: str = "clean"              # "clean": O1's wage into the hands after a clean shift;
+                                          # "meal": wage x (ticks at the post / shift_length), eaten at its end
+    post_layout: str = "random"           # "random" (keyed cells) or "ring" (evenly on a circle, axes 0-1)
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over
@@ -313,6 +320,7 @@ class Config:
 SIZE_LIMITS = {
     "dims": (1, 6), "size": (2, 4096),
     "n_food_types": (1, 32), "n_nutrients": (1, 32), "food_patches_per_type": (0, 1024), "n_posts": (0, 1024),
+    "workers_per_post": (0, 100_000),
     "hidden_units": (0, 1024), "memory_units": (0, 64), "reaction_queue": (0, 64),
     "memory_slots": (0, 64), "memory_net_hidden": (0, 1024),
     "initial_npcs": (0, 100_000), "max_population": (1, 100_000), "min_population": (0, 100_000),

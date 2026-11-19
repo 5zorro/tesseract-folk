@@ -951,14 +951,15 @@ class ReferenceSimulation:
 
     # ========================================================== occupations
     def _work(self) -> None:
-        """Start of tick (O1): free posts go to adults without one (lowest id
-        first), then every worker is tended in id order (work.tend)."""
+        """Start of tick (O1): adults without a post take one (lowest id first,
+        work.assign), then every worker is tended in id order (work.tend)."""
         cfg = self.cfg
         alive = sorted((n for n in self.npcs if n.alive), key=lambda n: n.id)
-        taken = {n.post for n in alive if n.post >= 0}
-        free = [k for k in range(cfg.n_posts) if k not in taken]
-        if free:
-            work.assign(self, free, [n for n in alive if n.post < 0 and n.age >= cfg.adult_age])
+        counts = [0] * cfg.n_posts
+        for n in alive:
+            if n.post >= 0:
+                counts[n.post] += 1
+        work.assign(self, counts, [n for n in alive if n.post < 0 and n.age >= cfg.adult_age])
         for npc in alive:
             if npc.post >= 0:
                 work.tend(self, npc, self.posts)

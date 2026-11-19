@@ -191,10 +191,11 @@ def test_old_snapshots_load_with_posts_off(tmp_path):
     state_file = tmp_path / "old" / "state.json"
     state = json.loads(state_file.read_text())
     for key in ("n_posts", "day_length", "shift_length", "frazzled_ticks", "frazzled_hunger_multiplier",
-                "frazzled_temperature", "wage"):
+                "frazzled_temperature", "wage", "workers_per_post", "forced_share", "walk_to_shift",
+                "wage_rule", "post_layout"):
         state["config"].pop(key)
     for npc in state["npcs"]:
-        for key in ("post", "walking", "frazzled", "on_post", "shift_clean"):
+        for key in ("post", "walking", "frazzled", "on_post", "shift_clean", "shift_ticks"):
             npc.pop(key)
     state_file.write_text(json.dumps(state))
     back = load_snapshot(tmp_path / "old")
@@ -221,3 +222,115 @@ def test_bad_work_settings_are_refused(kw):
     for engine in ENGINES:
         with pytest.raises(ValueError):
             engine(Config(**{**WORK, **kw}))
+
+
+# ------------------------------------------------------------------ O2 (2026-11-19)
+O2 = dict(WORK, wage_rule="meal", wage=1.2, forced_share=0.0, walk_to_shift=False, frazzled_ticks=0)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_shared_workplace_takes_every_adult_fewest_workers_first(engine):
+    sim = still(engine(Config(**{**WORK, "n_posts": 2, "workers_per_post": 0, "initial_npcs": 5})))
+    sim.step()
+    assert sorted(n.post for n in sim.npcs) == [0, 0, 0, 1, 1]
+    assert {n.id: n.post for n in sim.npcs} == {0: 0, 1: 1, 2: 0, 3: 1, 4: 0}
+    capped = still(engine(Config(**{**WORK, "n_posts": 2, "workers_per_post": 2, "initial_npcs": 5})))
+    capped.step()
+    assert sorted(n.post for n in capped.npcs) == [-1, 0, 0, 1, 1]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_meal_wage_is_graded_by_ticks_at_the_post(engine, monkeypatch):
+    from sim import work
+    meals = []
+    real = work.meal
+    monkeypatch.setattr(work, "meal", lambda sim, npc, amount: (meals.append(amount), real(sim, npc, amount)))
+    sim = still(engine(Config(**O2)))
+    cell = sim.posts[0][0]
+    first(sim).pos = cell
+    start = sim.total_mass()
+    sim.run(20)                                             # tick 20: on time
+    sim.run(2)                                              # ticks 21-22 at the post
+    first(sim).pos = away(cell, 12)
+    sim.run(4)                                              # away (no walk: forced_share 0, walk off); tick 26 pays
+    npc = first(sim)
+    assert not npc.walking and counted(sim, "work_late") == 0 and counted(sim, "work_left") == 0
+    # Shift one: assigned at tick 1, at the post for ticks 1-5 (5 of 6); shift two: 3 of 6.
+    assert meals == [pytest.approx(1.2 * 5 / 6), pytest.approx(1.2 * 3 / 6)] and counted(sim, "work_paid") == 2
+    assert counted(sim, "work_post_ticks") == 5 + 3 and counted(sim, "work_shift_ticks") == 5 + 6
+    assert npc.shift_ticks == 0
+    assert sim.total_mass() == pytest.approx(start, rel=1e-12)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_meal_goes_into_the_body_bite_by_bite(engine):
+    from sim import work
+    sim = engine(Config(**O2))
+    npc = first(sim)
+    npc.nutrients[:] = 0.2
+    body, eaten, sat, start = npc.body, npc.eaten.sum(), npc.satiation.copy(), sim.total_mass()
+    work.meal(sim, npc, 0.5)
+    npc = first(sim)
+    assert npc.body == pytest.approx(body + 0.5) and npc.eaten.sum() == pytest.approx(eaten + 0.5)
+    assert (npc.nutrients > 0.2).any() and (npc.satiation >= sat).all()
+    assert sim.total_mass() == pytest.approx(start, rel=1e-12)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_walk_covers_only_the_forced_share(engine):
+    sim = still(engine(Config(**{**O2, "forced_share": 0.5})))       # 3 of 6 ticks forced
+    cell = sim.posts[0][0]
+    first(sim).pos = cell
+    sim.run(21)                                             # offset 1
+    first(sim).pos = away(cell, 12)
+    sim.step()                                              # offset 2: forced, walked back
+    assert first(sim).walking and counted(sim, "work_left") == 1
+    sim.run(3)                                              # back at the post by offset 4
+    assert not first(sim).walking
+    first(sim).pos = away(cell, 12)
+    sim.step()                                              # offset 5: optional, left alone
+    assert not first(sim).walking and counted(sim, "work_left") == 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_walk_to_shift_brings_them_in_once_then_lets_go(engine):
+    sim = still(engine(Config(**{**O2, "walk_to_shift": True})))
+    cell = sim.posts[0][0]
+    first(sim).pos = away(cell, 12, 2)
+    sim.step()                                              # tick 1: late, walked in
+    assert first(sim).walking and counted(sim, "work_late") == 1
+    sim.run(2)
+    assert not first(sim).walking and first(sim).on_post
+    first(sim).pos = away(cell, 12)
+    sim.step()
+    assert not first(sim).walking and counted(sim, "work_left") == 0
+    off = still(engine(Config(**O2)))                       # walk_to_shift off: never walked
+    first(off).pos = away(off.posts[0][0], 12, 2)
+    off.run(3)
+    assert not first(off).walking and counted(off, "work_late") == 0
+
+
+def test_ring_posts_sit_evenly_on_a_circle():
+    sim = Simulation(Config(size=16, dims=3, n_posts=4, post_layout="ring"))
+    assert [c for c, _ in sim.posts] == [(12, 8, 8), (8, 12, 8), (4, 8, 8), (8, 4, 8)]
+    assert ReferenceSimulation(sim.cfg).posts == sim.posts
+
+
+@pytest.mark.parametrize("kw", [dict(forced_share=1.5), dict(forced_share=float("nan")), dict(workers_per_post=-1),
+                                dict(wage_rule="coins"), dict(post_layout="grid"),
+                                dict(post_layout="ring", dims=1)])
+def test_bad_o2_settings_are_refused(kw):
+    for engine in ENGINES:
+        with pytest.raises(ValueError):
+            engine(Config(**{**WORK, **kw}))
+
+
+def test_set_rule_rechecks_work_settings():
+    sim = Simulation(Config(**WORK))
+    with pytest.raises(ValueError, match="day_length"):
+        sim.set_rule("day_length", 40)
+    with pytest.raises(ValueError, match="shift_length"):
+        sim.set_rule("shift_length", 20)
+    assert sim.cfg.shift_length == 6
+    sim.set_rule("shift_length", 8)
+    assert sim.cfg.shift_length == 8

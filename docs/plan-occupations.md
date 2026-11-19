@@ -264,15 +264,51 @@ to the next rung.
      - **Prediction check:** fed share falls before intake (2D) held; 2D
        births near zero by x 0.02 held (2.7); 4D fed and partner-limited
        held. "Intake holds near 1.5 until x 0.05" roughly (1.28 2D, 1.16 4D).
+   - **5zorro's decisions after step 0 (2026-11-19):**
+     - **The wage is eaten as a meal** at the end of the shift ("if we ever
+       get bartering up, then we can give coins that can be exchanged").
+     - **Wild food x 0.02** for 2D: "collapses and births are the thing that
+       really puts on selection pressure".
+     - **4D:** 5zorro's guess is population density: "if they are full from
+       wages, but they don't know how to sniff out a mate, then they cant
+       learn to mate. we could put the occupation areas in a 'ring' and see
+       if this allows 'two full adults' to be more likely to find each
+       other." So 4D gets workplaces placed on a ring, and the check
+       (step 2) measures whether fed workers gathered at work breed.
 1. **Build:** workplaces without a cap and assignment for every adult; the
    forced part through the queue (`forced_share` of the shift, plus
    `walk_to_shift` on or off for rung C); the wage graded by ticks at the
    post (per-tick pay as the fallback); both engines, tests, fingerprints unchanged with posts off. Fix
    the O1 known gaps that touch it (`set_rule` checks, `meta.json`).
+   - **Built (2026-11-19):** `Config.workers_per_post` (0 = no cap; adults
+     take the post with the fewest workers), `forced_share`, `walk_to_shift`,
+     `wage_rule` "meal" (wage x ticks within reach / shift_length, taken from
+     the soil and eaten bite by bite at the shift's end: `work.meal`),
+     `post_layout` "ring" (radius size / 4, axes 0-1), `NPC.shift_ticks`,
+     counters `work_shift_ticks` and `work_post_ticks` (their ratio is the
+     wage share). O1's defaults are unchanged (cap 1, forced 1, "clean").
+     The walk is O1's mechanism (it overrides the action and holds the queue
+     at "stay"), which is what "return to work added to the queue" does.
+     `set_rule` now refuses `day_length` with posts on and re-checks the work
+     settings (O1 known gap). Both engines; 452 tests pass (new: shared
+     workplaces, graded meal, forced share, walk switch, ring, refusals,
+     set_rule; engine cases O2 2D ring and 4D no walk; a batch with O2);
+     fingerprints unchanged.
 2. **Check before training:** a hand-built "stay while on shift and within
    reach" controller in these worlds earns food, breeds well above a
    forager that skips work, and attends the optional part ~100%. If it
    doesn't, the world is wrong, not the brains.
+   - **Script:** `scripts/o2_check.py` (arms no work / naive / worker, the
+     worker arm a hand-built `StayAtWork` controller on shift; 2D random
+     workplaces, 4D a ring; 2 workplaces, wage 2.5, food x 0.02).
+   - **Smoke run (1 seed x 700 ticks) found a conflict before the real
+     run:** the hand-built worker earned only 58% (2D) / 76% (4D) of the
+     wage and collapsed more than naive (2D 3.6 vs 1.5). Standing at the
+     post is idling: after `idle_grace_ticks` (5) of not moving, hunger
+     runs `idle_hunger_multiplier` (2.5x) faster, so a worker who stays put
+     for a shift burns food 2.5x faster than one who wanders. The wage share
+     is also capped by the walk in (about half the world away at the shift
+     start). 5zorro decides whether working at the post counts as busy.
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 

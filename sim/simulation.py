@@ -169,8 +169,15 @@ class Simulation:
         current = getattr(self.cfg, name)            # AttributeError for unknown names
         if name in STRUCTURAL or isinstance(current, str) or name not in self.batch.par:
             raise ValueError(f"{name} can't change mid-run")
+        if self.cfg.n_posts and name == "day_length":
+            raise ValueError("day_length can't change mid-run: the posts' shift starts follow from it")
         value = type(current)(value)
         setattr(self.cfg, name, value)
+        try:
+            work.check_work_settings(self.cfg)
+        except ValueError:
+            setattr(self.cfg, name, current)
+            raise
         self.batch.par[name][self.index] = value
 
     def world_changed(self) -> None:
@@ -813,17 +820,18 @@ class Batch:
             s.stats.maybe_sample(s)
 
     def _work(self) -> None:
-        """Occupations at the start of a tick (see reference._work): free posts
-        to adults without one, lowest id first; then each worker, in id order."""
+        """Occupations at the start of a tick (see reference._work): adults
+        without a post take one, lowest id first; then each worker, in id order."""
         P = self.pop
         for i, s in enumerate(self.sims):
             live = s._by_id(P.live(i))
             posts = P.post[live]
-            taken = set(posts[posts >= 0].tolist())
-            free = [k for k in range(self.n_posts) if k not in taken]
-            if free:
-                adults = live[(posts < 0) & (P.age[live] >= s.cfg.adult_age)]
-                work.assign(s, free, [NPCView(P, slot) for slot in adults[:len(free)].tolist()])
+            counts = np.bincount(posts[posts >= 0], minlength=self.n_posts).tolist()
+            cap = s.cfg.workers_per_post
+            room = sum(max(cap - c, 0) for c in counts) if cap else None
+            if room != 0:
+                adults = live[(posts < 0) & (P.age[live] >= s.cfg.adult_age)][:room]
+                work.assign(s, counts, [NPCView(P, slot) for slot in adults.tolist()])
             for slot in live[P.post[live] >= 0].tolist():
                 work.tend(s, NPCView(P, slot), s.posts)
 
