@@ -329,3 +329,11 @@ Traps that already bit us, by area. Add to this when something surprises you.
   than one that wanders. Fixed the same day (5zorro): a worker within reach
   of its post on shift is busy (`work.tend` resets `idle_streak`). Foragers
   still pay idle hunger off shift.
+- **Poop piles up wherever NPCs gather** (O2 stink probe): 11-167x the
+  world's density near workplaces, and stink there caused most collapses
+  until outhouses. Any new gathering place (markets, shrines) will do the
+  same.
+- **Food eaten in one lump is mostly wasted:** satiation hits 1.0 after ~3
+  bites of a type and recovers 0.01 a tick, so a 2.0 meal at once adds only
+  ~0.32 per nutrient; spread out, the same food feeds ~1.7x as much. Any
+  bulk feeding (wages, gifts, caches) should be spread over time.

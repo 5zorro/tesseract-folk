@@ -509,6 +509,55 @@ to the next rung.
   feed them, or the wage needed is so large that foraging stops mattering,
   the ladder needs a different food setting first.
 
+## O2: next and open (2026-11-19, before compaction)
+- **Next: rung A training** (proposed, waiting for 5zorro's go-ahead): train
+  nurseries from the M2 pools under rung A (forced half, optional half), 2
+  shared workplaces (`workers_per_post` 0; 2D random, 4D ring), wage 2.5,
+  `meal_breaks` 5, outhouses on, wild food x 0.02, frazzled off, Q = 3; 60k
+  ticks, 3 nursery seeds per pool (as O1); score trained vs naive (the same
+  pools' brains untrained) by nursery: wage share, births, top-ups,
+  collapses. Needs a training script (`o1_occupations.py` is the model; it
+  should save `meta.json`, not `mr1.json`). Prediction first.
+- **Open questions for 5zorro:**
+  - Idle hunger: 5zorro, "i don't want to penalize idling for foragers or
+    occupationers"; "If idling becomes a problem then hopefully the lever
+    would be how we train the manager net". Only standing at the post on
+    shift is exempt (backward compatible). Offered, not decided: setting
+    `idle_hunger_multiplier` 1 in O2's worlds (a setting, no rule change).
+  - Outhouse trigger: built as "just in time" (ticks to overflow <= way +
+    2), not the proposed fixed 80%; 5zorro hasn't confirmed.
+  - 4D: 3 of 4 pools (n101-n103) never breed in any arm, even fed and
+    gathered; why is open (their brains may never signal or reach a mate).
+- **Rungs after A:** B (all optional, still delivered), C (no walk), then
+  outhouse visits optional (5zorro: "one of the last ones that becomes
+  optional"); brains would need an outhouse sense (direction) first.
+
+## Known gaps (pre-compaction review, 2026-11-19)
+- **"No harm inside the outhouse" has no time limit:** 5zorro asked that it
+  not hurt "for the minimum amount of time it takes to poop"; as built,
+  stink never hurts on an outhouse cell, so an NPC could camp there. The
+  poop is also instant on arrival (no poop duration). Add a limit if it
+  matters (e.g. no damage only on the arrival tick).
+- **Outhouse cells receive stink from neighbors** (diffusion); only
+  emission is off there. With `poop_diffusion` > 0 (default 0), outhouse
+  poop would also spread to cells that do emit.
+- **`work.meal` loops in Python per bite:** a tiny `bite_size` with a big
+  wage means many iterations (bite_size isn't bounded below except > 0).
+- **The walk override is written twice** (reference `work.walk_target`;
+  the array engine inline, now with the outhouse priority); only the engine
+  tests guard it. Same for the stink mask (World.step and
+  `Batch._world_step_part`) and the no-damage mask.
+- **Per-worker cost grew:** `work.tend` now also runs `toilet_visit`
+  (wrapped distance) for every worker every tick, with every adult working.
+  Step 0 measured +2.5 ms per tick per 4 worlds at 50 workers before
+  outhouses; not re-measured. Time it before the 60k-tick rung A nurseries.
+- **`check_worker` doesn't bound `shift_ticks`** (only >= 0) or check
+  `to_outhouse`; a crafted snapshot could pay up to its count.
+- **No unit tests for the O2 research scripts** (`o2_check.StayAtWork`,
+  `o2_stink.Probe`); only `o2_step0.Intake` is tested.
+- **Measures:** "fed to mate" counts body mass only (not health or
+  cooldown); `Intake` undercounts a little on stats-reset ticks.
+
 ## Known gaps (pre-compaction review, 2026-11-18)
 - **`set_rule` skips the work checks:** changing `day_length` or
   `shift_length` mid-run isn't re-validated (shift >= day would mean no

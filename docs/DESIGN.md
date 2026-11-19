@@ -110,9 +110,18 @@ mate, pray, worship, share (a secret).
   walked there by code (`sim/work.py`) and arrives frazzled (hungrier,
   noisier choices); a clean shift earns a small wage taken from the soil.
   Rule 6 holds: the script only guarantees the post is filled. O1 found
-  evolution doesn't learn punctuality under these costs; the next design
-  (graded goal, masked moves, a separately trained worker net) is in the
-  plan.
+  evolution doesn't learn punctuality under these costs.
+- **[built, off by default] Work feeds them (plan-occupations O2, 5zorro
+  2026-11-18/19).** Work is how they forage: food is the only reward, no
+  task score. Shared workplaces (`workers_per_post` 0), the walk only for
+  the first `forced_share` of a shift, the wage graded by ticks at the post
+  and eaten as meals spread over the shift (`wage_rule` "meal",
+  `meal_breaks`; one lump is mostly wasted by satiation), workplaces on a
+  ring for 4D density, and outhouses (`outhouses`): workers are walked
+  there just in time to poop, outhouse poop emits no stink and stink there
+  doesn't hurt. Standing at the post on shift isn't idling. Ladders take
+  the support off rung by rung (forced half, then all optional, then no
+  walk, then optional outhouse visits).
 
 ## 5. Entropy and the economy
 

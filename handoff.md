@@ -77,7 +77,19 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-18): O2 designed, waiting for 5zorro's go-ahead.**
+**Pick up here (2026-11-19, after compaction): O2 rung A training is next,
+waiting for 5zorro's go-ahead.** O2 is built and checked (plan-occupations
+"O2", results tables): shared workplaces, forced share, walk switch, the wage
+eaten as meals spread over the shift (`meal_breaks`), ring layout, outhouses
+(5zorro's sanitation idea: just-in-time walk, no stink there), and working
+at the post isn't idling. With all of it on (food x 0.02, wage 2.5, 5 meals),
+a hand-built stay-at-work controller breeds 4x naive in 2D (44.5 vs 10.7)
+and 2x in 4D, with fewer collapses in 2D: a gradient for selection. Next:
+the rung A training run (settings in plan "O2: next and open"), prediction
+first. Open questions and O2 known gaps are in the plan. 13+ local commits
+for 5zorro to push.
+
+**Before that (2026-11-18): O2 designed.**
 `docs/plan-occupations.md` "O2": work is how they forage (food per tick at
 the post, the only reward; no task score, no masking, one brain). The script
 brings them to work and pulls them back through the reaction queue for the
