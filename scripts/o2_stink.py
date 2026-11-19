@@ -87,8 +87,8 @@ class Probe:
 
 
 def probe(task: tuple) -> list[dict]:
-    dims, arm, source, seeds, ticks, food, posts, wage, every = task
-    overrides = {**rules(dims, arm, food, posts, wage), "brains_from": str(ROOT / source)}
+    dims, arm, source, seeds, ticks, food, posts, wage, every, outhouses = task
+    overrides = {**rules(dims, arm, food, posts, wage, outhouses), "brains_from": str(ROOT / source)}
     runs = [Run(dict(overrides), s, ticks, 0.5, LOG_EVERY) for s in seeds]
     probes = [Probe(r.sim, ticks // 2, every) for r in runs]
     worker = StayAtWork()
@@ -136,6 +136,7 @@ def main() -> None:
     ap.add_argument("--seeds", type=int, default=2)
     ap.add_argument("--ticks", type=int, default=10_000)
     ap.add_argument("--every", type=int, default=25)
+    ap.add_argument("--outhouses", action="store_true")
     ap.add_argument("--csv", default="runs/o2-stink.json")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--jobs", type=int, default=None)
@@ -145,7 +146,7 @@ def main() -> None:
         report(json.loads(csv.read_text()))
         return
     seeds = list(range(a.seeds))
-    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.every)
+    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.every, a.outhouses)
              for d in a.dims for src in NURSERIES[d] for arm in ARMS]
     tasks.sort(key=lambda t: -t[0])
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:

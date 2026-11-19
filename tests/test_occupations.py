@@ -347,3 +347,62 @@ def test_standing_at_the_post_on_shift_is_not_idling(engine):
     assert a.post == 0 and a.idle_streak <= 1               # at work: busy
     assert b.post == -1 and b.idle_streak > sim.cfg.idle_grace_ticks
 
+
+
+# ------------------------------------------------------------------ outhouses (2026-11-19)
+LOO = dict(O2, outhouses=True, metabolism_rate=0.02)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_worker_is_walked_to_the_outhouse_just_in_time_and_poops_there(engine):
+    from sim import work
+    sim = still(engine(Config(**LOO)))
+    cell = sim.posts[0][0]
+    toilet = work.outhouse_cell(cell, 12)
+    npc = first(sim)
+    npc.pos = away(toilet, 12, 3)
+    npc.bowel = 0.0
+    start = sim.total_mass()
+    walked = False
+    for _ in range(60):
+        sim.step()
+        walked |= first(sim).to_outhouse
+        if counted(sim, "work_outhouse_poops"):
+            break
+    npc = first(sim)
+    assert walked and counted(sim, "work_outhouse_poops") == 1 and counted(sim, "accidents") == 0
+    assert tuple(npc.pos) == toilet and npc.bowel < 0.05 and not npc.to_outhouse   # one tick refilled it
+    assert sim.world.poop[toilet] > 0 and counted(sim, "work_outhouse_walk_ticks") >= 1
+    assert sim.total_mass() == pytest.approx(start, rel=1e-12)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_outhouse_poop_emits_no_stink_and_stink_there_does_not_hurt(engine):
+    from sim import work
+    sim = engine(Config(**LOO))
+    toilet = work.outhouse_cell(sim.posts[0][0], 12)
+    sim.world.poop[toilet] = 5.0
+    sim.world.stink[...] = 0.0
+    sim.world.step()
+    assert sim.world.stink[toilet] == 0.0
+    plain = engine(Config(**O2))
+    plain.world.poop[toilet] = 5.0
+    plain.world.stink[...] = 0.0
+    plain.world.step()
+    assert plain.world.stink[toilet] > 0.0
+    for s, hurt in ((sim, False), (plain, True)):
+        npc = first(s)
+        npc.pos = toilet
+        s.world.stink[toilet] = 10.0
+        health = npc.health
+        s.metabolize([npc] if not isinstance(s, Simulation) else [first(s)], False)
+        assert (first(s).health < health) == hurt
+
+
+def test_bad_outhouse_settings_are_refused():
+    for engine in ENGINES:
+        with pytest.raises(ValueError):
+            engine(Config(**{**LOO, "outhouse_margin": -1}))
+    sim = Simulation(Config(**LOO))
+    with pytest.raises(ValueError):
+        sim.set_rule("outhouses", False)

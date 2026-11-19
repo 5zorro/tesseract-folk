@@ -28,7 +28,8 @@ from . import keyed
 from .world import wrapped_delta
 
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
-                 "work_paid", "work_shift_ticks", "work_post_ticks")
+                 "work_paid", "work_shift_ticks", "work_post_ticks", "work_outhouse_poops",
+                 "work_outhouse_walk_ticks")
 WAGE_RULES = ("clean", "meal")
 POST_LAYOUTS = ("random", "ring")
 
@@ -67,6 +68,59 @@ def check_work_settings(cfg) -> None:
         raise ValueError(f"post_layout must be one of {POST_LAYOUTS}, got {cfg.post_layout!r}")
     if cfg.post_layout == "ring" and cfg.dims < 2:
         raise ValueError("post_layout 'ring' needs at least 2 dimensions")
+    if cfg.outhouse_margin < 0:
+        raise ValueError(f"outhouse_margin must be >= 0, got {cfg.outhouse_margin!r}")
+
+
+def outhouse_cell(post_cell, size: int) -> tuple:
+    """A post's outhouse: the next cell along axis 0 (within reach of the post)."""
+    return ((int(post_cell[0]) + 1) % size,) + tuple(int(v) for v in post_cell[1:])
+
+
+def quiet_mask(cfg, posts) -> np.ndarray | None:
+    """World cells whose poop emits no stink and where stink doesn't hurt."""
+    if not (cfg.n_posts and cfg.outhouses):
+        return None
+    mask = np.zeros((cfg.size,) * cfg.dims, bool)
+    for cell, _ in posts:
+        mask[outhouse_cell(cell, cfg.size)] = True
+    return mask
+
+
+def urgent(cfg, npc, toilet) -> bool:
+    """Just in time: the ticks until the bowel overflows (at this body's rate)
+    are no more than the way to the outhouse plus outhouse_margin."""
+    rate = cfg.metabolism_rate * float(npc.body)
+    if rate <= 0:
+        return False
+    left = (cfg.bowel_capacity - float(npc.bowel)) / rate
+    way = int(np.abs(wrapped_delta(npc.pos, toilet, cfg.size)).sum())
+    return left <= way + cfg.outhouse_margin
+
+
+def toilet_visit(sim, npc, posts) -> None:
+    """Outhouses: start the walk when it's time, and poop on arrival (the whole
+    bowel, into the outhouse cell: mass as an accident moves it)."""
+    cfg = sim.cfg
+    toilet = outhouse_cell(posts[npc.post][0], cfg.size)
+    if npc.to_outhouse and float(npc.bowel) <= 1e-12:    # an accident on the way emptied it
+        npc.to_outhouse = False
+    if not npc.to_outhouse and float(npc.bowel) > 1e-12 and urgent(cfg, npc, toilet):
+        npc.to_outhouse = True
+    if npc.to_outhouse and tuple(int(v) for v in npc.pos) == toilet:
+        sim.world.poop[toilet] += npc.bowel
+        npc.bowel = 0.0
+        npc.to_outhouse = False
+        sim.stats.count("work_outhouse_poops")
+
+
+def walk_target(sim, npc, posts):
+    """Where the fallback walk takes this NPC now, or None: the outhouse first."""
+    if npc.to_outhouse:
+        return outhouse_cell(posts[npc.post][0], sim.cfg.size)
+    if npc.walking:
+        return posts[npc.post][0]
+    return None
 
 
 def forced_ticks(cfg) -> int:
@@ -156,6 +210,8 @@ def tend(sim, npc, posts) -> None:
     who is late or has left its post while the walk applies (the forced part
     of the shift, or on the way in with walk_to_shift)."""
     cfg = sim.cfg
+    if cfg.outhouses:
+        toilet_visit(sim, npc, posts)
     cell, start = posts[npc.post]
     offset = (sim.tick - start) % cfg.day_length
     on = offset < cfg.shift_length

@@ -401,6 +401,24 @@ to the next rung.
        of 4D's and all of the hand-built worker's. 2D brains' chosen poops
        would still land wherever they choose, until a rung teaches the
        outhouse.
+   - **Outhouses built (2026-11-19, 5zorro: "Build the outhouse"):**
+     `Config.outhouses`, one beside each post (the post cell + 1 on axis 0,
+     so within reach of it). A worker is walked there just in time: when
+     the ticks until its bowel overflows (at its body's current rate) are no
+     more than the way there + `outhouse_margin` (2); this replaces the
+     proposed fixed 80% trigger, since a far worker needs to leave earlier.
+     It poops the whole bowel on arrival. Outhouse cells emit no stink
+     (`World.quiet`) and stink there doesn't hurt; poop there decomposes to
+     soil as usual. The outhouse walk takes priority over the shift walk.
+     NPCs without a post don't use it. Both engines; tests and engine cases
+     (2D, 4D, a batch).
+   - **Check with outhouses** (`o2_check.py --outhouses --csv
+     runs/o2-check-outhouses.json`). **Prediction (AI-LLM, before
+     results):** accidents fall by most of their number for workers (the
+     hand-built worker's to near zero); stink's share of collapses drops
+     from 73-100% to under a third; the worker arm's collapses fall below
+     naive's, and its births rise above naive's in 2D (fed and no longer
+     poisoned). 4D births up in the worker arm too, still mostly in n100.
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 

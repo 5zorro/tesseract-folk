@@ -67,6 +67,7 @@ class World:
         self.food = self.capacity * cfg.initial_food_fraction
         self.poop = np.zeros(self.shape)
         self.stink = np.zeros(self.shape)
+        self.quiet = None                                  # cells whose poop emits no stink (outhouses)
         self.scent = np.zeros_like(self.food)              # (types, *shape)
         self.pheromone = np.zeros(self.soil.shape)         # mating calls (Config.mate_sense)
         self.profiles = self._make_profiles()              # (types, nutrients)
@@ -189,7 +190,12 @@ class World:
         before = self.soil.copy()
         self.soil += decomposed
         self.poop -= self.soil - before
-        self.stink += self.poop * cfg.stink_emission
+        if self.quiet is None:
+            self.stink += self.poop * cfg.stink_emission
+        else:                                              # outhouses emit nothing
+            emitted = self.poop * cfg.stink_emission
+            emitted[self.quiet] = 0.0
+            self.stink += emitted
 
         # Poop and soil spread to neighbors (mass: exact pairwise transfers).
         if cfg.poop_diffusion:

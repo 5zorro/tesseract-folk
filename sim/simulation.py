@@ -87,6 +87,7 @@ class Simulation:
         check_memory_settings(self.cfg)
         work.check_work_settings(self.cfg)
         self.posts = work.place_posts(self.cfg, self.world, self.keys) if self.cfg.n_posts else []
+        self.world.quiet = work.quiet_mask(self.cfg, self.posts)
         self.n_inputs = self.sensor_size()
         self.n_outputs = self.n_actions + self.cfg.memory_units
         c = self.cfg
@@ -169,8 +170,8 @@ class Simulation:
         current = getattr(self.cfg, name)            # AttributeError for unknown names
         if name in STRUCTURAL or isinstance(current, str) or name not in self.batch.par:
             raise ValueError(f"{name} can't change mid-run")
-        if self.cfg.n_posts and name == "day_length":
-            raise ValueError("day_length can't change mid-run: the posts' shift starts follow from it")
+        if self.cfg.n_posts and name in ("day_length", "outhouses"):
+            raise ValueError(f"{name} can't change mid-run: the posts and outhouses follow from it")
         value = type(current)(value)
         setattr(self.cfg, name, value)
         try:
@@ -730,6 +731,11 @@ class Batch:
         self._post_cell = np.array([[c for c, _ in s.posts] for s in sims], dtype=np.int64).reshape(
             W, cfg.n_posts, cfg.dims)
         self._post_start = np.array([[t for _, t in s.posts] for s in sims], dtype=np.int64).reshape(W, cfg.n_posts)
+        # Outhouses: each world's outhouse cells; quiet cells emit no stink and don't hurt.
+        self._toilet_cell = (self._post_cell + np.eye(cfg.dims, dtype=np.int64)[0]) % cfg.size
+        quiet = [s.world.quiet for s in sims]
+        self._quiet = (np.stack([q if q is not None else np.zeros((cfg.size,) * cfg.dims, bool) for q in quiet])
+                       if any(q is not None for q in quiet) else None)
         self._nbr = first.world.neighbor_table()                   # (cells, 2 * dims), same for all
         self._serves = np.stack([s.world.serves_table().reshape(cfg.n_nutrients, -1) for s in sims])
         self._rich = np.stack([s.world.rich for s in sims])        # (worlds, types): rich nutrient
@@ -872,7 +878,12 @@ class Batch:
         before = soil.copy()
         soil += decomposed
         poop -= soil - before
-        stink += poop * sp("stink_emission")
+        if self._quiet is None:
+            stink += poop * sp("stink_emission")
+        else:                                              # outhouses emit nothing
+            emitted = poop * sp("stink_emission")
+            emitted[self._quiet[part]] = 0.0
+            stink += emitted
 
         # Poop and soil spread to neighbors (mass: exact pairwise transfers).
         for field, name in ((poop, "poop_diffusion"), (soil, "soil_diffusion")):
@@ -1181,14 +1192,17 @@ class Batch:
         else:
             actions = decided
         if self.n_posts:              # the fallback walk overrides (see reference.queued)
-            walkers = np.flatnonzero(P.walking[order])
+            toilet = P.to_outhouse[order]
+            walkers = np.flatnonzero(P.walking[order] | toilet)
             for i in walkers.tolist():
                 slot = order[i]
-                cell = self._post_cell[int(P.world[slot]), P.post[slot]]
+                cells = self._toilet_cell if toilet[i] else self._post_cell
+                cell = cells[int(P.world[slot]), P.post[slot]]
                 actions[i] = work.walk_action(self._act_index, P.pos[slot], cell, self.size)
                 if self.queue_len:
                     P.queue[slot] = self._stay
-            self._count("work_walk_ticks", P.world[order[walkers]])
+            self._count("work_outhouse_walk_ticks", P.world[order[walkers[toilet[walkers]]]])
+            self._count("work_walk_ticks", P.world[order[walkers[~toilet[walkers]]]])
         return actions
 
     # =============================================================== actions
@@ -1561,6 +1575,8 @@ class Batch:
         stink = self.stink.reshape(-1)[g]
         stink_threshold = p("stink_threshold")
         stinky = stink > stink_threshold
+        if self._quiet is not None:          # no stink hurts inside an outhouse
+            stinky &= ~self._quiet.reshape(-1)[g]
         old = p("old_age")
         elder = P.age[s] > old
         starve = p("starvation_damage")

@@ -43,7 +43,8 @@ LAYOUT = {2: "random", 3: "ring", 4: "ring"}
 ARMS = ("no work", "naive", "worker")
 METRICS = (("wage share", "wage_share"), ("fed to mate", "fed"), ("births", "late_births"),
            ("top-ups", "late_spawns"), ("pop", "pop_mean"), ("at floor", "at_floor"),
-           ("collapses", "collapse_rate"), ("low nutr", "min_nutrient"), ("eaten/tick", "intake"))
+           ("collapses", "collapse_rate"), ("from stink", "stink_share"), ("from hunger", "hunger_share"),
+           ("outhouse", "outhouse_poops"), ("accidents", "accidents_late"))
 
 
 class StayAtWork:
@@ -61,18 +62,18 @@ class StayAtWork:
         return work.walk_action({a: i for i, a in enumerate(sim.actions)}, npc.pos, cell, sim.cfg.size)
 
 
-def rules(dims: int, arm: str, food: float, posts: int, wage: float) -> dict:
+def rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: bool = False) -> dict:
     growth = round(Config().food_growth_rate * food, 10)
     extra = {"food_growth_rate": growth}
     if arm != "no work":
-        extra.update(RUNG_A, n_posts=posts, wage=wage, post_layout=LAYOUT[dims])
+        extra.update(RUNG_A, n_posts=posts, wage=wage, post_layout=LAYOUT[dims], outhouses=outhouses)
     return play_rules(dims, QUEUE, extra)
 
 
 def check(task: tuple) -> list[dict]:
     """One pool in one arm: every seed in one batch."""
-    dims, arm, source, seeds, ticks, food, posts, wage = task
-    overrides = {**rules(dims, arm, food, posts, wage), "brains_from": str(ROOT / source)}
+    dims, arm, source, seeds, ticks, food, posts, wage, outhouses = task
+    overrides = {**rules(dims, arm, food, posts, wage, outhouses), "brains_from": str(ROOT / source)}
     runs = [Run(dict(overrides), s, ticks, 0.5, LOG_EVERY) for s in seeds]
     intakes = [Intake(r.sim, ticks // 2) for r in runs]
     worker = StayAtWork()
@@ -93,6 +94,12 @@ def check(task: tuple) -> list[dict]:
         shift = sum(h.get("work_shift_ticks", 0) for h in late)
         row["wage_share"] = sum(h.get("work_post_ticks", 0) for h in late) / shift if shift else float("nan")
         row["meals"] = sum(h.get("work_paid", 0) for h in late)
+        row["outhouse_poops"] = sum(h.get("work_outhouse_poops", 0) for h in late)
+        row["accidents_late"] = sum(h.get("accidents", 0) for h in late)
+        causes = {c: sum(h.get(f"collapse_{c}", 0) for h in late) for c in ("stink", "nutrient_starve")}
+        n = sum(h.get("collapses", 0) for h in late)
+        row["stink_share"] = causes["stink"] / n if n else float("nan")
+        row["hunger_share"] = causes["nutrient_starve"] / n if n else float("nan")
         row["intake"] = i.per_tick()
         row["fed"] = i.fed_share()
         out.append(row)
@@ -104,11 +111,11 @@ def report(saved: dict) -> None:
     print(f"settings: {saved['settings']}")
     for dims in sorted({r["dims"] for r in rows}):
         print(f"\n=== {dims}D: mean over pools and seeds (late half) ===")
-        print(f"{'arm':9s} " + " ".join(f"{m[0]:>11s}" for m in METRICS))
+        print(f"{'arm':9s} " + " ".join(f"{m[0]:>11s}" for m in METRICS))  # outhouse, accidents: late-half counts
         for arm in ARMS:
             here = [r for r in rows if r["dims"] == dims and r["arm"] == arm]
             if here:
-                print(f"{arm:9s} " + " ".join(f"{np.nanmean([r[k] for r in here]):11.4g}" for _, k in METRICS))
+                print(f"{arm:9s} " + " ".join(f"{np.nanmean([r.get(k, np.nan) for r in here]):11.4g}" for _, k in METRICS))
         pools = sorted({r["source"] for r in rows if r["dims"] == dims})
         print("births by pool: " + "; ".join(
             f"{arm} " + "/".join(f"{np.mean([r['late_births'] for r in rows if r['dims'] == dims and r['arm'] == arm and r['source'] == p]):.0f}"
@@ -121,6 +128,7 @@ def main() -> None:
     ap.add_argument("--food", type=float, default=0.02)
     ap.add_argument("--posts", type=int, default=2)
     ap.add_argument("--wage", type=float, default=2.5)
+    ap.add_argument("--outhouses", action="store_true")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--ticks", type=int, default=10_000)
     ap.add_argument("--csv", default="runs/o2-check.json")
@@ -132,14 +140,15 @@ def main() -> None:
         report(json.loads(csv.read_text()))
         return
     seeds = list(range(a.seeds))
-    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage)
+    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.outhouses)
              for d in a.dims for src in NURSERIES[d] for arm in ARMS]
     tasks.sort(key=lambda t: -t[0])
     print(f"O2 check: {len(tasks)} cells x {a.seeds} seeds x {a.ticks} ticks, physics{physics_tag() or ' (old)'}",
           flush=True)
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:
         rows = [r for cell in pool.map(check, tasks) for r in cell]
-    settings = {"dims": a.dims, "food": a.food, "posts": a.posts, "wage": a.wage, "seeds": a.seeds,
+    settings = {"dims": a.dims, "food": a.food, "posts": a.posts, "wage": a.wage, "outhouses": a.outhouses,
+                "seeds": a.seeds,
                 "ticks": a.ticks, "queue": QUEUE, "rung_a": RUNG_A, "layout": LAYOUT, "physics": physics_tag()}
     saved = {"settings": settings, "rows": rows}
     csv.parent.mkdir(parents=True, exist_ok=True)

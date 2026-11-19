@@ -206,6 +206,7 @@ class NPC:
     on_post: bool = False
     shift_clean: bool = False
     shift_ticks: int = 0
+    to_outhouse: bool = False      # being walked to the outhouse (Config.outhouses)
 
     def __post_init__(self):
         if self.eaten is None:

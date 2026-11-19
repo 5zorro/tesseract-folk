@@ -266,6 +266,12 @@ class Config:
     wage_rule: str = "clean"              # "clean": O1's wage into the hands after a clean shift;
                                           # "meal": wage x (ticks at the post / shift_length), eaten at its end
     post_layout: str = "random"           # "random" (keyed cells) or "ring" (evenly on a circle, axes 0-1)
+    # Outhouses (5zorro, 2026-11-19): one beside each post (its cell + 1 on axis 0).
+    # A worker is walked there just in time (when the ticks until its bowel
+    # overflows are no more than the way there + outhouse_margin) and poops on
+    # arrival; outhouse poop emits no stink, and no stink hurts inside.
+    outhouses: bool = False
+    outhouse_margin: int = 2
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over
