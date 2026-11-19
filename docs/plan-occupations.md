@@ -350,6 +350,27 @@ to the next rung.
        worker births several times no work's **missed** (5.0 vs 2.7) and
        collapses below no work's **missed** (the stink, not foreseen). 4D
        "births up only where n100 breeds" roughly held (naive).
+   - **5zorro (2026-11-19): measure first, and an outhouse.** "can one of
+     the 'occupations' be a forced visit to a sanitation location. workers
+     can have shifts that are staggered. There can be an outhouse that is a
+     forced 'occupation' to visit just in time to poop. it can be one of the
+     last ones that becomes optional." And: "the sanitation location would
+     have zero stink spreading from the location", "but while in the
+     location, it doesn't hurt for the minimum amount of time it takes to
+     poop." Proposed shape (not built): an outhouse cell per world (or per
+     workplace); when a bowel nears `bowel_capacity`, the fallback walk takes
+     the NPC there (like a late worker) and it poops; poop in the outhouse
+     emits no stink outward (mass still conserved: it decomposes to soil as
+     usual), and an NPC in it takes no stink damage for the ticks a poop
+     takes. A later rung drops the walk, as with shifts.
+   - **Stink probe** (`scripts/o2_stink.py`, the check's worlds, 2 seeds x
+     10k per pool). **Prediction (AI-LLM, before results; a 400-tick smoke
+     already showed poop ~6x denser near 2D workplaces and ~36-50x in
+     4D):** poop near workplaces 4-8x (2D) and 20-50x (4D) the world's
+     density; workers on shift stand in hurting stink 30-70% of the time
+     against a few percent off shift; the worker arm worse than naive.
+     Accidents (bowel overflow) are about as common as chosen poops are
+     rare at work, so most workplace poop is accidents.
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 
