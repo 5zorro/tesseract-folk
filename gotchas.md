@@ -326,5 +326,6 @@ Traps that already bit us, by area. Add to this when something surprises you.
 - **Standing at a post is idling (O2 smoke, 2026-11-19).** After
   `idle_grace_ticks` of not moving, hunger runs `idle_hunger_multiplier`
   (2.5x) faster, so a worker that stays put at its post burns food faster
-  than one that wanders. Check this before reading any "work costs food"
-  result.
+  than one that wanders. Fixed the same day (5zorro): a worker within reach
+  of its post on shift is busy (`work.tend` resets `idle_streak`). Foragers
+  still pay idle hunger off shift.

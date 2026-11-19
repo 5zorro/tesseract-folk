@@ -16,7 +16,9 @@ O2 (5zorro, 2026-11-19): a post can take many workers (`workers_per_post`, 0 =
 no cap); the walk covers only the first `forced_share` of a shift, plus the
 way in until a worker first arrives (`walk_to_shift`); with `wage_rule`
 "meal" the wage is graded by the ticks spent within reach and eaten at the
-shift's end; `post_layout` "ring" puts posts evenly on a circle.
+shift's end; `post_layout` "ring" puts posts evenly on a circle. A worker
+within reach of its post on shift is busy, not idle: no idle hunger (5zorro:
+"idling should not be penalized" for occupations).
 """
 from __future__ import annotations
 
@@ -180,6 +182,7 @@ def tend(sim, npc, posts) -> None:
     if reach:
         npc.on_post = True
         npc.shift_ticks += 1
+        npc.idle_streak = 0          # working at the post isn't idling (5zorro, 2026-11-19)
         sim.stats.count("work_post_ticks")
     elif not npc.walking:
         npc.shift_clean = False

@@ -309,6 +309,19 @@ to the next rung.
      for a shift burns food 2.5x faster than one who wanders. The wage share
      is also capped by the walk in (about half the world away at the shift
      start). 5zorro decides whether working at the post counts as busy.
+   - **5zorro (2026-11-19):** "idling should not be penalized ... i don't
+     want to penalize idling for foragers or occupationers"; for backward
+     compatibility, only standing within reach on shift counts as busy
+     (`work.tend` resets `idle_streak`). Foragers still pay idle hunger.
+   - **Check run** (3 seeds x 10k per pool, late half). **Prediction
+     (AI-LLM, before results):** the worker arm earns 75-85% of the wage
+     (the walk in caps it), naive 45-55%. In 2D the worker arm is fed to
+     mate clearly more than no work (32% at x 0.02 in step 0b): 50-70%,
+     with births several times no work's and collapses below it. Naive in
+     between. 4D: all arms fed to mate ~95%+; births stay rare in 3 of 4
+     pools even in the worker arm (a ring of 2 workplaces gathers workers
+     for a third of the day; I expect it not to be enough), so 4D births
+     up only where n100 already breeds.
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 

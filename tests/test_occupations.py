@@ -334,3 +334,16 @@ def test_set_rule_rechecks_work_settings():
     assert sim.cfg.shift_length == 6
     sim.set_rule("shift_length", 8)
     assert sim.cfg.shift_length == 8
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_standing_at_the_post_on_shift_is_not_idling(engine):
+    sim = still(engine(Config(**O2)))
+    cell = sim.posts[0][0]
+    a, b = sorted(sim.npcs, key=lambda n: n.id)[:2]
+    a.pos, b.pos = cell, away(cell, 12, 4)
+    sim.run(20 + 5)                                         # five ticks into a shift, both standing still
+    a, b = sorted(sim.npcs, key=lambda n: n.id)[:2]
+    assert a.post == 0 and a.idle_streak <= 1               # at work: busy
+    assert b.post == -1 and b.idle_streak > sim.cfg.idle_grace_ticks
+
