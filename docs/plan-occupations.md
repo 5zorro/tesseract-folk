@@ -202,6 +202,45 @@ to the next rung.
      sparser). Intake per tick falls less than births (NPCs that live eat
      about what they need). 50 posts adds ~1 ms per tick per 4 worlds in
      2D (smoke: 2.9 -> 5.5 ms), a large share but not a blocker.
+   - **Results (2026-11-19;** `--report-only`**).** Mean over pools and
+     seeds, late half:
+
+     | food growth | 2D eaten/shift | 2D births | 2D top-ups | 2D at floor | 4D eaten/shift | 4D births | 4D top-ups | 4D at floor |
+     |---|---|---|---|---|---|---|---|---|
+     | x 1 | 1.53 | 52 | 50 | 62% | 1.55 | 5.5 | 58 | 91% |
+     | x 0.7 | 1.54 | 76 | 48 | 58% | 1.53 | 5.3 | 59 | 90% |
+     | x 0.5 | 1.54 | 29 | 57 | 62% | 1.50 | 5.3 | 59 | 90% |
+     | x 0.35 | 1.47 | 51 | 55 | 63% | 1.50 | 3.0 | 62 | 98% |
+     | x 0.25 | 1.47 | 24 | 63 | 73% | 1.46 | 4.9 | 60 | 92% |
+
+     Work phase, batch of 4 worlds: 2D 3.0 / 3.5 / 5.5 ms per tick with 0 /
+     10 / 50 workers per world; 4D 6.7 / 7.2 / 9.0 ms.
+     - **A forager eats ~1.5 food per 100-tick shift in both 2D and 4D**,
+       about the same at every food level: intake is set by how often they
+       eat, not by the hunger level (4D's is 0.36x) or the supply.
+     - **Wild food down to x 0.25 doesn't limit them:** intake falls ~5%;
+       2D births are noisy (lowest at x 0.25, top-ups up 50 -> 63); 4D is on
+       the top-up floor ~90% of the time at every level with ~5 births.
+       Food isn't what limits breeding in these worlds at x 0.25 or above.
+     - **A wage worth 2-3 shifts of foraging (3-4.5 food) doesn't fit in
+       the hands:** `carry_capacity` is 1.0. An end-of-shift wage needs
+       another way to arrive (5zorro decides: eaten as a meal at the end of
+       the shift, a bigger carry for wages, or the per-tick fallback).
+     - **Timing is not a blocker:** 50 workers per world adds ~2.5 ms per
+       tick per 4 worlds (2D +83%, 4D +34%). Vectorizing can wait.
+     - **Prediction check:** 2D intake about right (1.5 vs ~1.3). 4D
+       **missed** (predicted 0.4-0.6 per shift, got 1.5). "Births fall as
+       food gets scarcer" **missed** down to x 0.25; "intake falls less than
+       births" held. Timing as predicted.
+   - **Step 0b (running 2026-11-19):** food growth x 0.25, 0.1, 0.05, 0.02,
+     0.01, adding the share of adult time with the body mass to mate
+     (`reproduce_min_mass`), to find where food starts to limit breeding.
+     **Prediction (AI-LLM):** intake holds near 1.5 until x 0.05, then
+     drops; fed-to-mate share falls before intake does; 2D births near
+     zero by x 0.02. In 4D, breeding is already rare at x 1 with NPCs well
+     fed (lowest nutrient 0.9), so the fed share is high and births are
+     limited by finding partners, not food: scarcity can't be the lever
+     there until it bites far down.
 1. **Build:** workplaces without a cap and assignment for every adult; the
    forced part through the queue (`forced_share` of the shift, plus
    `walk_to_shift` on or off for rung C); the wage graded by ticks at the

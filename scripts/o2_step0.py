@@ -36,7 +36,7 @@ from sweep import Run  # noqa: E402
 LOG_EVERY = 250
 QUEUE = 3
 SHIFT = Config().shift_length
-METRICS = (("eaten/tick", "intake"), ("eaten/shift", "intake_shift"), ("births", "late_births"),
+METRICS = (("eaten/tick", "intake"), ("eaten/shift", "intake_shift"), ("fed to mate", "fed"), ("births", "late_births"),
            ("top-ups", "late_spawns"), ("pop", "pop_mean"), ("at floor", "at_floor"),
            ("collapses", "collapse_rate"), ("low nutr", "min_nutrient"))
 
@@ -51,6 +51,8 @@ class Intake:
         self.prev = np.zeros(0)
         self.eaten = 0.0
         self.npc_ticks = 0
+        self.adult_ticks = 0
+        self.fed_ticks = 0
 
     def after_tick(self) -> None:
         sim = self.sim
@@ -64,7 +66,15 @@ class Intake:
             d = e - prev[live]
             self.eaten += float(np.where(d < 0, e, d).sum())
             self.npc_ticks += int(live.size)
+            P, cfg = sim.pop, sim.cfg
+            adult = P.age[live] >= cfg.adult_age
+            self.adult_ticks += int(adult.sum())
+            self.fed_ticks += int((adult & (P.body[live] >= cfg.reproduce_min_mass)).sum())
         self.prev = now.copy()
+
+    def fed_share(self) -> float:
+        """Share of adult NPC-ticks with the body mass to mate (reproduce_min_mass)."""
+        return self.fed_ticks / self.adult_ticks if self.adult_ticks else float("nan")
 
     def per_tick(self) -> float:
         return self.eaten / self.npc_ticks if self.npc_ticks else float("nan")
@@ -91,6 +101,7 @@ def supply(task: tuple) -> list[dict]:
         row = {"dims": dims, "source": Path(source).name, "scarcity": level, **r.result()}
         row["intake"] = i.per_tick()
         row["intake_shift"] = row["intake"] * SHIFT
+        row["fed"] = i.fed_share()
         out.append(row)
     return out
 
@@ -120,7 +131,8 @@ def report(saved: dict) -> None:
         print(f"{'scarcity':>9s} " + " ".join(f"{m[0]:>11s}" for m in METRICS))
         for level in sorted({r["scarcity"] for r in mine}, reverse=True):
             here = [r for r in mine if r["scarcity"] == level]
-            print(f"{level:9.2f} " + " ".join(f"{np.nanmean([r[k] for r in here]):11.4g}" for _, k in METRICS))
+            print(f"{level:9.2f} " + " ".join(f"{np.nanmean([r.get(k, np.nan) for r in here]):11.4g}"
+                                              for _, k in METRICS))
     if saved.get("timing"):
         print("\n=== work-phase cost: seconds per tick for the whole batch ===")
         for t in saved["timing"]:
@@ -137,6 +149,7 @@ def main() -> None:
     ap.add_argument("--many-posts", type=int, default=50)
     ap.add_argument("--timing-worlds", type=int, default=4)
     ap.add_argument("--timing-ticks", type=int, default=500)
+    ap.add_argument("--no-timing", action="store_true")
     ap.add_argument("--csv", default="runs/o2-step0.json")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--jobs", type=int, default=None)
@@ -153,7 +166,7 @@ def main() -> None:
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:
         rows = [r for cell in pool.map(supply, tasks) for r in cell]
     print("timing the work phase (one process, nothing else running)", flush=True)
-    times = [timing(d, p, a.timing_worlds, 200, a.timing_ticks) for d in a.dims for p in (0, 10, a.many_posts)]
+    times = [] if a.no_timing else [timing(d, p, a.timing_worlds, 200, a.timing_ticks) for d in a.dims for p in (0, 10, a.many_posts)]
     settings = {"dims": a.dims, "scarcity": a.scarcity, "seeds": a.seeds, "ticks": a.ticks, "queue": QUEUE,
                 "physics": physics_tag()}
     saved = {"settings": settings, "rows": rows, "timing": times}
