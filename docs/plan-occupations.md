@@ -419,6 +419,41 @@ to the next rung.
      from 73-100% to under a third; the worker arm's collapses fall below
      naive's, and its births rise above naive's in 2D (fed and no longer
      poisoned). 4D births up in the worker arm too, still mostly in n100.
+   - **Check with outhouses: results (2026-11-19;** `--report-only --csv
+     runs/o2-check-outhouses.json`**).** 461 tests pass; fingerprints
+     unchanged.
+
+     | | 2D naive | 2D worker | 4D naive | 4D worker |
+     |---|---|---|---|---|
+     | wage share | 42% (33%) | 81% (62%) | 42% (37%) | 93% (79%) |
+     | births | 8.3 (11.7) | 28 (5.0) | 76 (15) | 152 (2.4) |
+     | collapses | 1.75 (1.30) | 2.06 (2.81) | 0.021 (0.046) | 0.068 (1.43) |
+     | from stink / hunger | 11% / 82% | 4% / 81% | 39% / 1% | 89% / 0% |
+     | fed to mate | 20% (45%) | 32% (41%) | 90% (98%) | 95% (98%) |
+     | accidents (no work: 2D 1,657, 4D 2,510) | 615 | 645 | 400 | 435 |
+
+     (In brackets: the same arm without outhouses.)
+     - **The outhouse fixed the stink:** accidents fell by 60-85%; in 2D
+       stink's share of collapses fell from 45-73% to 4-11%; 4D worker
+       collapses from 1.43 to 0.07. The perfect worker now earns 81-93% of
+       the wage.
+     - **Breeding responds:** 2D worker births 5 -> 28 (no work 2.7); 4D 2.4
+       -> 152 (n100 607; the other three pools still 0), and 4D populations
+       rise off the floor (worker arm 70 vs 30). Fed workers gathered at
+       work do breed where the pool's brains mate at all.
+     - **New limit, hunger in 2D:** 81% of 2D collapses are now hunger, and
+       workers collapse more than no work (2.06 vs 1.30). Cause found: one
+       meal is mostly wasted by satiation. A 2.0 meal eaten at once raises
+       each nutrient by only 0.32 (satiation hits 1.0 after ~3 bites per
+       food type; it recovers 0.01 a tick), while a day burns ~0.9 per
+       nutrient. So a bigger wage can't fix it: a lump meal gives at most
+       ~0.33 per nutrient, whatever its size. Spread over time, the same
+       food would feed ~1.7x as much.
+     - **Prediction check:** accidents mostly gone held (60-85% fewer);
+       stink under a third held in 2D, **missed** for the 4D worker (89% of
+       a now tiny collapse rate); worker collapses below naive **missed**
+       (2D hunger, above); worker births above naive in 2D held (28 vs 8);
+       4D up mostly in n100 held.
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 
