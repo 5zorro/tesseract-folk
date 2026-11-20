@@ -42,6 +42,9 @@ def work_inputs(cfg) -> int:
     return 5 + cfg.dims if cfg.n_posts else 0
 
 
+MAX_MEAL_BITES = 10_000   # work.meal eats one bite per loop step
+
+
 def check_work_settings(cfg) -> None:
     if cfg.n_posts < 0:
         raise ValueError(f"n_posts must be >= 0, got {cfg.n_posts!r}")
@@ -73,6 +76,9 @@ def check_work_settings(cfg) -> None:
         raise ValueError(f"meal_breaks must be within 1-{cfg.shift_length}, got {cfg.meal_breaks!r}")
     if cfg.outhouse_margin < 0:
         raise ValueError(f"outhouse_margin must be >= 0, got {cfg.outhouse_margin!r}")
+    if cfg.wage_rule == "meal" and cfg.wage > MAX_MEAL_BITES * cfg.bite_size:
+        raise ValueError(f"wage {cfg.wage!r} is more than {MAX_MEAL_BITES} bites of {cfg.bite_size!r} "
+                         "(a meal is eaten bite by bite)")
 
 
 def meal_offsets(cfg) -> set[int]:
@@ -88,7 +94,8 @@ def outhouse_cell(post_cell, size: int) -> tuple:
 
 
 def quiet_mask(cfg, posts) -> np.ndarray | None:
-    """World cells whose poop emits no stink and where stink doesn't hurt."""
+    """World cells whose poop emits no stink (stink there still hurts, except
+    the NPC that pooped there this tick: Simulation.relieved)."""
     if not (cfg.n_posts and cfg.outhouses):
         return None
     mask = np.zeros((cfg.size,) * cfg.dims, bool)
@@ -121,6 +128,7 @@ def toilet_visit(sim, npc, posts) -> None:
         sim.world.poop[toilet] += npc.bowel
         npc.bowel = 0.0
         npc.to_outhouse = False
+        sim.relieved.add(int(npc.id))          # stink doesn't hurt it this tick
         sim.stats.count("work_outhouse_poops")
 
 
@@ -169,6 +177,8 @@ def check_worker(npc, n_posts: int) -> None:
         raise ValueError(f"NPC {npc.id}: frazzled must be >= 0")
     if int(npc.shift_ticks) < 0:
         raise ValueError(f"NPC {npc.id}: shift_ticks must be >= 0")
+    if bool(npc.to_outhouse) and post < 0:
+        raise ValueError(f"NPC {npc.id}: to_outhouse without a post")
 
 
 def within_reach(pos, post, size: int) -> bool:
@@ -230,7 +240,8 @@ def tend(sim, npc, posts) -> None:
         if cfg.wage > 0:
             if cfg.wage_rule == "meal":
                 if npc.shift_ticks:
-                    meal(sim, npc, cfg.wage * npc.shift_ticks / cfg.shift_length)
+                    # never more than the full wage (a stored count can't claim more)
+                    meal(sim, npc, cfg.wage * min(npc.shift_ticks, cfg.shift_length) / cfg.shift_length)
             elif npc.shift_clean:
                 pay(sim, npc)
         npc.shift_clean = False

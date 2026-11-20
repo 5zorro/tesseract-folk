@@ -119,7 +119,7 @@ mate, pray, worship, share (a secret).
   `meal_breaks`; one lump is mostly wasted by satiation), workplaces on a
   ring for 4D density, and outhouses (`outhouses`): workers are walked
   there just in time to poop, outhouse poop emits no stink and stink there
-  doesn't hurt. Standing at the post on shift isn't idling. Ladders take
+  doesn't hurt the NPC pooping, on that tick only (no camping there). Standing at the post on shift isn't idling. Ladders take
   the support off rung by rung (forced half, then all optional, then no
   walk, then optional outhouse visits).
 

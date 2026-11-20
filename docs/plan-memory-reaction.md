@@ -471,8 +471,10 @@ and the ladder scripts). Fix after it finishes:
 - **Untested:** the memory net acting *before* a controller (so the
   controller's `write_memory` wins); a memory net under `memory_net_hidden =
   0` with the queue on in 4D is only covered by the engine cases.
-- **Script naming:** `mr2_experiment.py` saves its metadata as `mr1.json`
-  (it reuses `mr1_ladder.reusable`); rename to `meta.json` in both.
+- ~~**Script naming:** `mr2_experiment.py` saves its metadata as `mr1.json`
+  (it reuses `mr1_ladder.reusable`); rename to `meta.json` in both.~~ Done
+  2026-11-19: all three scripts write `meta.json`; `mr1_ladder.read_meta`
+  still reads an old run's `mr1.json`.
 - **Probe monkeypatches:** `probe_memory.memory_held_at_zero` (decide_all) and
   `mr2_experiment.slots_blind` (sense_slots) patch `Batch` for a job's life
   and restore it; `slots_blind` calls `sense_layout()` on every sense call

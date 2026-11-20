@@ -64,6 +64,7 @@ class ReferenceSimulation:
         work.check_work_settings(self.cfg)
         self.posts = work.place_posts(self.cfg, self.world, self.keys) if self.cfg.n_posts else []
         self.world.quiet = work.quiet_mask(self.cfg, self.posts)
+        self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
         self._act_index = {name: i for i, name in enumerate(self.actions)}
         self.n_inputs = self.sensor_size()
         self.n_outputs = self.n_actions + self.cfg.memory_units
@@ -642,7 +643,8 @@ class ReferenceSimulation:
         if npc.body < cfg.min_body_mass:
             damage["body_starve"] = cfg.starvation_damage
         stink = float(w.stink[npc.pos])
-        if stink > cfg.stink_threshold and not (w.quiet is not None and w.quiet[npc.pos]):
+        if stink > cfg.stink_threshold and not (npc.id in self.relieved and w.quiet is not None
+                                                and w.quiet[npc.pos]):
             damage["stink"] = cfg.stink_damage * (stink - cfg.stink_threshold)
         if npc.age > cfg.old_age:
             damage["elder"] = cfg.elder_decline * (npc.age - cfg.old_age) / cfg.old_age
@@ -956,6 +958,7 @@ class ReferenceSimulation:
         """Start of tick (O1): adults without a post take one (lowest id first,
         work.assign), then every worker is tended in id order (work.tend)."""
         cfg = self.cfg
+        self.relieved = set()
         alive = sorted((n for n in self.npcs if n.alive), key=lambda n: n.id)
         counts = [0] * cfg.n_posts
         for n in alive:

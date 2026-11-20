@@ -408,7 +408,8 @@ to the next rung.
      more than the way there + `outhouse_margin` (2); this replaces the
      proposed fixed 80% trigger, since a far worker needs to leave earlier.
      It poops the whole bowel on arrival. Outhouse cells emit no stink
-     (`World.quiet`) and stink there doesn't hurt; poop there decomposes to
+     (`World.quiet`) and stink there doesn't hurt the NPC that poops there,
+     on that tick only (changed 2026-11-19, below); poop there decomposes to
      soil as usual. The outhouse walk takes priority over the shift walk.
      NPCs without a post don't use it. Both engines; tests and engine cases
      (2D, 4D, a batch).
@@ -490,6 +491,18 @@ to the next rung.
        held (0.85); births 40+ held (44.5); fed to mate 50%+ **missed**
        (38%); naive improves less held; 4D little change held (113 vs 152,
        within pool noise).
+   - **Outhouse safe only on the poop tick (2026-11-19, gap fix before
+     rung A).** As first built, stink never hurt anyone on an outhouse cell,
+     and the cell is within reach of the post: standing on it all shift was
+     both "at work" and stink-proof, a reward training could find. Now only
+     the NPC that pooped there this tick is spared (`Simulation.relieved`,
+     both engines), per 5zorro's "the minimum amount of time it takes to
+     poop". `StayAtWork` stays wherever it reaches the post, often the
+     outhouse after a visit, so the check above leaned on the old rule.
+     Re-run: `o2_check.py --outhouses --meal-breaks 5 --csv
+     runs/o2-check-poop-tick.json`. **Prediction (AI-LLM, before results):**
+     the worker arm still out-breeds naive (2D 2x+, 4D 1.5x+) and stink's
+     share of collapses rises in both arms.
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 
@@ -533,36 +546,34 @@ to the next rung.
   optional"); brains would need an outhouse sense (direction) first.
 
 ## Known gaps (pre-compaction review, 2026-11-19)
-- **"No harm inside the outhouse" has no time limit:** 5zorro asked that it
-  not hurt "for the minimum amount of time it takes to poop"; as built,
-  stink never hurts on an outhouse cell, so an NPC could camp there. The
-  poop is also instant on arrival (no poop duration). Add a limit if it
-  matters (e.g. no damage only on the arrival tick).
+Fixed the same day, before rung A: the outhouse spares only the NPC that
+pooped there that tick (it was camp-safe); `tend` caps a meal at the full
+wage (a crafted `shift_ticks` can't claim more), `check_worker` refuses
+`to_outhouse` without a post, and `check_work_settings` refuses a meal wage
+over 10,000 bites (`work.MAX_MEAL_BITES`); run metadata is `meta.json` in
+all three training scripts (`mr1_ladder.read_meta` still reads an old
+`mr1.json`). Timed (one nursery Simulation, rung A settings, pop ~30, ~25
+workers): 2D 1.34 -> 2.19 ms/tick, 4D 2.05 -> 3.09; the work phase is
+27-32% of a tick, ~0.03 ms per worker. A 60k-tick nursery is ~2-3 min, so
+no speed-up needed yet; at hundreds of workers per world, vectorize `tend`.
+Still open:
+- **The poop is instant on arrival** (no poop duration).
 - **Outhouse cells receive stink from neighbors** (diffusion); only
   emission is off there. With `poop_diffusion` > 0 (default 0), outhouse
   poop would also spread to cells that do emit.
-- **`work.meal` loops in Python per bite:** a tiny `bite_size` with a big
-  wage means many iterations (bite_size isn't bounded below except > 0).
 - **The walk override is written twice** (reference `work.walk_target`;
   the array engine inline, now with the outhouse priority); only the engine
   tests guard it. Same for the stink mask (World.step and
   `Batch._world_step_part`) and the no-damage mask.
-- **Per-worker cost grew:** `work.tend` now also runs `toilet_visit`
-  (wrapped distance) for every worker every tick, with every adult working.
-  Step 0 measured +2.5 ms per tick per 4 worlds at 50 workers before
-  outhouses; not re-measured. Time it before the 60k-tick rung A nurseries.
-- **`check_worker` doesn't bound `shift_ticks`** (only >= 0) or check
-  `to_outhouse`; a crafted snapshot could pay up to its count.
 - **No unit tests for the O2 research scripts** (`o2_check.StayAtWork`,
   `o2_stink.Probe`); only `o2_step0.Intake` is tested.
 - **Measures:** "fed to mate" counts body mass only (not health or
   cooldown); `Intake` undercounts a little on stats-reset ticks.
 
 ## Known gaps (pre-compaction review, 2026-11-18)
-- **`set_rule` skips the work checks:** changing `day_length` or
-  `shift_length` mid-run isn't re-validated (shift >= day would mean no
-  pay tick), and post shift starts stay where `day_length` put them at
-  build. Refuse these in `set_rule` or re-check.
+- ~~**`set_rule` skips the work checks**~~ Fixed in O2: `set_rule`
+  refuses `day_length` and `outhouses` with posts on and re-runs
+  `check_work_settings`, reverting on error.
 - **No checked way to assign a post from outside:** a controller (the LLM
   pawn, O4) setting `npc.post` out of range would crash at the next work
   phase (IndexError), and nothing re-checks it mid-run (only snapshots
@@ -573,8 +584,8 @@ to the next rung.
   per worker per tick (`work.tend`). Fine at 10 posts per world (O1 ran 21
   min vs MR2's 25); not measured per tick, and it won't scale to hundreds
   of workers without a vectorized version.
-- **`o1_occupations.py` saves its metadata as `mr1.json`** (copied from
-  MR2, the same naming gap as there); rename to `meta.json` in all three.
+- ~~**`o1_occupations.py` saves its metadata as `mr1.json`**~~ Fixed
+  2026-11-19 (all three write `meta.json`).
 - **Counters are events:** `work_late` includes adults assigned
   mid-shift; `work_left` repeats every wander (gotchas.md).
 - **Snapshots on disk:** snapshots/mr1 51 MB, mr2 101 MB, mr2b 104 MB, o1

@@ -271,7 +271,8 @@ class Config:
     # Outhouses (5zorro, 2026-11-19): one beside each post (its cell + 1 on axis 0).
     # A worker is walked there just in time (when the ticks until its bowel
     # overflows are no more than the way there + outhouse_margin) and poops on
-    # arrival; outhouse poop emits no stink, and no stink hurts inside.
+    # arrival; outhouse poop emits no stink, and stink doesn't hurt the NPC that
+    # poops there on that tick (only the time it takes to poop).
     outhouses: bool = False
     outhouse_margin: int = 2
 

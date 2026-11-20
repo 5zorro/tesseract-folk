@@ -58,6 +58,17 @@ def trained_path(out: Path, source: str, queue: int, ticks: int) -> Path:
     return out / f"{Path(source).name}-q{queue}-t{ticks}{physics_tag()}"
 
 
+META = "meta.json"             # a trained nursery's metadata (source, ticks, ...)
+OLD_META = "mr1.json"          # its name before 2026-11-19, still read
+
+
+def read_meta(path: Path) -> dict:
+    for name in (META, OLD_META):
+        if (path / name).exists():
+            return json.loads((path / name).read_text())
+    return {}
+
+
 def reusable(path: Path, rules: dict, source: str, ticks: int) -> bool:
     """A trained nursery is reused only if it was trained exactly as asked now."""
     if not (path / "state.json").exists():
@@ -66,7 +77,7 @@ def reusable(path: Path, rules: dict, source: str, ticks: int) -> bool:
     saved = Config.from_dict({**LEGACY, **state.get("config", {})}).to_dict()
     wanted = Config(**rules).to_dict()
     differ = sorted(k for k, v in wanted.items() if saved.get(k) != v)
-    meta = json.loads((path / "mr1.json").read_text()) if (path / "mr1.json").exists() else {}
+    meta = read_meta(path)
     if differ or state.get("tick") != ticks or meta.get("source") != source:
         raise ValueError(f"{path} was trained otherwise ({', '.join(differ) or 'ticks or source'}). "
                          f"Delete it or use another --out.")
@@ -83,7 +94,7 @@ def train(task: tuple) -> str:
     seed_brains(sim, load_brain_pool(ROOT / source))
     sim.run(ticks)
     save_snapshot(sim, path)
-    (path / "mr1.json").write_text(json.dumps({"source": source, "queue": queue, "ticks": ticks}))
+    (path / META).write_text(json.dumps({"source": source, "queue": queue, "ticks": ticks}))
     return f"trained {path.name}"
 
 

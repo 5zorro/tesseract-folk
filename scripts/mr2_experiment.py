@@ -76,7 +76,7 @@ def train(task: tuple) -> str:
     seed_brains(sim, load_brain_pool(ROOT / source))
     sim.run(ticks)
     save_snapshot(sim, path)
-    (path / "mr1.json").write_text(json.dumps({"source": source, "slots": slots, "ticks": ticks}))
+    (path / "meta.json").write_text(json.dumps({"source": source, "slots": slots, "ticks": ticks}))
     return f"trained {path.name}"
 
 

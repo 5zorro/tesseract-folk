@@ -200,7 +200,10 @@ def test_mr1_ladder_trains_under_nursery_rules_and_refuses_other_runs(tmp_path):
     path.mkdir()
     from sim import Config
     (path / "state.json").write_text(json.dumps({"config": Config(**rules).to_dict(), "tick": 500}))
-    (path / "mr1.json").write_text(json.dumps({"source": "src"}))
+    (path / "mr1.json").write_text(json.dumps({"source": "src"}))       # an old run's name
+    assert mr1.reusable(path, rules, "src", 500)
+    (path / "mr1.json").unlink()
+    (path / mr1.META).write_text(json.dumps({"source": "src"}))
     assert mr1.reusable(path, rules, "src", 500)
     with pytest.raises(ValueError):
         mr1.reusable(path, rules, "other source", 500)

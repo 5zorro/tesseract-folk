@@ -377,7 +377,7 @@ def test_a_worker_is_walked_to_the_outhouse_just_in_time_and_poops_there(engine)
 
 
 @pytest.mark.parametrize("engine", ENGINES)
-def test_outhouse_poop_emits_no_stink_and_stink_there_does_not_hurt(engine):
+def test_outhouse_poop_emits_no_stink_and_stink_there_spares_only_the_pooper(engine):
     from sim import work
     sim = engine(Config(**LOO))
     toilet = work.outhouse_cell(sim.posts[0][0], 12)
@@ -390,9 +390,11 @@ def test_outhouse_poop_emits_no_stink_and_stink_there_does_not_hurt(engine):
     plain.world.stink[...] = 0.0
     plain.world.step()
     assert plain.world.stink[toilet] > 0.0
-    for s, hurt in ((sim, False), (plain, True)):
+    # Only the NPC that pooped there this tick is spared; camping there isn't safe.
+    for s, pooped, hurt in ((sim, True, False), (sim, False, True), (plain, True, True)):
         npc = first(s)
         npc.pos = toilet
+        s.relieved = {npc.id} if pooped else set()
         s.world.stink[toilet] = 10.0
         health = npc.health
         s.metabolize([npc] if not isinstance(s, Simulation) else [first(s)], False)
@@ -422,6 +424,31 @@ def test_meal_breaks_spread_the_wage_over_the_shift(engine, monkeypatch):
     sim.run(7)                                              # ticks 20-26: one whole shift at the post
     assert [t for t, _ in meals] == [22, 24, 26]
     assert [a for _, a in meals] == [pytest.approx(1.2 * 2 / 6)] * 3
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_meal_is_never_more_than_the_full_wage(engine, monkeypatch):
+    from sim import work
+    meals = []
+    monkeypatch.setattr(work, "meal", lambda sim, npc, amount: meals.append(amount))
+    sim = still(engine(Config(**O2)))
+    first(sim).pos = sim.posts[0][0]
+    sim.run(19)
+    first(sim).shift_ticks = 10**9                          # a crafted count
+    meals.clear()
+    sim.run(7)
+    assert meals and max(meals) == pytest.approx(1.2)
+
+
+def test_bad_meal_and_outhouse_records_are_refused():
+    with pytest.raises(ValueError, match="bites"):
+        Simulation(Config(**{**O2, "wage": 1e6, "bite_size": 0.2}))
+    from sim import work
+    from sim.npc import NPC
+    npc = NPC.__new__(NPC)
+    npc.id, npc.post, npc.frazzled, npc.shift_ticks, npc.to_outhouse = 1, -1, 0, 0, True
+    with pytest.raises(ValueError, match="to_outhouse"):
+        work.check_worker(npc, 2)
 
 
 def test_bad_meal_breaks_are_refused():

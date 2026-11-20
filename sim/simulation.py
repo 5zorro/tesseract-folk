@@ -88,6 +88,7 @@ class Simulation:
         work.check_work_settings(self.cfg)
         self.posts = work.place_posts(self.cfg, self.world, self.keys) if self.cfg.n_posts else []
         self.world.quiet = work.quiet_mask(self.cfg, self.posts)
+        self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
         self.n_inputs = self.sensor_size()
         self.n_outputs = self.n_actions + self.cfg.memory_units
         c = self.cfg
@@ -731,7 +732,7 @@ class Batch:
         self._post_cell = np.array([[c for c, _ in s.posts] for s in sims], dtype=np.int64).reshape(
             W, cfg.n_posts, cfg.dims)
         self._post_start = np.array([[t for _, t in s.posts] for s in sims], dtype=np.int64).reshape(W, cfg.n_posts)
-        # Outhouses: each world's outhouse cells; quiet cells emit no stink and don't hurt.
+        # Outhouses: each world's outhouse cells; quiet cells emit no stink.
         self._toilet_cell = (self._post_cell + np.eye(cfg.dims, dtype=np.int64)[0]) % cfg.size
         quiet = [s.world.quiet for s in sims]
         self._quiet = (np.stack([q if q is not None else np.zeros((cfg.size,) * cfg.dims, bool) for q in quiet])
@@ -830,6 +831,7 @@ class Batch:
         without a post take one, lowest id first; then each worker, in id order."""
         P = self.pop
         for i, s in enumerate(self.sims):
+            s.relieved = set()
             live = s._by_id(P.live(i))
             posts = P.post[live]
             counts = np.bincount(posts[posts >= 0], minlength=self.n_posts).tolist()
@@ -1575,8 +1577,12 @@ class Batch:
         stink = self.stink.reshape(-1)[g]
         stink_threshold = p("stink_threshold")
         stinky = stink > stink_threshold
-        if self._quiet is not None:          # no stink hurts inside an outhouse
-            stinky &= ~self._quiet.reshape(-1)[g]
+        if self._quiet is not None:          # nor the NPC that pooped in an outhouse this tick
+            relieved = np.zeros(s.size, bool)
+            for i, sim in enumerate(self.sims):
+                if sim.relieved:
+                    relieved |= (wn == i) & np.isin(P.id[s], list(sim.relieved))
+            stinky &= ~(relieved & self._quiet.reshape(-1)[g])
         old = p("old_age")
         elder = P.age[s] > old
         starve = p("starvation_damage")
