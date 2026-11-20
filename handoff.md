@@ -77,17 +77,18 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19): O2 rung A ran; it worked only where the
-training population bred off the floor.** In 4D pool n100 all three rung A
-nurseries raised optional-half attendance from 15% to 52-60% and births
-2.7x (controls flat); everywhere else (2D, 4D pools n101-n103) nurseries
-sat at the 30-NPC top-up floor and attendance didn't move (plan-occupations
-step 3: table, per nursery, prediction check). Next (proposed, waiting for
-5zorro): measure why the floor blocks selection in 2D (does attendance
-predict getting into the next generation?) before changing food or wage or
-moving to rung B. Script `scripts/o2_rung_a.py`; snapshots/o2a (pass M2?
-not checked). Before the run: outhouse spares only the pooper on its poop
-tick, meal and record guards, `meta.json`.
+**Pick up here (2026-11-19): O2 rung A ran and the floor probe explained
+it.** Rung A raised optional-half attendance only in 4D pool n100 (15% ->
+52-60%, births 2.7x); 2D and 4D pools n101-n103 didn't move. The floor
+probe (`scripts/o2_floor.py`, plan-occupations step 3) found selection on
+attendance follows whether attending changes what a life passes on: in 4D
+n100 high attenders have 1.7x the offspring (differential +0.06 a
+generation); in 2D attendance predicts neither offspring nor collapses (the
+top-up score, 80% of new NPCs) nor nutrition, so the differential is ~0,
+even in 2D nurseries carried by births. Next (5zorro's call, none taken):
+make a small step in attendance matter in 2D (wage vs wild food) or count
+births in the top-up score (`hall_of_fame_birth_weight`); or rung B for 4D
+n100. snapshots/o2a (93 MB) not checked against M2.
 
 **Before that (2026-11-18): O2 designed.**
 `docs/plan-occupations.md` "O2": work is how they forage (food per tick at

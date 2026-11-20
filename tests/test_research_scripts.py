@@ -344,3 +344,19 @@ def test_o2_rung_a_compares_nurseries_with_their_pool():
     assert (round(mean, 9), down, up) == (round(0.1 / 3, 9), 1, 1)
     mean, down, up = rung.compare(a, {("p1", 200): 0.1, ("p2", 200): 0.5}, pooled=False)
     assert (round(mean, 9), down, up) == (0.15, 1, 1)
+
+
+def test_o2_floor_spearman_and_selection_differential():
+    import numpy as np
+    import scripts.o2_floor as floor
+    assert floor.spearman([1, 2, 3, 4], [10, 20, 30, 40]) == 1.0
+    assert floor.spearman([1, 2, 3, 4], [4, 3, 2, 1]) == -1.0
+    assert list(floor.rank(np.array([5.0, 1.0, 5.0]))) == [1.5, 0.0, 1.5]
+    lives = [dict(id=i, attendance=a, rate=r, offspring=o, hall=h, copies=c, lifetime=100, stink=0.1, low_nutrient=0.5)
+             for i, (a, r, o, h, c) in enumerate([(0.1, 2.0, 0, 0.0, 0), (0.3, 1.0, 0, 1.0, 1),
+                                                   (0.5, 1.0, 1, 0.0, 0), (0.9, 0.5, 3, 1.0, 2)])]
+    s = floor.summarize([{"lives": lives, "new": {"birth": 4, "hall copy": 3, "living copy": 1, "other": 0}}])
+    assert s["lives"] == 4 and s["rho_offspring"] > 0.9 and s["rho_rate"] < -0.9
+    plain = np.mean([0.1, 0.3, 0.5, 0.9])
+    assert s["diff_births"] == (0.5 * 1 + 0.9 * 3) / 4 - plain
+    assert s["diff_both"] == (0.3 * 1 + 0.5 * 1 + 0.9 * 5) / 7 - plain

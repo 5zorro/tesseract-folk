@@ -604,6 +604,77 @@ to the next rung.
      not, the lever is the food/wage balance that keeps 2D at the floor,
      not the rung. 4D pools n101-n103 never breed, so they can't climb
      either (the open 4D question).
+   - **Floor probe (5zorro, 2026-11-19: "Yes, measure it"; no rule
+     change).** How the nursery picks the next generation: births (two
+     parents) or, below `min_population` (30), top-ups: a tournament of 3
+     among the hall of fame (20 finished lives) and the living, scored by
+     track record = minus collapses per 1,000 ticks above the population's
+     (`hall_of_fame_birth_weight` 0: births and lifespan don't count).
+     `scripts/o2_floor.py` continues each 2D rung A nursery (and 4D n100's
+     as the contrast) from its snapshot for 20k ticks and records every
+     finished life: optional attendance, collapses per 1,000 ticks,
+     offspring, whether it entered the hall of fame, and top-up copies made
+     from its entry; and where new NPCs came from (births, copies of hall
+     entries, copies of the living). **Prediction (AI-LLM, before the
+     probe):**
+     - 2D: top-ups are most new NPCs (70%+). Attendance barely predicts
+       collapse rate (Spearman -0.2 to 0), so hall-of-fame entry and
+       copies barely depend on it; it predicts offspring a little (+0.1 to
+       +0.3), but births are few. Net: selection on attendance near zero.
+     - 4D n100: births are 90%+ of new NPCs and attendance predicts
+       offspring (+0.3 or more).
+   - **Floor probe results (2026-11-19;** `o2_floor.py --report-only`,
+     `runs/o2-floor.json`**).** 20k ticks per nursery, finished lives with
+     50+ optional-half ticks:
+
+     | | 2D rung A (6 nurseries) | 4D n100 rung A (3) |
+     |---|---|---|
+     | finished lives | 3,083 | 8,332 |
+     | new NPCs: births / hall copies / living copies | 20% / 28% / 52% | 100% / 0 / 0 |
+     | optional attendance, mean | 22% | 60% |
+     | Spearman with offspring | -0.04 (per nursery -0.02 to +0.09) | +0.27 (+0.25 to +0.30) |
+     | Spearman with collapse rate | +0.12 pooled; per nursery -0.16 to +0.11, mean -0.03 | +0.07 |
+     | selection differential, all channels | **-0.002** | **+0.059** |
+     | offspring, low vs high attendance quarter | 0.47 vs 0.37 | 1.45 vs 2.51 |
+     | lowest nutrient, low vs high quarter | 0.42 vs 0.42 | 0.66 vs 0.60 |
+     | ticks in harmful stink, low vs high quarter | 9% vs 12% | 6% vs 8% |
+
+     (Selection differential: mean attendance weighted by the next
+     generation each life made, minus the plain mean, per generation. 2D
+     can attribute only the hall-of-fame copies, 28%; the living copies,
+     52%, are scored the same way, by collapse rate.)
+     - **The relationship: selection on attendance follows whether
+       attending changes what a life passes on.** In 4D n100 the wage feeds
+       the body (the breeding gate) and mates are near: high attenders
+       have 1.7x the offspring, and attendance climbs about +0.06 a
+       generation. In 2D attending changes nothing that is selected:
+       within a nursery it doesn't predict collapses (the top-up score,
+       80% of new NPCs) or offspring, and high attenders are no better fed
+       (lowest nutrient 0.42 vs 0.42). So the differential is ~0.
+     - **The floor isn't the block by itself:** two 2D nurseries (n202 in
+       both pools) got 64% of their new NPCs from births and still showed
+       no offspring link (+0.09, -0.02). The block is that 2D attendance
+       varies over a narrow range (10th-90th percentile of lives 10-38% of
+       the optional half, against 19-99% in 4D n100), so the optional half
+       adds about 0.1-0.5 food a shift on top of ~1.5 foraged, and that
+       difference is lost in 2D's hunger and stink. The hand-built worker
+       (90%+) did out-breed naive 4x, so the gradient exists at the top,
+       but selection can't see it in the small steps it has to take.
+     - **The pooled +0.12 with collapse rate is a between-nursery mix**
+       (nurseries that attend more collapse more), not attenders
+       collapsing more within a nursery.
+     - **Prediction check:** 2D top-ups 70%+ **held** (80%); attendance vs
+       collapse rate -0.2 to 0 held within nurseries (mean -0.03),
+       **missed** pooled (+0.12); offspring +0.1 to +0.3 **missed** (-0.04);
+       net selection near zero **held** (-0.002); 4D births 90%+ **held**
+       (100%); 4D offspring +0.3 or more **narrowly missed** (+0.27).
+     - **Levers this points to (5zorro's call; none taken):** make a small
+       step in attendance matter in 2D, e.g. a bigger wage relative to wild
+       food (the wage share of a life's food), or count births in the
+       top-up score (`hall_of_fame_birth_weight` > 0) so the 20-64% births
+       channel and the top-ups pull the same way. Either is a setting, not
+       a rule. 4D: the open question stays why pools n101-n103 never breed;
+       they can't climb this way.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
