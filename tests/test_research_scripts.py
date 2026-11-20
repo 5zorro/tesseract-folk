@@ -310,3 +310,37 @@ def test_o2_intake_counts_food_eaten_per_npc_tick():
         npc_ticks += len(sim.npcs)
     assert eaten > 0 and intake.npc_ticks == npc_ticks
     assert intake.per_tick() == np.float64(eaten / npc_ticks) or abs(intake.per_tick() - eaten / npc_ticks) < 1e-9
+
+
+def test_o2_rung_a_attendance_splits_forced_and_optional_ticks_at_the_post():
+    import scripts.o2_rung_a as rung
+    from sim import Config, Simulation, work
+    cfg = Config(size=12, initial_npcs=8, seed=4, n_posts=2, workers_per_post=0, adult_age=0,
+                 day_length=20, shift_length=10, forced_share=0.5, wage_rule="meal", wage=1.0)
+    sim = Simulation(cfg, log_every=10_000)
+    attend = rung.Attend(sim, since=0)
+    want = {"forced": [0, 0], "optional": [0, 0]}
+    for _ in range(60):
+        sim.step()
+        attend.after_tick()
+        for n in sim.npcs:
+            if n.post < 0:
+                continue
+            cell, start = sim.posts[n.post]
+            offset = (sim.tick - start) % cfg.day_length
+            if offset < cfg.shift_length:
+                part = "forced" if offset < work.forced_ticks(cfg) else "optional"
+                want[part][0] += 1
+                want[part][1] += work.within_reach(n.pos, cell, cfg.size)
+    for part in ("forced", "optional"):
+        assert attend.ticks[part] == want[part][0] > 0 and attend.near[part] == want[part][1]
+        assert attend.share(part) == want[part][1] / want[part][0]
+
+
+def test_o2_rung_a_compares_nurseries_with_their_pool():
+    import scripts.o2_rung_a as rung
+    a = {("p1", 200): 0.5, ("p1", 201): 0.2, ("p2", 200): 0.4}
+    mean, down, up = rung.compare(a, {"p1": 0.3, "p2": 0.4}, pooled=True)   # 0.2, -0.1, 0.0
+    assert (round(mean, 9), down, up) == (round(0.1 / 3, 9), 1, 1)
+    mean, down, up = rung.compare(a, {("p1", 200): 0.1, ("p2", 200): 0.5}, pooled=False)
+    assert (round(mean, 9), down, up) == (0.15, 1, 1)

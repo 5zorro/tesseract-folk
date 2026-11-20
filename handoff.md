@@ -77,17 +77,18 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19, after compaction): O2 rung A training is next,
-waiting for 5zorro's go-ahead.** O2 is built and checked (plan-occupations
-"O2", results tables): shared workplaces, forced share, walk switch, the wage
-eaten as meals spread over the shift (`meal_breaks`), ring layout, outhouses
-(5zorro's sanitation idea: just-in-time walk, no stink there), and working
-at the post isn't idling. With all of it on (food x 0.02, wage 2.5, 5 meals),
-a hand-built stay-at-work controller breeds 4x naive in 2D (44.5 vs 10.7)
-and 2x in 4D, with fewer collapses in 2D: a gradient for selection. Next:
-the rung A training run (settings in plan "O2: next and open"), prediction
-first. Open questions and O2 known gaps are in the plan. 15 local commits
-for 5zorro to push.
+**Pick up here (2026-11-19): O2 rung A is built and predicted; the run waits
+for 5zorro's go-ahead.** `python scripts/o2_rung_a.py` trains M2 pools 60k
+ticks under rung A vs a no-work control (same scarce food), then scores
+naive / control / rung A brains in rung A's world by nursery, with
+attendance split into the forced and optional half (plan-occupations step 3:
+set-up, prediction, smoke notes). Before it, the pre-rung-A gaps were fixed:
+the outhouse spares only the pooper on its poop tick (it was camp-safe), meal
+and record guards, `meta.json`; the stay-at-work check re-run under the new
+rule still shows the gradient (worker births 4.1x naive in 2D, 1.7x in 4D).
+O2 itself: shared workplaces, forced share, walk switch, meals over the
+shift, ring layout, outhouses, at-post isn't idling. Open questions and gaps
+are in the plan.
 
 **Before that (2026-11-18): O2 designed.**
 `docs/plan-occupations.md` "O2": work is how they forage (food per tick at

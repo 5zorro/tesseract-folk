@@ -62,14 +62,20 @@ class StayAtWork:
         return work.walk_action({a: i for i, a in enumerate(sim.actions)}, npc.pos, cell, sim.cfg.size)
 
 
-def rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: bool = False,
-          breaks: int = 1) -> dict:
+def work_rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: bool = False,
+               breaks: int = 1) -> dict:
+    """The rung-A settings on top of a world's rules (play or nursery)."""
     growth = round(Config().food_growth_rate * food, 10)
     extra = {"food_growth_rate": growth}
     if arm != "no work":
         extra.update(RUNG_A, n_posts=posts, wage=wage, post_layout=LAYOUT[dims], outhouses=outhouses,
                      meal_breaks=breaks)
-    return play_rules(dims, QUEUE, extra)
+    return extra
+
+
+def rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: bool = False,
+          breaks: int = 1) -> dict:
+    return play_rules(dims, QUEUE, work_rules(dims, arm, food, posts, wage, outhouses, breaks))
 
 
 def check(task: tuple) -> list[dict]:

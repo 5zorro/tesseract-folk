@@ -523,6 +523,43 @@ to the next rung.
        collapses).
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
+   - **Set-up (`scripts/o2_rung_a.py`, 2026-11-19, 5zorro: "Yes, build
+     rung A"):** each M2 pool trains nurseries (NURSERY_RULES, Q = 3,
+     60k ticks, nursery seeds 200-202) in two arms with the same scarce
+     food (x 0.02): **rung A** (o2_check's world: 2 shared workplaces,
+     forced half, wage 2.5 as 5 meals, outhouses, 2D random / 4D ring,
+     frazzled off) and **control** (no work). The control separates "60k
+     more ticks of scarce-food selection" from "selection at work". Scored
+     in rung A's play world (5 seeds x 10k ticks, late half) with three
+     brain sets: **naive** (the M2 pool as it is), **control**, **rung A**.
+     Measures by nursery: attendance in the optional half (share of
+     optional worker-ticks within reach of the post: the part selection
+     can move), attendance in the forced half, wage share, births, top-ups,
+     collapses, fed to mate. No pass bar: 5zorro reads the trend.
+   - **Prediction (AI-LLM, before the script ran; revises the one below
+     with what the check showed):**
+     - Naive optional attendance is low: 2D and 4D 3-15% (its overall wage
+       share is ~45%, almost all from the forced half).
+     - Control-trained brains attend like naive (within 5 points): nothing
+       in their training rewarded the post.
+     - Rung A raises optional attendance above both naive and control in
+       most nurseries (at least 4 of 6 in 2D and 8 of 12 in 4D), but
+       modestly after one 60k rung: 2D 15-40%, 4D 10-30%. O1 learned no
+       punctuality; here every optional tick is food in a scarce world and
+       the hand-built worker breeds 4x naive, so there is a gradient, but
+       60k ticks is only some tens of generations.
+     - Births rise with attendance in 2D (food-gated); 4D births stay
+       pool-bound (n100 only), so 4D shows attendance, not births.
+   - **Built, not yet run (2026-11-19).** Tests: `Attend` matches a
+     hand count; `compare` pairs nurseries with their pool. A smoke run
+     (300 training ticks, 1 nursery seed, 2 x 400 scoring ticks) ran end to
+     end and saved `meta.json`. Noted after the prediction, from smoke data
+     only: one 2D pool's naive brains, 1 seed x 1000 ticks, attended 21% of
+     the optional half (forced 70%, wage share 43%), above the predicted
+     3-15%; the 4D smoke showed ~14%. The prediction stands as written.
+     Cost: 36 nurseries x ~2-3 min (one core each), then 42 brain sets x 5
+     seeds x 10k ticks. Run: `python scripts/o2_rung_a.py` (waits for
+     5zorro's go-ahead).
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
