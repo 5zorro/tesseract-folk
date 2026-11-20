@@ -16,7 +16,13 @@ Reported as Spearman correlations of attendance with each outcome, and the
 selection differential: mean attendance weighted by the next generation each
 life produced (offspring + attributed copies) minus the plain mean.
 
+Levels (5zorro, 2026-11-19, "make the wild food scarcer and then ladder up
+hunger"): --food sets wild food to x of the default growth rate and --hunger
+multiplies each nursery's nutrient_decay, one group per hunger level
+(set_rule on the loaded world; the rest of its rules stay).
+
     python scripts/o2_floor.py
+    python scripts/o2_floor.py --dims 2 --food 0.01 --hunger 1 1.25 1.5 2 3 --csv runs/o2-floor-ladder.json
     python scripts/o2_floor.py --report-only
 """
 from __future__ import annotations
@@ -32,7 +38,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sim import work  # noqa: E402
+from sim import Config, work  # noqa: E402
 from sim.population import ORIGINS  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
 from sim.world import wrapped_delta  # noqa: E402
@@ -133,8 +139,12 @@ class Lives:
 
 
 def probe(task: tuple) -> dict:
-    path, ticks, min_ticks = task
+    path, ticks, min_ticks, food, hunger = task
     sim = load_snapshot(path, log_every=1000)
+    if food is not None:
+        sim.set_rule("food_growth_rate", round(Config().food_growth_rate * food, 10))
+    if hunger != 1.0:
+        sim.set_rule("nutrient_decay", sim.cfg.nutrient_decay * hunger)
     lives = Lives(sim, min_ticks)
     for _ in range(ticks):
         sim.step()
@@ -153,6 +163,10 @@ def summarize(cells: list[dict]) -> dict:
     for name, key in (("births", ("offspring",)), ("hall copies", ("copies",)), ("both", ("offspring", "copies"))):
         w = np.array([sum(life[k] for k in key) for life in lives], float)
         out[f"diff_{name}"] = float((w * a).sum() / w.sum() - a.mean()) if w.sum() else float("nan")
+    for k in ("rate", "offspring"):                 # within nursery, then averaged
+        per = [spearman([x["attendance"] for x in c["lives"]], [x[k] for x in c["lives"]]) for c in cells]
+        out[f"rho_within_{k}"] = float(np.nanmean(per)) if np.isfinite(per).any() else float("nan")
+    out["collapse_rate"] = float(np.mean([life["rate"] for life in lives])) if lives else float("nan")
     q = np.quantile(a, [0.25, 0.75]) if a.size else (np.nan, np.nan)
     for tag, mask in (("low", a <= q[0]), ("high", a >= q[1])):
         sub = [life for life, m in zip(lives, mask) if m]
@@ -180,32 +194,62 @@ def report(saved: dict) -> None:
                   f"new {c['new']}")
 
 
+def ladder_table(saved: dict) -> None:
+    print()
+    print(f"{'group':34s} {'lives':>6s} {'births':>7s} {'collapse':>9s} {'attend':>7s} {'diff':>8s} "
+          f"{'rho off':>8s} {'rho rate':>9s} {'low nutr lo/hi q':>17s} {'pop end':>8s}")
+    for group in saved["groups"]:
+        cells = [c for c in saved["cells"] if c["group"] == group]
+        s = summarize(cells)
+        total = sum(s["new"].values())
+        births = s["new"]["birth"] / total if total else float("nan")
+        print(f"{group:34s} {s['lives']:6d} {births:7.0%} {s['collapse_rate']:9.3f} {s['attendance']:7.3f} "
+              f"{s['diff_both']:+8.4f} {s['rho_within_offspring']:+8.3f} {s['rho_within_rate']:+9.3f} "
+              f"{s['low_q']['low_nutrient']:8.3f}/{s['high_q']['low_nutrient']:.3f} "
+              f"{np.mean([c['pop_end'] for c in cells]):8.1f}")
+    print("(collapse: per 1,000 ticks per life; diff: selection differential, all channels; "
+          "rho: Spearman with attendance within nursery, averaged)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--snapshots", default="snapshots/o2a")
     ap.add_argument("--ticks", type=int, default=20_000)
     ap.add_argument("--min-ticks", type=int, default=50)
+    ap.add_argument("--dims", type=int, nargs="+", default=[2, 4], help="4 = pool n100 only")
+    ap.add_argument("--food", type=float, default=None, help="wild food x the default (None: as trained)")
+    ap.add_argument("--hunger", type=float, nargs="+", default=[1.0], help="x each nursery's nutrient_decay")
     ap.add_argument("--csv", default="runs/o2-floor.json")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--jobs", type=int, default=None)
     a = ap.parse_args()
     csv = ROOT / a.csv
     if a.report_only:
-        report(json.loads(csv.read_text()))
+        saved = json.loads(csv.read_text())
+        report(saved)
+        ladder_table(saved)
         return
     paths = sorted(p for p in (ROOT / a.snapshots).iterdir() if "-a-n" in p.name
-                   and (p.name.startswith("d2-") or "n100" in p.name))
-    groups = {p: ("2D rung A" if p.name.startswith("d2-") else "4D n100 rung A") for p in paths}
-    print(f"floor probe: {len(paths)} nurseries x {a.ticks} ticks", flush=True)
-    tasks = sorted(((str(p), a.ticks, a.min_ticks) for p in paths), key=lambda t: "d2-" in Path(t[0]).name)
+                   and ((2 in a.dims and p.name.startswith("d2-")) or (4 in a.dims and "persist-n100" in p.name)))
+    levels = a.food is not None or a.hunger != [1.0]
+
+    def group(p: Path, h: float) -> str:
+        base = "2D rung A" if p.name.startswith("d2-") else "4D n100 rung A"
+        return f"{base}, food x{a.food}, hunger x{h:g}" if levels else base
+
+    tasks = sorted(((str(p), a.ticks, a.min_ticks, a.food, h) for p in paths for h in a.hunger),
+                   key=lambda t: "d2-" in Path(t[0]).name)
+    print(f"floor probe: {len(paths)} nurseries x {len(a.hunger)} hunger levels x {a.ticks} ticks", flush=True)
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:
         cells = list(pool.map(probe, tasks))
     for c, t in zip(cells, tasks):
-        c["group"] = groups[Path(t[0])]
-    saved = {"settings": vars(a), "groups": sorted(set(groups.values())), "cells": cells}
+        c["group"] = group(Path(t[0]), t[4])
+    order = [group(p, h) for h in a.hunger for p in paths]
+    saved = {"settings": vars(a), "groups": list(dict.fromkeys(order)), "cells": cells}
     csv.parent.mkdir(parents=True, exist_ok=True)
     csv.write_text(json.dumps(saved, default=float))
     report(saved)
+    ladder_table(saved)
 
 
 if __name__ == "__main__":

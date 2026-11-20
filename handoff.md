@@ -77,18 +77,17 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19): O2 rung A ran and the floor probe explained
-it.** Rung A raised optional-half attendance only in 4D pool n100 (15% ->
-52-60%, births 2.7x); 2D and 4D pools n101-n103 didn't move. The floor
-probe (`scripts/o2_floor.py`, plan-occupations step 3) found selection on
-attendance follows whether attending changes what a life passes on: in 4D
-n100 high attenders have 1.7x the offspring (differential +0.06 a
-generation); in 2D attendance predicts neither offspring nor collapses (the
-top-up score, 80% of new NPCs) nor nutrition, so the differential is ~0,
-even in 2D nurseries carried by births. Next (5zorro's call, none taken):
-make a small step in attendance matter in 2D (wage vs wild food) or count
-births in the top-up score (`hall_of_fame_birth_weight`); or rung B for 4D
-n100. snapshots/o2a (93 MB) not checked against M2.
+**Pick up here (2026-11-19): 2D food and hunger ladder measured; training
+at food x 0.01, hunger x 1.25 waits for 5zorro's go-ahead.** Rung A raised
+attendance only in 4D pool n100 (15% -> 52-60%). The floor probe found 2D
+attendance wasn't selected (differential ~0). The ladder (5zorro: "make the
+wild food scarcer and then ladder up hunger"; `o2_floor.py --food --hunger`,
+plan-occupations step 3) found halving wild food turns selection on
+(+0.015 a generation, attenders collapse less so top-ups favor them) and
+hunger raises it (+0.02 at x 1.25 up to +0.08 at x 3) while births vanish
+from x 1.5. Next: train 2D rung A at food x 0.01, hunger x 1.25 (needs a
+hunger option in `o2_rung_a.py`), or 5zorro picks another rung.
+snapshots/o2a (93 MB) not checked against M2.
 
 **Before that (2026-11-18): O2 designed.**
 `docs/plan-occupations.md` "O2": work is how they forage (food per tick at

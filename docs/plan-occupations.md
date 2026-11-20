@@ -675,6 +675,60 @@ to the next rung.
        channel and the top-ups pull the same way. Either is a setting, not
        a rule. 4D: the open question stays why pools n101-n103 never breed;
        they can't climb this way.
+   - **2D food and hunger ladder (5zorro, 2026-11-19: "lets make the wild
+     food scarcer and then ladder up hunger").** Measured before training:
+     the six 2D rung A nurseries continue 20k ticks in the floor probe with
+     wild food halved (x 0.01, from x 0.02) and hunger (`nutrient_decay`,
+     0.003) x 1, 1.25, 1.5, 2 and 3. Each rung reports the selection
+     differential, attendance vs offspring and vs collapse rate (within
+     nursery), how fed high vs low attenders are, the births share and
+     collapse rate. Then train rung A at the lowest rung where the
+     differential is clearly positive (+0.02 a generation or more) without
+     the nursery breaking down. **Prediction (AI-LLM, before the probe):**
+     - Food x 0.01, hunger x 1: the wage is a bigger share of a life's
+       food, so high attenders are now better fed than low ones and the
+       differential turns slightly positive (+0.005 to +0.02).
+     - Up the hunger ladder the differential rises to a peak around x 1.5-2
+       (+0.02 to +0.05) as births fall toward 0-10% of new NPCs and
+       collapses rise; at x 3 collapses jump and the differential falls back
+       toward noise (workers starve too).
+   - **Ladder results (2026-11-19;** `o2_floor.py --report-only --csv
+     runs/o2-floor-ladder.json`**).** Six 2D rung A nurseries x 20k ticks
+     per rung; food x 0.02 / hunger x 1 is the floor probe above:
+
+     | food, hunger | births | collapses / 1k | differential | rho rate | rho offspring | in hall lo/hi q | copies lo/hi q | low nutr lo/hi q |
+     |---|---|---|---|---|---|---|---|---|
+     | x0.02, x1 | 20% | 1.10 | -0.002 | -0.03 | +0.06 | 0.31/0.33 | 0.17/0.24 | 0.42/0.42 |
+     | x0.01, x1 | 6% | 1.68 | +0.015 | -0.13 | +0.05 | 0.26/0.38 | 0.21/0.48 | 0.35/0.37 |
+     | x0.01, x1.25 | 2% | 2.88 | +0.022 | -0.16 | +0.04 | 0.27/0.41 | 0.16/0.30 | 0.31/0.32 |
+     | x0.01, x1.5 | 0% | 3.75 | +0.043 | -0.19 | +0.05 | 0.31/0.42 | 0.14/0.31 | 0.28/0.29 |
+     | x0.01, x2 | 0% | 5.30 | +0.037 | -0.16 | +0.02 | 0.33/0.44 | 0.18/0.32 | 0.25/0.25 |
+     | x0.01, x3 | 0% | 9.74 | +0.077 | -0.12 | -0.01 | 0.26/0.37 | 0.12/0.32 | 0.21/0.21 |
+
+     (rho: Spearman with attendance within a nursery, averaged; lo/hi q:
+     lowest vs highest quarter of attendance. The differential here comes
+     from births and hall-of-fame copies only; copies of the living, 53-81%
+     of new NPCs, are scored the same way but can't be attributed.)
+     - **Halving wild food is what turned selection on:** at x 0.01 high
+       attenders collapse less within a nursery (rho -0.13 vs -0.03), so
+       the top-up tournament favors them: they enter the hall of fame more
+       (0.38 vs 0.26) and get 2.3x the copies. The differential goes from
+       -0.002 to +0.015 with no hunger change.
+     - **Hunger raises it further but trades births for collapses:** the
+       differential climbs to +0.02-0.04 at x 1.25-2 and +0.08 at x 3, while
+       births go from 6% to 2% to none from x 1.5 up, and collapses rise
+       about 1.7x per rung. Selection then runs entirely through top-ups,
+       so mating is no longer selected at all.
+     - **Prediction check:** x 1 slightly positive (+0.005 to +0.02)
+       **held** (+0.015) and high attenders better fed held (0.37 vs 0.35,
+       small); peak +0.02-0.05 at x 1.5-2 held on the values (+0.043,
+       +0.037) but **missed** on the shape: x 3 is the highest (+0.077), not
+       falling back; births to 0-10% held; collapses rise held.
+     - **The rung for training, by the rule written before the probe**
+       (lowest rung at +0.02 or more without the nursery breaking down):
+       **food x 0.01, hunger x 1.25** (+0.022, births still 2%). From x 1.5
+       births stop, which I count as breaking down for a world that later
+       has to breed. Training there waits for 5zorro's go-ahead.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
