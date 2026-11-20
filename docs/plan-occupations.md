@@ -560,6 +560,50 @@ to the next rung.
      Cost: 36 nurseries x ~2-3 min (one core each), then 42 brain sets x 5
      seeds x 10k ticks. Run: `python scripts/o2_rung_a.py` (waits for
      5zorro's go-ahead).
+   - **Rung A results (2026-11-19, 5zorro: "Yes, run it";** `--report-only`,
+     `runs/o2-rung-a.json`, snapshots/o2a**).** Means over nurseries (naive
+     over pools), late half of scoring:
+
+     | | 2D naive | 2D control | 2D rung A | 4D naive | 4D control | 4D rung A |
+     |---|---|---|---|---|---|---|
+     | optional attendance | 24% | 28% | 21% | 13% | 13% | 24% |
+     | forced attendance | 72% | 73% | 71% | 74% | 74% | 77% |
+     | births | 19 | 15 | 17 | 66 | 70 | 182 |
+     | top-ups | 95 | 103 | 95 | 51 | 52 | 45 |
+     | collapses | 1.33 | 1.40 | 1.25 | 0.018 | 0.034 | 0.113 |
+
+     Per nursery, optional attendance (births), naive -> control / rung A:
+     - 4D pool n100: 0.15 (264) -> control 0.14-0.15 (156-289), **rung A
+       0.52-0.60 (718-733), all three nurseries**. Pools n101-n103: 0.12-0.14
+       in every arm, no births, no change.
+     - 2D: rung A 0.16-0.25 against naive 0.23-0.24 and control 0.19-0.44;
+       no rise.
+     - **The relationship: attendance rose only where the training
+       population bred off the floor.** The three 4D n100 rung A nurseries
+       ended at 149-250 NPCs and ~160 generations; every other nursery, in
+       both arms and both dimensions, ended at the 30-NPC top-up floor
+       (37-96 generations, mostly top-ups from the hall of fame). At the
+       floor, who enters the next generation is picked by the hall of
+       fame (collapses, lifespan, births), and in these worlds that didn't
+       pick for attendance; once births carry the population, the
+       attenders' brains spread (rung A's 4D births 2.7x naive). In 2D even
+       the hand-built worker barely lifts the population off the floor
+       (pop 31 vs 30 in the check), so 2D has births to select with but
+       top-ups still outnumber them.
+     - **Prediction check:** naive 3-15% **missed** in 2D (24%), held in 4D
+       (13%); control ~ naive held; rung A above both in most nurseries
+       **missed** (2D 2 of 6 up; 4D 7 of 12 vs control, but only the 3
+       n100 nurseries truly moved); 2D 15-40% missed in substance (21% but
+       below naive); 4D 10-30% held on the mean but hides a split (52-60%
+       vs flat); "4D shows attendance, not births" **missed**: births rose
+       2.7x with attendance in n100.
+   - **Open, before rung B (proposed, for 5zorro):** measure why the floor
+     blocks it (no goalposts moved yet): in 2D rung A nurseries, does a
+     brain's optional attendance predict whether it gets into the next
+     generation (as a parent, or as a hall-of-fame pick for top-ups)? If
+     not, the lever is the food/wage balance that keeps 2D at the floor,
+     not the rung. 4D pools n101-n103 never breed, so they can't climb
+     either (the open 4D question).
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains

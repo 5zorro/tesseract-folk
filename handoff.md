@@ -77,18 +77,17 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19): O2 rung A is built and predicted; the run waits
-for 5zorro's go-ahead.** `python scripts/o2_rung_a.py` trains M2 pools 60k
-ticks under rung A vs a no-work control (same scarce food), then scores
-naive / control / rung A brains in rung A's world by nursery, with
-attendance split into the forced and optional half (plan-occupations step 3:
-set-up, prediction, smoke notes). Before it, the pre-rung-A gaps were fixed:
-the outhouse spares only the pooper on its poop tick (it was camp-safe), meal
-and record guards, `meta.json`; the stay-at-work check re-run under the new
-rule still shows the gradient (worker births 4.1x naive in 2D, 1.7x in 4D).
-O2 itself: shared workplaces, forced share, walk switch, meals over the
-shift, ring layout, outhouses, at-post isn't idling. Open questions and gaps
-are in the plan.
+**Pick up here (2026-11-19): O2 rung A ran; it worked only where the
+training population bred off the floor.** In 4D pool n100 all three rung A
+nurseries raised optional-half attendance from 15% to 52-60% and births
+2.7x (controls flat); everywhere else (2D, 4D pools n101-n103) nurseries
+sat at the 30-NPC top-up floor and attendance didn't move (plan-occupations
+step 3: table, per nursery, prediction check). Next (proposed, waiting for
+5zorro): measure why the floor blocks selection in 2D (does attendance
+predict getting into the next generation?) before changing food or wage or
+moving to rung B. Script `scripts/o2_rung_a.py`; snapshots/o2a (pass M2?
+not checked). Before the run: outhouse spares only the pooper on its poop
+tick, meal and record guards, `meta.json`.
 
 **Before that (2026-11-18): O2 designed.**
 `docs/plan-occupations.md` "O2": work is how they forage (food per tick at
