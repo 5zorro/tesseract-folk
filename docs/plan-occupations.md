@@ -503,6 +503,24 @@ to the next rung.
      runs/o2-check-poop-tick.json`. **Prediction (AI-LLM, before results):**
      the worker arm still out-breeds naive (2D 2x+, 4D 1.5x+) and stink's
      share of collapses rises in both arms.
+   - **Re-check results (2026-11-19;** `--report-only --csv
+     runs/o2-check-poop-tick.json`**),** new rule (old rule in brackets):
+
+     | | 2D naive | 2D worker | 4D naive | 4D worker |
+     |---|---|---|---|---|
+     | births | 12 (10.7) | 49.5 (44.5) | 59 (59) | 99 (113) |
+     | collapses | 1.29 (1.30) | 0.90 (0.85) | 0.011 (0.011) | 0.034 (0.044) |
+     | from stink | 17% (16%) | 0.7% (0.9%) | 60% (55%) | 85% (92%) |
+     | wage share | 46% | 90% | 43% | 93% |
+
+     - **The gradient doesn't rest on the safe cell:** the worker still
+       breeds 4.1x naive in 2D and 1.7x in 4D; every change is within pool
+       and seed noise (4D births are nearly all pool n100). Workers weren't
+       camping on the outhouse enough to matter.
+     - **Prediction check:** worker out-breeds naive 2D 2x+ and 4D 1.5x+
+       **held**; stink's share rising in both arms **missed** (naive rose a
+       little, the worker's fell; 4D shares come from a handful of
+       collapses).
 3. **Rung A experiment** (2D and 4D, 3 nursery seeds per M2 pool, as O1),
    prediction written first; then B and C if it passes.
 
