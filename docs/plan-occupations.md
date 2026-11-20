@@ -1039,6 +1039,72 @@ to the next rung.
        - 4D: starving above 1% only at wild food x 0.002 with wage 0.5 or
          less; fed to mate falls with wage at every food level (the 4D
          channel).
+     - **Grid results (2026-11-19;** `o2_calibrate.py --report-only --csv
+       runs/o2-calibrate-grid.json`**).** Starving per life / fed to mate,
+       mean of pools and seeds:
+
+       | 2D wild food | wage 2.5 | 1.5 | 1 | 0.5 | 0 |
+       |---|---|---|---|---|---|
+       | x 0.02 | 4.7% / 22% | 6.3 / 9.6 | 6.7 / 8.8 | 6.7 / 6.8 | 7.8 / 6.3 |
+       | x 0.01 | 7.2 / 10.5 | 7.5 / 5.0 | 8.6 / 3.6 | 8.5 / 3.6 | 9.2 / 2.7 |
+       | x 0.005 | 8.5 / 4.8 | 9.0 / 1.2 | 9.2 / 0.5 | 9.4 / 0.6 | 10.0 / 0.5 |
+       | x 0.002 | 6.3 / 1.2 | 6.1 / 0.1 | 5.8 / 0.03 | 5.9 / 0.04 | 5.6 / 0.04 |
+
+       | 4D wild food | wage 2.5 | 1.5 | 1 | 0.5 | 0 |
+       |---|---|---|---|---|---|
+       | x 0.02 | 0 / 94% | 0 / 94 | 0 / 89 | 0.08 / 83 | 1.2 / 75 |
+       | x 0.01 | 0 / 95 | 0 / 82 | 0.03 / 72 | 0.23 / 57 | 2.1 / 49 |
+       | x 0.005 | 0 / 85 | 0.02 / 57 | 0.24 / 38 | 1.5 / 25 | 4.1 / 18 |
+       | x 0.002 | 0 / 63 | 0.45 / 20 | 2.2 / 8.9 | 4.2 / 4.4 | 4.5 / 2.8 |
+
+       - **Starving share peaks, then falls; fed to mate only falls.** 2D
+         starving per life tops out at ~10% (x 0.005, wage 0), then drops to
+         ~6% at x 0.002, where thin bodies reach 16-25% and hunger causes
+         only 18-30% of collapses (the shortage moves into body). So one
+         starving share can mean a lean world or a famine; fed to mate is
+         monotone in both knobs in both dimensions.
+       - **Reading: the collapse rule sets the ceiling** (arithmetic, not yet
+         tested). A collapse tops nutrients up to `collapse_nutrient_floor`
+         0.4 and leaves health 0.5. An NPC that never eats then spends
+         (0.4 - 0.1) / `nutrient_decay` ticks above `starving_threshold`
+         (2D 100, 4D 278) and 0.5 / `starvation_damage` = 25 ticks starving
+         before the next collapse: at most 20% starving in 2D, 8.3% in 4D.
+         The observed peaks are about half of each (10.0%, 4.5%; ratio 2.2
+         vs 2.4 predicted). If it holds, starving share should be read as a
+         fraction of its dimension's ceiling, a normalized unit, and it
+         explains why hunger x k reached past the rewards' ceiling (more
+         hunger shortens the refill and raises the ceiling; rewards can't).
+       - **Nursery rules barely matter:** per life at x 0.01 they starve
+         0.1-1.2 points less than play rules (7.2 vs 7.3, 7.5 vs 8.1, 8.6 vs
+         8.8, 8.5 vs 9.7, 9.2 vs 9.9). Doubling the collapse age penalty
+         hardly moves the reference, which is good for portability.
+       - **Turnover keeps rising after starving tops out** (2D 0.86 -> 2.9
+         lives ended per 1,000 NPC-ticks across the grid).
+       - **Born, hall-copy and living-copy lives starve alike** (e.g. x 0.01
+         wage 2.5: 7.5 / 7.2 / 7.2%); no starting brain lives into the late
+         half under nursery rules.
+       - **The pools agree:** within ~0.4 points (2D) and ~0.6 points (4D)
+         at the same cell, so the reference is stable.
+       - **Wild food and wage trade at different rates for the two
+         measures:** a halving of wild food is worth (linear fit, log2 food
+         and wage) 2D 1.65 wage units for starving and 1.26 for fed to mate
+         (R^2 0.94, 0.82); 4D 0.55 and 1.05 (R^2 0.67, 0.93). Two knobs can
+         aim at two targets, but in 2D the two directions are close (badly
+         conditioned: small noise moves the solution a lot); in 4D they
+         differ about 2x.
+       - **Prediction check:** nursery 0.5-2 points less partly held
+         (0.1-1.2); the ceiling stays held, at ~10% per life (a little above
+         8-9%), but past it starving falls (not predicted); turnover rising
+         held; top-ups 1.5x born **missed** (alike); one trade line per
+         measure held roughly, with different rates per measure; 4D over 1%
+         only at x 0.002 and wage <= 0.5 **missed** (also at x 0.005 with
+         wage <= 0.5, x 0.002 with wage 1, and wage 0 at every food); 4D fed
+         to mate falling with wage at every food held.
+       - **Next (proposed, for 5zorro):** test the collapse-floor reading
+         with a flag before calibrating on it: `collapse_nutrient_floor`
+         0.25 / 0.4 / 0.55 at the peak cells (2D x 0.005 wage 0, 4D x 0.002
+         wage 0). The reading predicts never-eater ceilings 2D 33 / 20 / 14%
+         and 4D 12 / 8.3 / 6.4%, and observed peaks near half of those.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
@@ -1064,7 +1130,9 @@ to the next rung.
   defined (starving share, one line for both arms); calibration on the naive
   M2 pools (`o2_calibrate.py`); hunger fixed per dimension (5zorro).
 - **Next (5zorro, 2026-11-19):** (1) recalibrate in the training world
-  (nursery rules, food x wage grid, look for patterns); (2) calibrate the
+  (nursery rules, food x wage grid, look for patterns; done, "Grid
+  results"; proposed before (2): test the collapse-floor reading of the
+  starving ceiling); (2) calibrate the
   work season on two measures, starving share and fed to mate, with wild
   food and wage; (3) train rung A there in 2D and 4D
   (`o2_rung_a.py` takes `--food` and `--wage`; run each dimension on its

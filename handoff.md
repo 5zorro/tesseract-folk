@@ -77,7 +77,16 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19, second compaction): 5zorro picks how to
+**Pick up here (2026-11-19, after the second compaction): the nursery-rules
+grid is in (plan-occupations O2 "Grid results").** 5zorro decided:
+relationships first (a world is a set of flags), seasons match on starving
+share and fed to mate, no skipped steps. The grid found starving share
+peaks (~10% 2D, ~4.5% 4D per life) then falls, likely set by the collapse
+rule's nutrient top-up; proposed next: test that with
+`collapse_nutrient_floor` before calibrating (step 2), then train rung A
+with good brains (step 3).
+
+**Before that (2026-11-19, second compaction): 5zorro picks how to
 calibrate the work season, then rung A trains there.** The wage ladder
 (naive M2 pools, wild food x 0.01, wage 2.5 -> 0) found rewards hit a ~9%
 starving ceiling in 2D (the shortage moves into thin bodies and lost
