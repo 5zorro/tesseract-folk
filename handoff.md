@@ -87,9 +87,12 @@ nutrient under 0.1): hunger collapses ~ 27 x starving share, both arms on
 one line, and selection on work switched on at ~6-7% starving. Body
 shortfall (ticks under min body mass) is a separate channel to keep near 0.
 Plan-occupations O2 "Shortfall" has the table and a proposed calibration
-rule; research-tuning has the relationship rows. Open: the reference
-population to calibrate with, whether the target holds in 4D, and which
-rung to train 2D at. snapshots/o2a (93 MB) not checked against M2.
+rule; research-tuning has the relationship rows. Calibration on the naive M2 pools (`o2_calibrate.py`, 5zorro's pick of
+reference): 2D starving rises ~2.2 points per halving of wild food and
+tops out near 9% (the paid forced half is a floor); 4D never starves at its
+hunger (the wage alone covers need). Open: the one hunger (5zorro), then a
+wage ladder to the starving target in 2D and 4D; 2D's usable setting until
+then is food x 0.01, hunger x 1.25. snapshots/o2a (93 MB) not checked against M2.
 
 **Before that (2026-11-18): O2 designed.**
 `docs/plan-occupations.md` "O2": work is how they forage (food per tick at

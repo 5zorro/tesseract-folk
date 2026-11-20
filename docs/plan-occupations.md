@@ -869,6 +869,65 @@ to the next rung.
        population (these were the trained rung A brains; a fixed reference
        such as the naive M2 pool or a hand-built forager wouldn't drift as
        brains improve), and whether the same target works in 4D.
+   - **Calibration on the naive M2 pools (5zorro, 2026-11-19: "start the
+     naive m2 pool").** The reference population is each dimension's M2
+     pools as they are (never trained at work). `scripts/o2_calibrate.py`
+     plays them in rung A's world (o2_check's naive arm: play rules, the
+     pool's brains, 2 workplaces, forced half, wage 2.5 as 5 meals,
+     outhouses) at each dimension's current hunger, 3 seeds x 10k ticks,
+     late half, with wild food x 0.02, 0.015, 0.01, 0.007 and 0.005, plus
+     food x 0.01 at hunger x 1.25 (the 2D training pick) as an anchor. It
+     records each finished life's starving and thin shares (as the floor
+     probe), collapses, births share and fed to mate. Result: a curve per
+     dimension from wild food to the reference starving share, so a target
+     can be set in reference units and read back as a food level.
+     **Prediction (AI-LLM, before the run):**
+     - 2D naive starving share is higher than the trained brains' at the
+       same level (less attendance, less wage): ~6-9% at x 0.02, ~10-15%
+       at x 0.01, ~18-25% at x 0.005; thin share stays under 2% down to
+       x 0.01 and rises below it.
+     - 4D (hunger already ~0.36x 2D's) starves far less: under 3% at every
+       level down to x 0.005, so 4D's food would have to fall much further
+       (or its hunger rise) to reach 2D's target.
+   - **Calibration results (2026-11-19;** `o2_calibrate.py --report-only`,
+     `runs/o2-calibrate.json`**).** Naive M2 pools, 3 seeds x 10k ticks,
+     late half; starving and thin are shares of NPC-ticks:
+
+     | 2D food, hunger | starving | thin | collapses / 1k | births | fed to mate |
+     |---|---|---|---|---|---|
+     | x0.02, x1 | 4.4% | 0.1% | 1.09 | 10% | 20% |
+     | x0.015, x1 | 5.5% | 0.3% | 1.39 | 8% | 17% |
+     | x0.01, x1 | 6.7% | 0.4% | 1.70 | 1% | 11% |
+     | x0.007, x1 | 8.1% | 1.0% | 2.09 | 1% | 7% |
+     | x0.005, x1 | 8.8% | 2.9% | 2.78 | 1% | 5% |
+     | x0.01, x1.25 | 11.5% | 0.4% | 3.25 | 1% | 13% |
+
+     4D (both pools' rows, every level including x 0.01 / hunger x 1.25):
+     starving 0-0.004%, thin under 0.03%, collapses under 0.02 per 1,000,
+     fed to mate 85-96%.
+     - **2D: starving rises ~2.2 points per halving of wild food**
+       (4.4% -> 6.7% -> 8.8% for x 0.02 -> x 0.01 -> x 0.005), so food alone
+       tops out near 9%, while body shortfall takes over below x 0.007
+       (thin 1% -> 2.9%). The wage's forced half is a floor that wild food
+       can't take away. Reaching the ~11% the trained brains selected well
+       at takes hunger x 1.25 (11.5%), or a smaller wage.
+     - **The naive reference starves about as much as the trained brains**
+       (4.4 vs 4.8%, 6.7 vs 6.7%, 11.5 vs 10.9% at the three shared
+       levels): attendance hardly changes a 2D life's shortfall (the same
+       story as the floor probe), so the naive pools are a stable
+       reference here.
+     - **4D never starves in a work season at its hunger:** the wage alone
+       (2.5 a shift, the same in 2D and 4D) covers a body burning 0.36x
+       2D's nutrients. So under one fixed hunger the wage has to be
+       calibrated too, in units of need, not only wild food.
+     - **Prediction check:** naive starves more than trained **missed**
+       (about the same); 2D ranges (6-9%, 10-15%, 18-25%) **missed** (4.4,
+       6.7, 8.8%: much flatter); thin under 2% to x 0.01 then rising
+       **held**; 4D under 3% **held** (0).
+     - **Next (proposed):** decide the one hunger (5zorro), then calibrate
+       the wage the same way: a wage ladder at that hunger until the naive
+       reference reaches the starving target with thin near 0, in 2D and
+       4D. Until then, 2D's usable setting stays food x 0.01, hunger x 1.25.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains

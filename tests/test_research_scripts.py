@@ -360,3 +360,21 @@ def test_o2_floor_spearman_and_selection_differential():
     plain = np.mean([0.1, 0.3, 0.5, 0.9])
     assert s["diff_births"] == (0.5 * 1 + 0.9 * 3) / 4 - plain
     assert s["diff_both"] == (0.3 * 1 + 0.5 * 1 + 0.9 * 5) / 7 - plain
+
+
+def test_o2_calibrate_shortfall_counts_starving_and_thin_ticks():
+    import numpy as np
+    import scripts.o2_calibrate as cal
+    from sim import Config, Simulation
+    sim = Simulation(Config(size=12, initial_npcs=6, seed=5, nutrient_decay=0.02), log_every=10_000)
+    short = cal.Shortfall(sim, since=0, min_ticks=1)
+    ticks = starving = thin = 0
+    for _ in range(60):
+        sim.step()
+        short.after_tick()
+        for n in sim.npcs:
+            ticks += 1
+            starving += float(np.min(n.nutrients)) < sim.cfg.starving_threshold
+            thin += n.body < sim.cfg.min_body_mass
+    r = short.result()
+    assert r["npc_ticks"] == ticks and r["starving"] == starving / ticks > 0 and r["thin"] == thin / ticks
