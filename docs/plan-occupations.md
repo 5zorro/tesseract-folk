@@ -729,6 +729,64 @@ to the next rung.
        **food x 0.01, hunger x 1.25** (+0.022, births still 2%). From x 1.5
        births stop, which I count as breaking down for a world that later
        has to breed. Training there waits for 5zorro's go-ahead.
+   - **Equivalence: hunger vs rewards (5zorro, 2026-11-19: "the relevant
+     hunger will eventually need to be normalized" ... "yes, we need to test
+     the equivalence").** Long term, seasons (forage only; work with little
+     forage; hunting) should share one hunger, a property of the body, and
+     differ only in rewards. Hypothesis (research-tuning relationships):
+     hunger x k ~ every reward / k. Test in the floor probe on the six 2D
+     rung A nurseries, 20k ticks: for k = 1.25, 1.5, 2, the **hunger arm**
+     (food x 0.01, wage 2.5, hunger x k) against the **reward arm** (hunger
+     x 1, food x 0.01 / k, wage 2.5 / k). Both arms rerun together, now also
+     recording each life's mean body mass. **Prediction (AI-LLM, before the
+     probe):**
+     - What runs on nutrients matches: selection differential within 0.01,
+       collapse rate within 15%, lowest nutrient within 0.02, attendance vs
+       collapse rate within 0.05.
+     - Body mass doesn't: rewards build body, hunger doesn't drain it, so the
+       reward arm's mean body is lower (by 10-30%) and its births share no
+       higher than the hunger arm's (both are already 0-2%).
+     - So: equivalent for selection on attendance, not for breeding; the
+       normalization will need need in two units (nutrients and body mass)
+       or the breeding gate scaled with rewards.
+   - **Equivalence results (2026-11-19;** `o2_floor.py --report-only --csv
+     runs/o2-floor-equivalence.json`**).** The hunger arm reproduces the
+     ladder's numbers exactly (the probe is deterministic).
+
+     | k | arm | collapses / 1k | lowest nutrient | body | differential | rho rate | attendance |
+     |---|---|---|---|---|---|---|---|
+     | 1.25 | hunger x k | 2.88 | 0.31 | 0.91 | +0.022 | -0.16 | 0.19 |
+     | 1.25 | rewards / k | 2.10 | 0.33 | 0.80 | +0.013 | -0.12 | 0.17 |
+     | 1.5 | hunger x k | 3.75 | 0.28 | 0.93 | +0.043 | -0.19 | 0.20 |
+     | 1.5 | rewards / k | 2.43 | 0.32 | 0.73 | +0.017 | -0.16 | 0.15 |
+     | 2 | hunger x k | 5.30 | 0.25 | 0.95 | +0.037 | -0.16 | 0.22 |
+     | 2 | rewards / k | 2.95 | 0.31 | 0.65 | -0.005 | -0.09 | 0.14 |
+
+     (Births 0-2% in every row. Hunger x 1, food x 0.01, wage 2.5, from the
+     ladder: collapses 1.68, lowest nutrient 0.36, differential +0.015.)
+     - **Not equivalent: cutting rewards by k is much gentler than raising
+       hunger by k.** Collapses rise with hunger 1.7x per step but only
+       ~1.2x per step of reward cut (2.10, 2.43, 2.95); the lowest nutrient
+       falls with hunger (0.31 -> 0.25) and barely moves with rewards
+       (0.33 -> 0.31). Body mass does the reverse: it falls with rewards
+       (0.80 -> 0.65) and not with hunger (0.91-0.95).
+     - **Why (reading, from the rules):** nutrients aren't linear in food.
+       Hunger drains every nutrient at a fixed rate, but less food is eaten
+       more efficiently: each bite's nutrition is scaled by (1 - satiation),
+       so fewer bites waste less, and foragers find standing food that
+       doesn't shrink in step with the growth rate. Body mass has no such
+       buffer: it is the food's mass, so it falls with rewards.
+     - **Prediction check:** nutrient measures match **missed** (collapses
+       27-44% lower, lowest nutrient 0.02-0.06 higher with rewards cut);
+       body 10-30% lower **held** (11-32%); births no higher **held**;
+       differential within 0.01 held at k = 1.25 only.
+     - **What it means for normalizing (5zorro's question):** hunger can
+       still be the fixed body constant, but rewards can't be set by
+       dividing knobs. They have to be calibrated against a measured
+       outcome at that hunger, e.g. each season's food supply tuned until
+       the measured shortfall (lowest nutrient, or intake / burn) hits a
+       target, and body mass checked separately because it follows food
+       mass, not nutrients.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains

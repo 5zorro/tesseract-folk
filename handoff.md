@@ -77,16 +77,17 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19): 2D food and hunger ladder measured; training
-at food x 0.01, hunger x 1.25 waits for 5zorro's go-ahead.** Rung A raised
-attendance only in 4D pool n100 (15% -> 52-60%). The floor probe found 2D
-attendance wasn't selected (differential ~0). The ladder (5zorro: "make the
-wild food scarcer and then ladder up hunger"; `o2_floor.py --food --hunger`,
-plan-occupations step 3) found halving wild food turns selection on
-(+0.015 a generation, attenders collapse less so top-ups favor them) and
-hunger raises it (+0.02 at x 1.25 up to +0.08 at x 3) while births vanish
-from x 1.5. Next: train 2D rung A at food x 0.01, hunger x 1.25 (needs a
-hunger option in `o2_rung_a.py`), or 5zorro picks another rung.
+**Pick up here (2026-11-19): hunger vs rewards tested; the 2D training rung
+waits for 5zorro.** Rung A raised attendance only in 4D pool n100. In 2D,
+halving wild food turned selection on attendance on and hunger strengthens
+it (ladder, `o2_floor.py --food --hunger`). 5zorro wants one hunger for
+every season (forage, work, hunt) with rewards normalized. The equivalence
+test (`--scale-rewards`, plan-occupations O2 "Equivalence") found rewards / k
+much gentler than hunger x k (nutrients aren't linear in food; body mass
+follows food mass): rewards must be calibrated against a measured shortfall
+at a fixed hunger, not divided. Relationship rows in research-tuning.md.
+Open: which hunger and food to train 2D rung A at (the ladder's pick was
+food x 0.01, hunger x 1.25), and how to define the measured shortfall.
 snapshots/o2a (93 MB) not checked against M2.
 
 **Before that (2026-11-18): O2 designed.**
