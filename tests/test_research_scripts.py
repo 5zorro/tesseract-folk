@@ -397,3 +397,11 @@ def test_o2_calibrate_counts_lives_ended_and_splits_them_by_beginning():
     r = short.result()
     assert ended > 0 and short.ended == ended and r["turnover"] == 1000 * ended / r["npc_ticks"]
     assert sum(r[f"lives_{b}"] for b in cal.BEGINNINGS) == r["lives"] == ended
+
+
+def test_o2_calibrate_never_eater_ceiling():
+    import scripts.o2_calibrate as cal
+    from sim import Config
+    assert abs(cal.ceiling(Config(nutrient_decay=0.003)) - 25 / 125) < 1e-12        # 2D: 100 ticks fed, 25 starving
+    assert abs(cal.ceiling(Config(nutrient_decay=0.00108)) - 25 / (25 + 0.3 / 0.00108)) < 1e-12
+    assert cal.ceiling(Config(collapse_nutrient_floor=0.05)) == 1.0                  # wakes up starving

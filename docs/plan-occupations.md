@@ -1104,7 +1104,26 @@ to the next rung.
          with a flag before calibrating on it: `collapse_nutrient_floor`
          0.25 / 0.4 / 0.55 at the peak cells (2D x 0.005 wage 0, 4D x 0.002
          wage 0). The reading predicts never-eater ceilings 2D 33 / 20 / 14%
-         and 4D 12 / 8.3 / 6.4%, and observed peaks near half of those.
+         and 4D 15 / 8.3 / 5.7%, and observed peaks near half of those (4D
+         figures corrected when the ceiling was coded).
+     - **Collapse-floor test (5zorro, 2026-11-19: "Yes, test it").**
+       `o2_calibrate.py --nursery --set collapse_nutrient_floor=F` at the
+       peak cells (2D wild food x 0.005 wage 0, 4D x 0.002 wage 0), F in
+       {0.25, 0.4, 0.55}, 6 seeds x 10k ticks per pool. Rows now carry the
+       never-eater ceiling, `ceiling` = (h / d) / (h / d + (F - t) / n) with
+       h `collapse_health`, d `starvation_damage`, t `starving_threshold`, n
+       `nutrient_decay`, and `starving_norm` = starving per life / ceiling.
+       A caveat found while setting it up: idle NPCs get hungry 2.5x faster
+       (`idle_hunger_multiplier`), so an idle never-eater's ceiling is
+       higher (2D 38% at F 0.4); the column uses the walking one.
+     - **Prediction (AI-LLM, before the run):** if the floor sets the
+       ceiling, starving per life follows it: 2D ~17 / 10 / 7%, 4D ~7.5 / 4.5
+       / 3% at F 0.25 / 0.4 / 0.55, and `starving_norm` stays near 0.5 in
+       every cell (within 0.1). If starving barely moves with F, the
+       reading is wrong and something else (top-up turnover, bite
+       efficiency) sets the ceiling. Lower F should also raise collapses and
+       turnover (shorter fed spell) and leave fed to mate almost unchanged
+       (collapsed NPCs aren't the ones near mating mass).
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains

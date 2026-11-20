@@ -26,7 +26,15 @@ test whether the starving ceiling comes from starving lives being replaced.
     python scripts/o2_calibrate.py
     python scripts/o2_calibrate.py --foods 0.01 --wages 2.5 1.5 1 0.7 0.5 0.35 0.25 --csv runs/o2-calibrate-wage.json
     python scripts/o2_calibrate.py --nursery --grid --foods 0.02 0.01 0.005 0.002 --wages 2.5 1.5 1 0.5 0 --csv runs/o2-calibrate-grid.json
+    python scripts/o2_calibrate.py --nursery --dims 2 --foods 0.005 --wages 0 --set collapse_nutrient_floor=0.25 --csv runs/o2-floor-2d-0.25.json
     python scripts/o2_calibrate.py --report-only
+
+Rows carry the never-eater ceiling: an NPC that never eats (and keeps
+walking) wakes from a collapse with nutrients at `collapse_nutrient_floor`
+and health at `collapse_health`, spends (floor - starving_threshold) /
+nutrient_decay ticks fed and collapse_health / starvation_damage ticks
+starving, so it starves at most that share of the time; `starving_norm` is
+starving per life over it.
 """
 from __future__ import annotations
 
@@ -42,6 +50,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from sim.config import parse_overrides  # noqa: E402
 from sim.simulation import Batch  # noqa: E402
 from sim.population import ORIGINS  # noqa: E402
 from ladder import NURSERY_RULES, physics_tag  # noqa: E402
@@ -55,9 +64,19 @@ METRICS = (("starv/life", "starving_life"), ("fed to mate", "fed"), ("starving",
            ("thin", "thin"), ("collapses", "collapses"), ("from hunger", "hunger_share"),
            ("births", "births_share"), ("turnover", "turnover"), ("st born", "starving_born"),
            ("st hall", "starving_hall"), ("st living", "starving_living"), ("st start", "starving_start"),
-           ("wage share", "wage_share"), ("pop", "pop_mean"))
+           ("ceiling", "ceiling"), ("normalized", "starving_norm"), ("wage share", "wage_share"),
+           ("pop", "pop_mean"))
 BEGINNINGS = ("born", "hall", "living", "start")
 BIRTH, COPY, CROSS = ORIGINS.index("birth"), ORIGINS.index("copy"), ORIGINS.index("cross")
+
+
+def ceiling(cfg) -> float:
+    """The share of ticks a walking never-eater starves: fed from the
+    collapse floor down to the starving line, then starving until health
+    runs out and it collapses again."""
+    starving = cfg.collapse_health / cfg.starvation_damage
+    fed = max(cfg.collapse_nutrient_floor - cfg.starving_threshold, 0.0) / cfg.nutrient_decay
+    return starving / (starving + fed)
 
 
 def beginning(origin: int, source: int) -> str:
@@ -127,6 +146,7 @@ def calibrate(task: tuple) -> list[dict]:
                  "brains_from": str(ROOT / source)}
     if s.get("nursery"):
         overrides.update(NURSERY_RULES)                                      # the training world
+    overrides.update(s.get("set", {}))
     overrides["nutrient_decay"] = overrides["nutrient_decay"] * hunger     # the dimension's M2 hunger x hunger
     runs = [Run(dict(overrides), seed, ticks, 0.5, LOG_EVERY) for seed in seeds]
     shorts = [Shortfall(r.sim, ticks // 2, s["min_ticks"]) for r in runs]
@@ -153,7 +173,9 @@ def calibrate(task: tuple) -> list[dict]:
                "hunger_share": total("collapse_nutrient_starve") / total("collapses") if total("collapses") else float("nan"),
                "births_share": total("births") / new if new else float("nan"),
                "fed": i.fed_share(), "pop_mean": res["pop_mean"],
+               "ceiling": ceiling(r.sim.cfg), "set": s.get("set", {}),
                "wage_share": total("work_post_ticks") / total("work_shift_ticks") if total("work_shift_ticks") else float("nan")}
+        row["starving_norm"] = row["starving_life"] / row["ceiling"] if row["ceiling"] else float("nan")
         out.append(row)
     return out
 
@@ -192,6 +214,7 @@ def main() -> None:
                     help="a wage ladder instead: one level per wage at the first --foods level, hunger x 1")
     ap.add_argument("--grid", action="store_true", help="with --wages: every --foods level by every wage")
     ap.add_argument("--nursery", action="store_true", help="nursery rules (the training world), not play rules")
+    ap.add_argument("--set", default="", help="extra rules, e.g. collapse_nutrient_floor=0.25")
     ap.add_argument("--meal-breaks", type=int, default=5)
     ap.add_argument("--min-ticks", type=int, default=100)
     ap.add_argument("--seeds", type=int, default=3)
@@ -205,7 +228,7 @@ def main() -> None:
         report(json.loads(csv.read_text()))
         return
     s = {"posts": a.posts, "wage": a.wage, "meal_breaks": a.meal_breaks, "min_ticks": a.min_ticks,
-         "nursery": a.nursery}
+         "nursery": a.nursery, "set": parse_overrides(a.set)}
     if a.grid and not a.wages:
         ap.error("--grid needs --wages")
     if a.wages:
