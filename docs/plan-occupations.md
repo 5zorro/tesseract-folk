@@ -1172,6 +1172,36 @@ to the next rung.
          (`sim/simulation.py` `_metabolize`, `sim/reference.py`); a Config
          field would make it a flag, but that's a rule change (both
          engines, fingerprints) for 5zorro to approve.
+     - **Step 2: calibration on two measures (5zorro, 2026-11-19: "Yes,
+       start step 2").** `scripts/o2_target.py` reads the grid, interpolates
+       normalized starving (starving per life / never-eater ceiling) and fed
+       to mate (bilinear in log2 wild food and wage, inside the range where
+       starving rises: 2D x 0.005 and up, 4D x 0.002 and up) and finds the
+       setting nearest a target, with the spread of settings within
+       tolerance (0.03 normalized, 2 points fed).
+       - **Which targets both dimensions reach:** in 2D the two measures
+         move almost together (wild food and wage act nearly as one knob),
+         so 2D reaches only a curve: (0.23, 22%) at the rich end, (0.31,
+         10%), (0.35, 8%), (0.40, 5%), up to the peak ~0.5 with fed near 0.
+         4D reaches a whole area, so any point on 2D's curve is a common
+         target; choosing one is choosing how hard. At (0.35, 8%) 2D's
+         settings within tolerance span wage 0.2-2.5 (the near-single knob);
+         4D's span wage 0.72-0.89.
+       - **Two targets to confirm** (the AI-LLM's pick, a flag to move):
+         **gentle** (0.25, 22%), where 2D still has births (~12% of new
+         NPCs); **harder** (0.35, 8%), 2D ~7% starving per life, past where
+         selection switched on (4.8-6.7%) and below the peak. Solved
+         settings: gentle 2D wild food x 0.0192 wage 2.5 (grid edge), 4D x
+         0.00458 wage 0.43; harder 2D x 0.0123 wage 1.72, 4D x 0.00205 wage
+         0.82. Confirmation: `o2_calibrate.py --nursery` at each, 6 seeds x
+         10k ticks.
+       - **Prediction (AI-LLM, before the run):** 4D lands within 1.5x
+         tolerance of both targets (|normalized error| <= 0.045, fed <= 3
+         points); 2D lands within tolerance on normalized starving and fed
+         together (they move as one); births: gentle 2D ~10% of new NPCs,
+         4D ~1%; harder ~0 in both. The confirmation is the "flag change
+         and a 20-minute run" workflow itself: if it holds, a new world
+         needs one grid and one confirmation.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains

@@ -407,3 +407,17 @@ def test_o2_calibrate_never_eater_ceiling():
     assert cal.ceiling(Config(collapse_nutrient_floor=0.05)) == 1.0                  # wakes up starving
     # floor 0.55: heals for 50 ticks (to full health), then 50 ticks starving after 150 fed
     assert abs(cal.ceiling(Config(nutrient_decay=0.003, collapse_nutrient_floor=0.55)) - 50 / 200) < 1e-12
+
+
+def test_o2_target_bilinear_and_solve_recover_a_known_setting():
+    import numpy as np
+    import scripts.o2_target as tg
+    xs, ys = np.array([-9.0, -7.0, -5.6]), np.array([0.0, 1.0, 2.5])
+    gx, gy = np.meshgrid(xs, ys, indexing="ij")
+    z = {"norm": 0.5 + 0.02 * gx - 0.05 * gy, "fed": 0.9 + 0.1 * gx + 0.2 * gy}   # linear: exact
+    x, y = np.array([-8.0, -6.1]), np.array([0.4, 2.0])
+    assert np.allclose(tg.bilinear(xs, ys, z["norm"], x, y), 0.5 + 0.02 * x - 0.05 * y)
+    want = (-6.5, 1.2)
+    target = (0.5 + 0.02 * want[0] - 0.05 * want[1], 0.9 + 0.1 * want[0] + 0.2 * want[1])
+    s = tg.solve(xs, ys, z, target, (0.01, 0.01), steps=601)
+    assert abs(np.log2(s["food"]) - want[0]) < 0.02 and abs(s["wage"] - want[1]) < 0.02 and s["error"] < 0.1
