@@ -820,8 +820,7 @@ to the next rung.
      - The selection differential rises with nutrient shortfall in both
        arms, but noisily (within +-0.015 of one trend).
    - **Shortfall results (2026-11-19;** `runs/o2-shortfall.json`,
-     `runs/o2-shortfall-base.json`; fit: a scratch script on
-     `o2_floor.summarize`**).** Six 2D rung A nurseries x 20k ticks per
+     `runs/o2-shortfall-base.json`; fit: `scripts/o2_shortfall_fit.py`**).** Six 2D rung A nurseries x 20k ticks per
      level (the numbers repeat the ladder and equivalence runs exactly):
 
      | level | starving | thin | lowest nutrient | body | hunger collapses / 1k | all collapses / 1k | differential |
@@ -911,23 +910,93 @@ to the next rung.
        (thin 1% -> 2.9%). The wage's forced half is a floor that wild food
        can't take away. Reaching the ~11% the trained brains selected well
        at takes hunger x 1.25 (11.5%), or a smaller wage.
-     - **The naive reference starves about as much as the trained brains**
-       (4.4 vs 4.8%, 6.7 vs 6.7%, 11.5 vs 10.9% at the three shared
-       levels): attendance hardly changes a 2D life's shortfall (the same
-       story as the floor probe), so the naive pools are a stable
+     - **The naive reference starves a little more than the trained
+       brains, per life:** 5.3 vs 4.8%, 7.3 vs 6.7%, 12.1 vs 10.9% at the
+       three shared levels (~10% more). Corrected in review: the first
+       version compared calibrate's per-NPC-tick share (4.4, 6.7, 11.5%)
+       with the floor probe's per-life mean; and the worlds differ a little
+       (calibrate plays under play rules, the floor probe continues
+       nurseries under nursery rules). Attendance changes a 2D life's
+       shortfall little either way, so the naive pools are a stable
        reference here.
      - **4D never starves in a work season at its hunger:** the wage alone
        (2.5 a shift, the same in 2D and 4D) covers a body burning 0.36x
        2D's nutrients. So under one fixed hunger the wage has to be
        calibrated too, in units of need, not only wild food.
-     - **Prediction check:** naive starves more than trained **missed**
-       (about the same); 2D ranges (6-9%, 10-15%, 18-25%) **missed** (4.4,
+     - **Prediction check:** naive starves more than trained held in
+       direction but far smaller than predicted (~10% more per life); 2D
+       ranges (6-9%, 10-15%, 18-25%) **missed** (4.4,
        6.7, 8.8%: much flatter); thin under 2% to x 0.01 then rising
        **held**; 4D under 3% **held** (0).
-     - **Next (proposed):** decide the one hunger (5zorro), then calibrate
-       the wage the same way: a wage ladder at that hunger until the naive
-       reference reaches the starving target with thin near 0, in 2D and
-       4D. Until then, 2D's usable setting stays food x 0.01, hunger x 1.25.
+     - **Decided (5zorro, 2026-11-19): hunger is arbitrary, so it stays
+       fixed.** "it is arbitrary, but the relationships off of it (distance
+       to food, shortfall, need, etc) scale with it ... so we pick the
+       arbitrary hunger and we keep going." Hunger ladders stay, as a smell
+       test for each new stimulus (hunters, barterers): 5zorro, "that hunger
+       ladder is mostly a smell test and a proof of concept to know where
+       selection actually starts pressuring and where rewards actually start
+       having traction." Each dimension keeps its M2
+       hunger (2D `nutrient_decay` 0.003, 4D 0.00108) in every season; a
+       rich-forage world and an everyone-employed world are made equally
+       hard by calibrating their rewards to the same starving share of the
+       naive reference, never by changing hunger.
+     - **Next: the wage ladder** at that fixed hunger and wild food x 0.01,
+       until the naive reference reaches the starving target (~11%, where
+       the trained 2D brains were selected at +0.02 a generation) with thin
+       near 0, in 2D and 4D. Then train rung A there.
+     - **Wage ladder** (`o2_calibrate.py --foods 0.01 --wages 2.5 1.5 1 0.7
+       0.5 0.35 0.25 0.1 0 --csv runs/o2-calibrate-wage.json`; naive M2
+       pools, rung A's world, 3 seeds x 10k). **Prediction (AI-LLM, before
+       the run):**
+       - 2D: starving rises as the wage falls, 6.7% at 2.5 -> ~9% at 1.5 ->
+         the ~11% target near wage 1.0 -> ~15-17% at 0; thin rises too
+         (the wage builds body), 2-4% at 0.5 and below.
+       - 4D: under 1% starving at every wage, even 0: at its hunger wild
+         food x 0.01 alone covers need (the no-work arm of the check was
+         96% fed at x 0.02). So a 4D work season needs far scarcer wild
+         food before the wage can be calibrated (a 4D food ladder at a low
+         wage next).
+     - **Wage ladder results (2026-11-19;** `o2_calibrate.py --report-only
+       --csv runs/o2-calibrate-wage.json`**).** Wild food x 0.01, hunger
+       fixed; starving per NPC-tick (per life in brackets):
+
+       | wage | 2D starving | 2D thin | 2D collapses / 1k | 2D births | 4D starving | 4D collapses / 1k | 4D fed to mate |
+       |---|---|---|---|---|---|---|---|
+       | 2.5 | 6.7% (7.3) | 0.4% | 1.70 | 1.1% | 0 | 0 | 95% |
+       | 1.5 | 7.5% (8.1) | 0.6% | 1.94 | 0.1% | 0.001% | 0 | 82% |
+       | 1.0 | 8.1% (8.8) | 1.0% | 2.31 | 0 | 0.02% | 0.001 | 72% |
+       | 0.7 | 8.7% (9.3) | 0.9% | 2.40 | 0 | 0.04% | 0.003 | 62% |
+       | 0.5 | 9.1% (9.7) | 1.2% | 2.55 | 0 | 0.13% | 0.008 | 57% |
+       | 0.35 | 9.1% (9.8) | 1.8% | 2.71 | 0 | 0.28% | 0.022 | 53% |
+       | 0.25 | 8.9% (9.5) | 1.6% | 2.69 | 0 | 0.53% | 0.042 | 52% |
+       | 0.1 | 9.3% (9.9) | 2.0% | 2.88 | 0 | 0.90% | 0.076 | 50% |
+       | 0 | 9.3% (9.9) | 2.5% | 3.03 | 0 | 1.2% | 0.118 | 49% |
+
+       - **Rewards hit a ceiling on starving; hunger doesn't:** in 2D the
+         starving share levels off at ~9% (per life ~10%) from wage 0.5
+         down to 0, the same ceiling wild food alone hit (8.8% at x 0.005);
+         below it the shortage shows up as thin bodies (to 2.5%) and lost
+         births (none below wage 1.5) instead. Hunger x 1.25 reached 11.5%
+         with thin 0.4%. Reading: starving lives collapse and are replaced
+         by top-ups, and fewer bites are eaten more efficiently, so cutting
+         food can't hold a population much past ~9% starving at this hunger.
+       - **4D at wild food x 0.01 barely starves even with no wage** (1.2%
+         at wage 0); the wage shows up in fed to mate instead (95% -> 49%).
+         So in 4D rewards act on the breeding channel (body) first, the
+         channel rung A's 4D n100 gain came through.
+       - **Prediction check:** 2D ~9% at 1.5 / 11% near 1.0 / 15-17% at 0
+         **missed** (7.5, 8.1, 9.3%: a ceiling); thin 2-4% at 0.5 and below
+         partly held (1.2-2.5%); 4D under 1% at every wage held down to 0.1
+         (0.9%), missed at 0 (1.2%).
+       - **What this means for calibration (open, for 5zorro):** the ~11%
+         per-life target came from hunger x 1.25; at fixed hunger, rewards
+         can't reach it in 2D. Options: (a) set the 2D work-season target
+         under the ceiling (wage 0.5-1.0 gives 8-9%, between where
+         selection switched on, ~6.7%, and the ~11% where it was +0.02);
+         (b) calibrate on two measures, starving (survival channel) and fed
+         to mate (breeding channel), since 4D responds through the second;
+         (c) cut wild food and wage together and see whether the ceiling
+         moves. Births vanish in 2D below wage 1.5 in every option so far.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
@@ -945,15 +1014,20 @@ to the next rung.
   feed them, or the wage needed is so large that foraging stops mattering,
   the ladder needs a different food setting first.
 
-## O2: next and open (2026-11-19, before compaction)
-- **Next: rung A training** (proposed, waiting for 5zorro's go-ahead): train
-  nurseries from the M2 pools under rung A (forced half, optional half), 2
-  shared workplaces (`workers_per_post` 0; 2D random, 4D ring), wage 2.5,
-  `meal_breaks` 5, outhouses on, wild food x 0.02, frazzled off, Q = 3; 60k
-  ticks, 3 nursery seeds per pool (as O1); score trained vs naive (the same
-  pools' brains untrained) by nursery: wage share, births, top-ups,
-  collapses. Needs a training script (`o1_occupations.py` is the model; it
-  should save `meta.json`, not `mr1.json`). Prediction first.
+## O2: next and open (updated 2026-11-19, second compaction)
+- **Done since the first compaction:** rung A trained and scored
+  (`o2_rung_a.py`: attendance rose only in 4D pool n100); floor probe
+  (`o2_floor.py`: selection follows what attending passes on); 2D food and
+  hunger ladder; hunger-vs-rewards equivalence (rejected 1:1); shortfall
+  defined (starving share, one line for both arms); calibration on the naive
+  M2 pools (`o2_calibrate.py`); hunger fixed per dimension (5zorro).
+- **Next:** the wage ladder found a ~9% starving ceiling for rewards in 2D
+  and almost no starving in 4D (above); 5zorro picks how to calibrate
+  (target under the ceiling, a second breeding measure, or food and wage
+  cut together); then train rung A there in 2D and 4D
+  (`o2_rung_a.py` takes `--food` and `--wage`; run each dimension on its
+  own with `--dims` when their settings differ, and give each its own
+  `--out`/`--csv`); prediction first. Hunger stays as trained (fixed).
 - **Open questions for 5zorro:**
   - Idle hunger: 5zorro, "i don't want to penalize idling for foragers or
     occupationers"; "If idling becomes a problem then hopefully the lever
@@ -967,6 +1041,35 @@ to the next rung.
 - **Rungs after A:** B (all optional, still delivered), C (no walk), then
   outhouse visits optional (5zorro: "one of the last ones that becomes
   optional"); brains would need an outhouse sense (direction) first.
+
+## Known gaps (second pre-compaction review, 2026-11-19)
+- **Starving share has two definitions:** `o2_floor` averages per life
+  (lives with 50+ optional-half ticks); `o2_calibrate` reports per NPC-tick
+  and per life (lives seen 100+ ticks). Compare like with like (the
+  naive-vs-trained claim was corrected for this). Pick one for the
+  calibration rule (per NPC-tick is what the population feels; per life is
+  what selection sees).
+- **The calibration world isn't the training world:** `o2_calibrate` uses
+  play rules; training uses nursery rules (`collapse_age_penalty` 600).
+  Calibrate under nursery rules too before trusting a target for training.
+- **Probe code is repeated:** `o2_rung_a.Attend`, `o2_floor.Lives`,
+  `o2_calibrate.Shortfall`, `o2_stink.Probe` and `o2_step0.Intake` each walk
+  the live slots every tick; a shared `scripts/o2_probes.py` would keep
+  their definitions in one place.
+- **Untested:** `o2_floor.Lives` (origin attribution, hall entry, death
+  detection), the end-to-end `o2_rung_a` train/score and `o2_calibrate`
+  runs (smoke-run only). `rank`/`spearman`, `compare`, `Attend` and
+  `Shortfall` have unit tests.
+- **`o2_floor.rank` is O(n x unique values)** (a loop of masks): fine at
+  ~8k lives (seconds), quadratic beyond.
+- **The selection differential sees only traceable channels** (births and
+  hall-of-fame copies); copies of the living (53-81% of 2D new NPCs) are
+  scored the same way but untraceable. A hook recording the top-up pick
+  would make it exact.
+- **`runs/` holds ~25 MB of O2 JSON** (per-life records; gitignored);
+  `snapshots/o2a` 93 MB, not checked against M2 (deleting is 5zorro's call).
+- **Gap fixes from the first review are done** (below): outhouse safe only
+  on the poop tick, meal and record guards, `meta.json`, timing.
 
 ## Known gaps (pre-compaction review, 2026-11-19)
 Fixed the same day, before rung A: the outhouse spares only the NPC that

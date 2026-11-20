@@ -122,6 +122,19 @@ mate, pray, worship, share (a secret).
   doesn't hurt the NPC pooping, on that tick only (no camping there). Standing at the post on shift isn't idling. Ladders take
   the support off rung by rung (forced half, then all optional, then no
   walk, then optional outhouse visits).
+- **[decided] Hunger is fixed; seasons differ by rewards (5zorro,
+  2026-11-19).** Hunger is an arbitrary unit (each dimension keeps its M2
+  `nutrient_decay`); distance to food, shortfall and need scale with it.
+  Long term there are seasons: forage only (managers select foragers),
+  work with little forage, and hunting with neither. They are made equally
+  hard by calibrating each season's rewards (wild food, wage, later prey)
+  until a fixed reference population (the naive M2 pools) shows the same
+  **starving share** (ticks with the lowest nutrient under
+  `starving_threshold`), with body shortfall near 0. Reward knobs don't
+  scale 1:1 with hunger (plan-occupations O2 "Equivalence"), so they are
+  calibrated by measurement, not divided. Each new stimulus (hunters,
+  barterers) gets a hunger ladder first as a smell test: where selection
+  starts pressuring and where rewards get traction.
 
 ## 5. Entropy and the economy
 

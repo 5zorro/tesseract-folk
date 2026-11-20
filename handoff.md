@@ -77,8 +77,17 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19): shortfall defined and tested; the 2D training
-rung waits for 5zorro.** Rung A raised attendance only in 4D pool n100. In
+**Pick up here (2026-11-19, second compaction): 5zorro picks how to
+calibrate the work season, then rung A trains there.** The wage ladder
+(naive M2 pools, wild food x 0.01, wage 2.5 -> 0) found rewards hit a ~9%
+starving ceiling in 2D (the shortage moves into thin bodies and lost
+births) and 4D barely starves even with no wage (the wage moves fed to
+mate instead). Options in plan-occupations O2 "Wage ladder results": a
+target under the ceiling, a second breeding measure, or food and wage cut
+together. Hunger is fixed per dimension (5zorro: arbitrary; seasons differ
+by rewards; DESIGN "Hunger is fixed"). Second-review gaps are in the plan.
+
+**Before that (2026-11-19): shortfall defined and tested.** Rung A raised attendance only in 4D pool n100. In
 2D, scarcer wild food and more hunger turned selection on attendance on.
 5zorro wants one hunger for every season (forage, work, hunt) with rewards
 normalized; rewards / k turned out much gentler than hunger x k. The

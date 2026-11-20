@@ -13,7 +13,11 @@ naive arm) at the dimension's current hunger. Per level, over the late half:
 The levels' starving shares give a curve from wild food to shortfall, so a
 target can be set in reference units and read back as a food level.
 
+Wage ladder (5zorro, 2026-11-19: hunger stays fixed, rewards are calibrated):
+--wages runs one level per wage at the first --foods level and hunger x 1.
+
     python scripts/o2_calibrate.py
+    python scripts/o2_calibrate.py --foods 0.01 --wages 2.5 1.5 1 0.7 0.5 0.35 0.25 --csv runs/o2-calibrate-wage.json
     python scripts/o2_calibrate.py --report-only
 """
 from __future__ import annotations
@@ -84,8 +88,8 @@ class Shortfall:
 
 def calibrate(task: tuple) -> list[dict]:
     """One pool at one level: every seed in one batch."""
-    dims, source, food, hunger, seeds, ticks, s = task
-    overrides = {**rules(dims, "naive", food, s["posts"], s["wage"], True, s["meal_breaks"]),
+    dims, source, food, hunger, wage, seeds, ticks, s = task
+    overrides = {**rules(dims, "naive", food, s["posts"], wage, True, s["meal_breaks"]),
                  "brains_from": str(ROOT / source)}
     overrides["nutrient_decay"] = overrides["nutrient_decay"] * hunger     # the dimension's M2 hunger x hunger
     runs = [Run(dict(overrides), seed, ticks, 0.5, LOG_EVERY) for seed in seeds]
@@ -106,7 +110,7 @@ def calibrate(task: tuple) -> list[dict]:
         total = lambda k: sum(h.get(k, 0) for h in late)  # noqa: E731
         res = r.result()
         new = total("births") + total("spawns")
-        row = {"dims": dims, "source": Path(source).name, "food": food, "hunger": hunger,
+        row = {"dims": dims, "source": Path(source).name, "food": food, "hunger": hunger, "wage": wage,
                "nutrient_decay": r.sim.cfg.nutrient_decay, **sh.result(),
                "collapses": 1000 * total("collapses") / sh.ticks if sh.ticks else float("nan"),
                "hunger_share": total("collapse_nutrient_starve") / total("collapses") if total("collapses") else float("nan"),
@@ -123,11 +127,14 @@ def report(saved: dict) -> None:
     for dims in sorted({r["dims"] for r in rows}):
         mine = [r for r in rows if r["dims"] == dims]
         print(f"\n=== {dims}D naive M2 pools in rung A's world: mean over pools and seeds (late half) ===")
-        print(f"{'food':>6s} {'hunger':>6s} " + " ".join(f"{m[0]:>11s}" for m in METRICS))
-        for food, hunger in sorted({(r["food"], r["hunger"]) for r in mine}, key=lambda x: (x[1], -x[0])):
-            here = [r for r in mine if r["food"] == food and r["hunger"] == hunger]
-            print(f"{food:6.3f} {hunger:6.2f} " + " ".join(
+        print(f"{'food':>6s} {'hunger':>6s} {'wage':>5s} " + " ".join(f"{m[0]:>11s}" for m in METRICS))
+        level = lambda r: (r["food"], r["hunger"], r.get("wage", saved["settings"]["wage"]))  # noqa: E731
+        for food, hunger, wage in sorted({level(r) for r in mine}, key=lambda x: (x[1], -x[0], -x[2])):
+            here = [r for r in mine if level(r) == (food, hunger, wage)]
+            print(f"{food:6.3f} {hunger:6.2f} {wage:5.2f} " + " ".join(
                 f"{np.nanmean([r[k] for r in here]):11.4g}" for _, k in METRICS))
+        if saved["settings"].get("wages"):
+            continue
         print("starving by pool at hunger x1: " + "; ".join(
             f"x{food:g} " + "/".join(f"{np.mean([r['starving'] for r in mine if r['food'] == food and r['hunger'] == 1.0 and r['source'] == p]):.3f}"
                                     for p in sorted({r['source'] for r in mine}))
@@ -142,6 +149,8 @@ def main() -> None:
                     help="one extra level at this food and hunger multiplier")
     ap.add_argument("--posts", type=int, default=2)
     ap.add_argument("--wage", type=float, default=2.5)
+    ap.add_argument("--wages", type=float, nargs="*", default=[],
+                    help="a wage ladder instead: one level per wage at the first --foods level, hunger x 1")
     ap.add_argument("--meal-breaks", type=int, default=5)
     ap.add_argument("--min-ticks", type=int, default=100)
     ap.add_argument("--seeds", type=int, default=3)
@@ -155,9 +164,12 @@ def main() -> None:
         report(json.loads(csv.read_text()))
         return
     s = {"posts": a.posts, "wage": a.wage, "meal_breaks": a.meal_breaks, "min_ticks": a.min_ticks}
-    levels = [(f, 1.0) for f in a.foods] + [tuple(a.anchor)]
+    if a.wages:
+        levels = [(a.foods[0], 1.0, w) for w in a.wages]
+    else:
+        levels = [(f, 1.0, a.wage) for f in a.foods] + [(a.anchor[0], a.anchor[1], a.wage)]
     seeds = list(range(a.seeds))
-    tasks = [(d, src, f, h, seeds, a.ticks, s) for d in a.dims for src in NURSERIES[d] for f, h in levels]
+    tasks = [(d, src, f, h, w, seeds, a.ticks, s) for d in a.dims for src in NURSERIES[d] for f, h, w in levels]
     tasks.sort(key=lambda t: -t[0])
     print(f"O2 calibration: {len(tasks)} cells x {a.seeds} seeds x {a.ticks} ticks, physics{physics_tag() or ' (old)'}",
           flush=True)
