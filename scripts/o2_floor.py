@@ -9,7 +9,9 @@ n100 as the contrast) for --ticks under its own rules, and records:
   whether its life entered the hall of fame, and the top-up copies made from
   its hall entry;
 - **why it collapses:** the share of its probe ticks on a cell whose stink is
-  above `stink_threshold` (it hurts there), and its mean lowest nutrient;
+  above `stink_threshold` (it hurts there), its mean lowest nutrient and body,
+  and its shortfall: the share of ticks starving (lowest nutrient under
+  `starving_threshold`) and thin (body under `min_body_mass`);
 - **where new NPCs came from:** births, copies of hall-of-fame entries
   (attributed by `source`), copies of the living (not attributable).
 Reported as Spearman correlations of attendance with each outcome, and the
@@ -49,7 +51,8 @@ from m3_ladder import ROOT  # noqa: E402
 
 BIRTH, COPY, CROSS = ORIGINS.index("birth"), ORIGINS.index("copy"), ORIGINS.index("cross")
 OUTCOMES = (("collapse rate", "rate"), ("offspring", "offspring"), ("in hall", "hall"), ("copies", "copies"),
-            ("in stink", "stink"), ("low nutr", "low_nutrient"), ("body", "body"))
+            ("in stink", "stink"), ("low nutr", "low_nutrient"), ("body", "body"),
+            ("starving", "starving"), ("thin", "thin"))
 
 
 def rank(x: np.ndarray) -> np.ndarray:
@@ -80,7 +83,7 @@ class Lives:
         self.starts = np.array([t for _, t in sim.posts], dtype=np.int64)
         self.opt = {}                       # id -> [optional ticks, within reach]
         self.last = {}                      # id -> (lifetime, collapses, offspring) as last seen
-        self.exposure = {}                  # id -> [probe ticks, ticks in stink, sum of lowest nutrient, sum of body]
+        self.exposure = {}                  # id -> [ticks, in stink, sum lowest nutrient, sum body, starving, thin]
         self.seen = set(int(i) for i in sim.pop.id[sim._by_id(sim.pop.live(sim.index))])
         self.lives: list[dict] = []
         self.copies: dict[int, int] = {}    # hall entry id -> top-up copies made from it
@@ -118,21 +121,25 @@ class Lives:
         over = sim.world.stink[tuple(P.pos[live].T)] > cfg.stink_threshold
         low = P.nutrients[live].min(axis=1)
         for i, o, n, b in zip(ids.tolist(), over.tolist(), low.tolist(), P.body[live].tolist()):
-            rec = self.exposure.setdefault(i, [0, 0, 0.0, 0.0])
+            rec = self.exposure.setdefault(i, [0, 0, 0.0, 0.0, 0, 0])
             rec[0] += 1
             rec[1] += o
             rec[2] += n
             rec[3] += b
+            rec[4] += n < cfg.starving_threshold
+            rec[5] += b < cfg.min_body_mass
         now = set(ids.tolist())
         hall = {int(e.get("id", -1)) for e in sim.hall_of_fame}
         for i in [i for i in self.last if i not in now]:          # died this tick
             lifetime, collapses, offspring = self.last.pop(i)
             ticks, near = self.opt.pop(i, (0, 0))
-            seen, stink, low, body = self.exposure.pop(i, (1, 0, float("nan"), float("nan")))
+            seen, stink, low, body, starving, thin = self.exposure.pop(
+                i, (1, 0, float("nan"), float("nan"), float("nan"), float("nan")))
             if ticks >= self.min_ticks:
                 self.lives.append({"id": i, "attendance": near / ticks, "rate": 1000.0 * collapses / max(lifetime, 1),
                                    "offspring": offspring, "hall": float(i in hall), "lifetime": lifetime,
-                                   "stink": stink / seen, "low_nutrient": low / seen, "body": body / seen})
+                                   "stink": stink / seen, "low_nutrient": low / seen, "body": body / seen,
+                                   "starving": starving / seen, "thin": thin / seen})
         self.last = dict(zip(ids.tolist(), zip(P.lifetime[live].tolist(), P.collapses[live].tolist(),
                                                P.offspring[live].tolist())))
 
@@ -156,8 +163,13 @@ def probe(task: tuple) -> dict:
     for _ in range(ticks):
         sim.step()
         lives.after_tick()
+    causes: dict = {}
+    for h in sim.stats.history:
+        for k, v in h.items():
+            if k.startswith("collapse_"):
+                causes[k[9:]] = causes.get(k[9:], 0) + v
     return {"nursery": Path(path).name, "dims": sim.cfg.dims, "lives": lives.finish(), "new": lives.new,
-            "pop_end": len(sim.npcs)}
+            "pop_end": len(sim.npcs), "causes": causes}
 
 
 def summarize(cells: list[dict]) -> dict:
@@ -174,7 +186,14 @@ def summarize(cells: list[dict]) -> dict:
         per = [spearman([x["attendance"] for x in c["lives"]], [x[k] for x in c["lives"]]) for c in cells]
         out[f"rho_within_{k}"] = float(np.nanmean(per)) if np.isfinite(per).any() else float("nan")
     out["collapse_rate"] = float(np.mean([life["rate"] for life in lives])) if lives else float("nan")
-    out["body"] = float(np.mean([life.get("body", np.nan) for life in lives])) if lives else float("nan")
+    for k in ("body", "starving", "thin", "low_nutrient"):
+        out[k] = float(np.mean([life.get(k, np.nan) for life in lives])) if lives else float("nan")
+    causes: dict = {}
+    for c in cells:
+        for k, v in c.get("causes", {}).items():
+            causes[k] = causes.get(k, 0) + v
+    total = sum(causes.values())
+    out["cause_shares"] = {k: v / total for k, v in causes.items()} if total else {}
     q = np.quantile(a, [0.25, 0.75]) if a.size else (np.nan, np.nan)
     for tag, mask in (("low", a <= q[0]), ("high", a >= q[1])):
         sub = [life for life, m in zip(lives, mask) if m]
@@ -205,7 +224,8 @@ def report(saved: dict) -> None:
 def ladder_table(saved: dict) -> None:
     print()
     print(f"{'group':34s} {'lives':>6s} {'births':>7s} {'collapse':>9s} {'attend':>7s} {'diff':>8s} "
-          f"{'rho off':>8s} {'rho rate':>9s} {'low nutr lo/hi q':>17s} {'body':>6s} {'pop end':>8s}")
+          f"{'rho off':>8s} {'rho rate':>9s} {'low nutr lo/hi q':>17s} {'body':>6s} {'starving':>9s} {'thin':>6s} "
+          f"{'hunger %':>9s} {'pop end':>8s}")
     for group in saved["groups"]:
         cells = [c for c in saved["cells"] if c["group"] == group]
         s = summarize(cells)
@@ -214,6 +234,7 @@ def ladder_table(saved: dict) -> None:
         print(f"{group:34s} {s['lives']:6d} {births:7.0%} {s['collapse_rate']:9.3f} {s['attendance']:7.3f} "
               f"{s['diff_both']:+8.4f} {s['rho_within_offspring']:+8.3f} {s['rho_within_rate']:+9.3f} "
               f"{s['low_q']['low_nutrient']:8.3f}/{s['high_q']['low_nutrient']:.3f} {s['body']:6.3f} "
+              f"{s['starving']:9.4f} {s['thin']:6.4f} {s['cause_shares'].get('nutrient_starve', np.nan):9.0%} "
               f"{np.mean([c['pop_end'] for c in cells]):8.1f}")
     print("(collapse: per 1,000 ticks per life; diff: selection differential, all channels; "
           "rho: Spearman with attendance within nursery, averaged)")

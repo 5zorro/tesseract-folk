@@ -787,6 +787,88 @@ to the next rung.
        the measured shortfall (lowest nutrient, or intake / burn) hits a
        target, and body mass checked separately because it follows food
        mass, not nutrients.
+   - **Shortfall: a definition to calibrate rewards against (5zorro,
+     2026-11-19: "Yes, define shortfall").** Hunger and rewards act on a
+     life only through the two states the rules punish: a nutrient below
+     `starving_threshold` (0.1: starvation damage 0.02 a tick) and a body
+     below `min_body_mass` (0.3: the same damage). Proposed:
+     - **nutrient shortfall** = the share of a life's ticks with its lowest
+       nutrient under `starving_threshold`;
+     - **body shortfall** = the share of its ticks with body under
+       `min_body_mass`;
+     - and, separately for breeding, **fed to mate** = the share of adult
+       ticks with body at `reproduce_min_mass` or more (already measured).
+     These are read off the body, not the knobs, so they should mean the
+     same in every season and dimension. A season's rewards would be tuned
+     until a fixed **reference population** (not the brains being trained,
+     whose shortfall falls as they improve; e.g. the naive M2 pool, or a
+     hand-built forager) shows the target shortfall. Collapse rate itself is
+     an outcome (it also counts stink), so it is the check, not the target.
+   - **Test:** a good shortfall measure puts both arms of the equivalence
+     test on one curve: the hunger arm (x 1 to x 3) and the reward arm (/
+     1.25 to / 2), plus wild food x 0.02. Rerun them with the probe now
+     also recording each life's nutrient and body shortfall and each
+     nursery's collapses by cause; compare how well each candidate (nutrient
+     shortfall, lowest nutrient) predicts hunger collapses and the selection
+     differential in both arms. **Prediction (AI-LLM, before the run):**
+     - Nutrient shortfall puts both arms on one line for hunger collapses
+       (the reward arm within 15% of the hunger arm's line); lowest
+       nutrient doesn't (the reward arm collapses more than its lowest
+       nutrient implies, 0.31-0.33 against 2.1-2.95).
+     - Body shortfall is ~0 in the hunger arm and rises in the reward arm
+       (still under 5% of ticks at / 2, body 0.65 against the 0.3 floor).
+     - The selection differential rises with nutrient shortfall in both
+       arms, but noisily (within +-0.015 of one trend).
+   - **Shortfall results (2026-11-19;** `runs/o2-shortfall.json`,
+     `runs/o2-shortfall-base.json`; fit: a scratch script on
+     `o2_floor.summarize`**).** Six 2D rung A nurseries x 20k ticks per
+     level (the numbers repeat the ladder and equivalence runs exactly):
+
+     | level | starving | thin | lowest nutrient | body | hunger collapses / 1k | all collapses / 1k | differential |
+     |---|---|---|---|---|---|---|---|
+     | food x0.02, hunger x1 | 4.8% | 0.3% | 0.42 | 1.03 | 0.89 | 1.10 | -0.002 |
+     | food x0.01, hunger x1 | 6.7% | 0.8% | 0.36 | 0.89 | 1.39 | 1.68 | +0.015 |
+     | hunger x1.25 | 10.9% | 0.5% | 0.31 | 0.91 | 2.54 | 2.88 | +0.022 |
+     | hunger x1.5 | 16.0% | 0.4% | 0.28 | 0.93 | 3.50 | 3.75 | +0.043 |
+     | hunger x2 | 23.9% | 0.2% | 0.25 | 0.95 | 5.08 | 5.30 | +0.037 |
+     | hunger x3 | 34.5% | 0.1% | 0.21 | 0.96 | 9.44 | 9.74 | +0.077 |
+     | rewards /1.25 | 7.7% | 1.1% | 0.34 | 0.80 | 1.77 | 2.10 | +0.013 |
+     | rewards /1.5 | 8.4% | 1.7% | 0.32 | 0.73 | 1.96 | 2.43 | +0.017 |
+     | rewards /2 | 9.3% | 3.6% | 0.31 | 0.65 | 2.00 | 2.95 | -0.005 |
+
+     (starving / thin: share of a life's ticks with its lowest nutrient
+     under 0.1 / body under 0.3; hunger collapses: collapses x the
+     nutrient-starvation share of causes.)
+     - **Nutrient shortfall puts both arms on one line:** fitted through
+       the hunger arm and the base (R^2 0.97), hunger collapses ~ 27 x
+       starving share - 0.6 per 1,000 ticks; the reward arm lands +18%,
+       +17%, +4% off it. Lowest nutrient doesn't: the reward arm is 35-43%
+       below its line. So the starving share, not the average state, is
+       what the rules turn into collapses.
+     - **Body shortfall is the second channel:** thin ticks are ~0 under
+       hunger and rise to 3.6% as rewards fall, and they carry the reward
+       arm's extra collapses (all collapses +20-35% off the starving line,
+       hunger collapses only +4-18%).
+     - **Selection follows the starving share too:** the differential is
+       on the same line within 0.002 at rewards / 1.25 and / 1.5, but
+       -0.021 off at / 2, where body shortfall is highest (thin collapses
+       don't come from skipping work the way starving does; a reading).
+     - Selection on attendance switched on between 4.8% and 6.7% starving
+       (differential -0.002 -> +0.015) and reached +0.02 at ~11%.
+     - **Prediction check:** one line for hunger collapses within 15%
+       **mostly held** (+4%; +17-18% at the two mild steps, just outside);
+       lowest nutrient off the line **held** (-35 to -43%); body
+       shortfall ~0 under hunger and rising but under 5% with rewards
+       **held** (3.6% at / 2); differential within +-0.015 of one trend held
+       at / 1.25 and / 1.5, **missed** at / 2 (-0.021).
+     - **Calibration rule this suggests (for 5zorro):** fix hunger; set each
+       season's rewards so a reference population's **starving share**
+       hits a target (selection on work switched on near 6-7% here and was
+       usable at ~11%), and keep its **thin share** near 0 (body shortfall
+       adds collapses without adding selection). Open: which reference
+       population (these were the trained rung A brains; a fixed reference
+       such as the naive M2 pool or a hand-built forager wouldn't drift as
+       brains improve), and whether the same target works in 4D.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains

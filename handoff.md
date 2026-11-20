@@ -77,18 +77,19 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19): hunger vs rewards tested; the 2D training rung
-waits for 5zorro.** Rung A raised attendance only in 4D pool n100. In 2D,
-halving wild food turned selection on attendance on and hunger strengthens
-it (ladder, `o2_floor.py --food --hunger`). 5zorro wants one hunger for
-every season (forage, work, hunt) with rewards normalized. The equivalence
-test (`--scale-rewards`, plan-occupations O2 "Equivalence") found rewards / k
-much gentler than hunger x k (nutrients aren't linear in food; body mass
-follows food mass): rewards must be calibrated against a measured shortfall
-at a fixed hunger, not divided. Relationship rows in research-tuning.md.
-Open: which hunger and food to train 2D rung A at (the ladder's pick was
-food x 0.01, hunger x 1.25), and how to define the measured shortfall.
-snapshots/o2a (93 MB) not checked against M2.
+**Pick up here (2026-11-19): shortfall defined and tested; the 2D training
+rung waits for 5zorro.** Rung A raised attendance only in 4D pool n100. In
+2D, scarcer wild food and more hunger turned selection on attendance on.
+5zorro wants one hunger for every season (forage, work, hunt) with rewards
+normalized; rewards / k turned out much gentler than hunger x k. The
+measure that lines both up is the **starving share** (ticks with the lowest
+nutrient under 0.1): hunger collapses ~ 27 x starving share, both arms on
+one line, and selection on work switched on at ~6-7% starving. Body
+shortfall (ticks under min body mass) is a separate channel to keep near 0.
+Plan-occupations O2 "Shortfall" has the table and a proposed calibration
+rule; research-tuning has the relationship rows. Open: the reference
+population to calibrate with, whether the target holds in 4D, and which
+rung to train 2D at. snapshots/o2a (93 MB) not checked against M2.
 
 **Before that (2026-11-18): O2 designed.**
 `docs/plan-occupations.md` "O2": work is how they forage (food per tick at
