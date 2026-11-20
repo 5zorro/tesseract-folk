@@ -14,10 +14,18 @@ The levels' starving shares give a curve from wild food to shortfall, so a
 target can be set in reference units and read back as a food level.
 
 Wage ladder (5zorro, 2026-11-19: hunger stays fixed, rewards are calibrated):
---wages runs one level per wage at the first --foods level and hunger x 1.
+--wages runs one level per wage at the first --foods level and hunger x 1;
+with --grid, every --foods level by every --wages level.
+
+--nursery plays under nursery rules (`collapse_age_penalty` 600), the world
+training uses; without it, play rules. Per life, starving is also split by
+how the life began (born, a hall-of-fame copy, a copy of a living NPC, or a
+starting brain), and turnover counts lives ended per 1,000 NPC-ticks: both
+test whether the starving ceiling comes from starving lives being replaced.
 
     python scripts/o2_calibrate.py
     python scripts/o2_calibrate.py --foods 0.01 --wages 2.5 1.5 1 0.7 0.5 0.35 0.25 --csv runs/o2-calibrate-wage.json
+    python scripts/o2_calibrate.py --nursery --grid --foods 0.02 0.01 0.005 0.002 --wages 2.5 1.5 1 0.5 0 --csv runs/o2-calibrate-grid.json
     python scripts/o2_calibrate.py --report-only
 """
 from __future__ import annotations
@@ -25,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -34,26 +43,42 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sim.simulation import Batch  # noqa: E402
-from ladder import physics_tag  # noqa: E402
+from sim.population import ORIGINS  # noqa: E402
+from ladder import NURSERY_RULES, physics_tag  # noqa: E402
 from m3_ladder import NURSERIES, ROOT  # noqa: E402
 from o2_check import rules  # noqa: E402
 from o2_step0 import Intake  # noqa: E402
 from sweep import Run  # noqa: E402
 
 LOG_EVERY = 250
-METRICS = (("starving", "starving"), ("starv/life", "starving_life"), ("thin", "thin"),
-           ("collapses", "collapses"), ("from hunger", "hunger_share"), ("births", "births_share"),
-           ("fed to mate", "fed"), ("wage share", "wage_share"), ("pop", "pop_mean"))
+METRICS = (("starv/life", "starving_life"), ("fed to mate", "fed"), ("starving", "starving"),
+           ("thin", "thin"), ("collapses", "collapses"), ("from hunger", "hunger_share"),
+           ("births", "births_share"), ("turnover", "turnover"), ("st born", "starving_born"),
+           ("st hall", "starving_hall"), ("st living", "starving_living"), ("st start", "starving_start"),
+           ("wage share", "wage_share"), ("pop", "pop_mean"))
+BEGINNINGS = ("born", "hall", "living", "start")
+BIRTH, COPY, CROSS = ORIGINS.index("birth"), ORIGINS.index("copy"), ORIGINS.index("cross")
+
+
+def beginning(origin: int, source: int) -> str:
+    """How a life began: born, a hall-of-fame copy, a copy of a living NPC
+    (top-ups record no source for those), or a starting brain."""
+    if origin == BIRTH:
+        return "born"
+    if origin in (COPY, CROSS):
+        return "hall" if source >= 0 else "living"
+    return "start"
 
 
 class Shortfall:
-    """Starving and thin ticks after `since`, per NPC-tick and per life."""
+    """Starving and thin ticks after `since`, per NPC-tick and per life
+    (split by how the life began), and lives ended."""
 
     def __init__(self, sim, since: int, min_ticks: int):
         self.sim, self.since, self.min_ticks = sim, since, min_ticks
-        self.ticks = self.starving = self.thin = 0
-        self.per = {}                       # id -> [ticks, starving, thin]
-        self.lives: list[tuple[float, float]] = []
+        self.ticks = self.starving = self.thin = self.ended = 0
+        self.per = {}                       # id -> [ticks, starving, thin, beginning]
+        self.lives: list[tuple[float, float, str]] = []
 
     def after_tick(self) -> None:
         sim = self.sim
@@ -67,23 +92,32 @@ class Shortfall:
         self.starving += int(starving.sum())
         self.thin += int(thin.sum())
         ids = P.id[live].tolist()
-        for i, s, t in zip(ids, starving.tolist(), thin.tolist()):
-            rec = self.per.setdefault(i, [0, 0, 0])
+        for slot, i, s, t in zip(live.tolist(), ids, starving.tolist(), thin.tolist()):
+            rec = self.per.get(i)
+            if rec is None:
+                rec = self.per[i] = [0, 0, 0, beginning(int(P.origin[slot]), int(P.source[slot]))]
             rec[0] += 1
             rec[1] += s
             rec[2] += t
         now = set(ids)
         for i in [i for i in self.per if i not in now]:          # died (or left) this tick
-            n, s, t = self.per.pop(i)
+            n, s, t, b = self.per.pop(i)
+            self.ended += 1
             if n >= self.min_ticks:
-                self.lives.append((s / n, t / n))
+                self.lives.append((s / n, t / n, b))
 
     def result(self) -> dict:
         per = lambda x: x / self.ticks if self.ticks else float("nan")  # noqa: E731
-        return {"starving": per(self.starving), "thin": per(self.thin),
-                "starving_life": float(np.mean([s for s, _ in self.lives])) if self.lives else float("nan"),
-                "thin_life": float(np.mean([t for _, t in self.lives])) if self.lives else float("nan"),
-                "lives": len(self.lives), "npc_ticks": self.ticks}
+        mean = lambda xs: float(np.mean(xs)) if xs else float("nan")  # noqa: E731
+        out = {"starving": per(self.starving), "thin": per(self.thin),
+               "starving_life": mean([s for s, _, _ in self.lives]),
+               "thin_life": mean([t for _, t, _ in self.lives]),
+               "lives": len(self.lives), "npc_ticks": self.ticks,
+               "turnover": 1000 * per(self.ended)}
+        for b in BEGINNINGS:
+            out[f"starving_{b}"] = mean([s for s, _, x in self.lives if x == b])
+            out[f"lives_{b}"] = sum(x == b for _, _, x in self.lives)
+        return out
 
 
 def calibrate(task: tuple) -> list[dict]:
@@ -91,6 +125,8 @@ def calibrate(task: tuple) -> list[dict]:
     dims, source, food, hunger, wage, seeds, ticks, s = task
     overrides = {**rules(dims, "naive", food, s["posts"], wage, True, s["meal_breaks"]),
                  "brains_from": str(ROOT / source)}
+    if s.get("nursery"):
+        overrides.update(NURSERY_RULES)                                      # the training world
     overrides["nutrient_decay"] = overrides["nutrient_decay"] * hunger     # the dimension's M2 hunger x hunger
     runs = [Run(dict(overrides), seed, ticks, 0.5, LOG_EVERY) for seed in seeds]
     shorts = [Shortfall(r.sim, ticks // 2, s["min_ticks"]) for r in runs]
@@ -111,6 +147,7 @@ def calibrate(task: tuple) -> list[dict]:
         res = r.result()
         new = total("births") + total("spawns")
         row = {"dims": dims, "source": Path(source).name, "food": food, "hunger": hunger, "wage": wage,
+               "rules": "nursery" if s.get("nursery") else "play",
                "nutrient_decay": r.sim.cfg.nutrient_decay, **sh.result(),
                "collapses": 1000 * total("collapses") / sh.ticks if sh.ticks else float("nan"),
                "hunger_share": total("collapse_nutrient_starve") / total("collapses") if total("collapses") else float("nan"),
@@ -122,11 +159,13 @@ def calibrate(task: tuple) -> list[dict]:
 
 
 def report(saved: dict) -> None:
+    warnings.simplefilter("ignore", RuntimeWarning)       # a mean of no lives is nan
     rows = saved["rows"]
     print(f"settings: {saved['settings']}")
     for dims in sorted({r["dims"] for r in rows}):
         mine = [r for r in rows if r["dims"] == dims]
-        print(f"\n=== {dims}D naive M2 pools in rung A's world: mean over pools and seeds (late half) ===")
+        print(f"\n=== {dims}D naive M2 pools in rung A's world ({mine[0].get('rules', 'play')} rules): "
+              "mean over pools and seeds (late half) ===")
         print(f"{'food':>6s} {'hunger':>6s} {'wage':>5s} " + " ".join(f"{m[0]:>11s}" for m in METRICS))
         level = lambda r: (r["food"], r["hunger"], r.get("wage", saved["settings"]["wage"]))  # noqa: E731
         for food, hunger, wage in sorted({level(r) for r in mine}, key=lambda x: (x[1], -x[0], -x[2])):
@@ -134,7 +173,7 @@ def report(saved: dict) -> None:
             print(f"{food:6.3f} {hunger:6.2f} {wage:5.2f} " + " ".join(
                 f"{np.nanmean([r[k] for r in here]):11.4g}" for _, k in METRICS))
         if saved["settings"].get("wages"):
-            continue
+            continue                      # a wage ladder or grid: no per-pool food table
         print("starving by pool at hunger x1: " + "; ".join(
             f"x{food:g} " + "/".join(f"{np.mean([r['starving'] for r in mine if r['food'] == food and r['hunger'] == 1.0 and r['source'] == p]):.3f}"
                                     for p in sorted({r['source'] for r in mine}))
@@ -151,6 +190,8 @@ def main() -> None:
     ap.add_argument("--wage", type=float, default=2.5)
     ap.add_argument("--wages", type=float, nargs="*", default=[],
                     help="a wage ladder instead: one level per wage at the first --foods level, hunger x 1")
+    ap.add_argument("--grid", action="store_true", help="with --wages: every --foods level by every wage")
+    ap.add_argument("--nursery", action="store_true", help="nursery rules (the training world), not play rules")
     ap.add_argument("--meal-breaks", type=int, default=5)
     ap.add_argument("--min-ticks", type=int, default=100)
     ap.add_argument("--seeds", type=int, default=3)
@@ -163,9 +204,12 @@ def main() -> None:
     if a.report_only:
         report(json.loads(csv.read_text()))
         return
-    s = {"posts": a.posts, "wage": a.wage, "meal_breaks": a.meal_breaks, "min_ticks": a.min_ticks}
+    s = {"posts": a.posts, "wage": a.wage, "meal_breaks": a.meal_breaks, "min_ticks": a.min_ticks,
+         "nursery": a.nursery}
+    if a.grid and not a.wages:
+        ap.error("--grid needs --wages")
     if a.wages:
-        levels = [(a.foods[0], 1.0, w) for w in a.wages]
+        levels = [(f, 1.0, w) for f in (a.foods if a.grid else a.foods[:1]) for w in a.wages]
     else:
         levels = [(f, 1.0, a.wage) for f in a.foods] + [(a.anchor[0], a.anchor[1], a.wage)]
     seeds = list(range(a.seeds))

@@ -130,11 +130,20 @@ mate, pray, worship, share (a secret).
   hard by calibrating each season's rewards (wild food, wage, later prey)
   until a fixed reference population (the naive M2 pools) shows the same
   **starving share** (ticks with the lowest nutrient under
-  `starving_threshold`), with body shortfall near 0. Reward knobs don't
+  `starving_threshold`) and the same **fed to mate** (adults at
+  `reproduce_min_mass`): two measures, because rewards saturate the first
+  and 4D answers through the second (5zorro, 2026-11-19). Reward knobs don't
   scale 1:1 with hunger (plan-occupations O2 "Equivalence"), so they are
   calibrated by measurement, not divided. Each new stimulus (hunters,
   barterers) gets a hunger ladder first as a smell test: where selection
   starts pressuring and where rewards get traction.
+- **[decided] Relationships first; a world is a set of flags (5zorro,
+  2026-11-19).** Brains will be used in worlds whose physics differ, so no
+  single world setup is the target. The aim is relationships (reward knobs
+  to starving share and fed to mate, where selection switches on) good
+  enough that a new world needs a flag change and a ~20-minute calibration
+  run to train good brains. Calibration runs look for patterns, not only a
+  setting.
 
 ## 5. Entropy and the economy
 

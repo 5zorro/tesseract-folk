@@ -378,3 +378,22 @@ def test_o2_calibrate_shortfall_counts_starving_and_thin_ticks():
             thin += n.body < sim.cfg.min_body_mass
     r = short.result()
     assert r["npc_ticks"] == ticks and r["starving"] == starving / ticks > 0 and r["thin"] == thin / ticks
+
+
+def test_o2_calibrate_counts_lives_ended_and_splits_them_by_beginning():
+    import scripts.o2_calibrate as cal
+    from sim import Config, Simulation
+    assert [cal.beginning(o, s) for o, s in ((cal.BIRTH, -1), (cal.COPY, 7), (cal.CROSS, -1), (0, -1))] ==         ["born", "hall", "living", "start"]
+    sim = Simulation(Config(size=10, initial_npcs=8, seed=3, nutrient_decay=0.05, old_age=60, min_population=4),
+                     log_every=10_000)
+    short = cal.Shortfall(sim, since=0, min_ticks=1)
+    ended, before = 0, set()
+    for _ in range(300):
+        sim.step()
+        short.after_tick()
+        now = {n.id for n in sim.npcs}
+        ended += len(before - now)
+        before = now
+    r = short.result()
+    assert ended > 0 and short.ended == ended and r["turnover"] == 1000 * ended / r["npc_ticks"]
+    assert sum(r[f"lives_{b}"] for b in cal.BEGINNINGS) == r["lives"] == ended

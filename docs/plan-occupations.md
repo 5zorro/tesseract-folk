@@ -997,6 +997,48 @@ to the next rung.
          to mate (breeding channel), since 4D responds through the second;
          (c) cut wild food and wage together and see whether the ceiling
          moves. Births vanish in 2D below wage 1.5 in every option so far.
+     - **Decided (5zorro, 2026-11-19, after the second compaction):**
+       - **Relationships are the product, not a world:** "learning
+         relationships is most important as it would allow a quick flag
+         change and a 20 min run to get a bunch of high quality brains."
+         5zorro isn't "married to any individual world setup", so the
+         calibration runs look for patterns, not only a setting (DESIGN
+         "Relationships first").
+       - **Seasons match on two measures:** the same starving share and the
+         same fed to mate in the naive reference (options b and c together:
+         two knobs, wild food and wage, for two targets).
+       - **No skipped steps:** recalibrate in the training world first, then
+         calibrate on the two measures, then train rung A with good brains.
+       - **Kept for later, as a baseline for a new map:** the quick route
+         (train at the first wage past where selection switches on; 2D wild
+         food x 0.01, wage 1.0, 8.1% starving) may make a good relationship
+         baseline when training on a new map: how much selection one cheap
+         setting buys before a full calibration.
+     - **Recalibration in the training world (step 1).** `o2_calibrate.py
+       --nursery --grid`: nursery rules (`collapse_age_penalty` 600, as
+       training), a grid of wild food x {0.02, 0.01, 0.005, 0.002} by wage
+       {2.5, 1.5, 1, 0.5, 0}, 2D (2 pools) and 4D (4 pools), 3 seeds x 10k
+       ticks. Starving share is read **per life** from here on (what
+       selection sees); per NPC-tick stays as a column. New columns test the
+       ceiling's cause: per-life starving by origin (born, hall copy,
+       living copy, starting brain) and turnover (lives ended per 1,000
+       NPC-ticks). The same grid under play rules gives the rule's effect
+       (the earlier play-rules points are on it).
+     - **Prediction (AI-LLM, before the run):**
+       - Nursery rules starve 0.5-2 points less per life than play rules at
+         the same food and wage (a collapse ages an NPC twice as much, so
+         starving lives end sooner); the 2D ceiling stays, lower (~8-9% per
+         life).
+       - If turnover sets the ceiling, turnover keeps rising with lower
+         wage after starving levels off.
+       - Top-up copies starve more per life than born lives (~1.5x): births
+         come from parents fed enough to mate.
+       - 2D: wild food and wage trade along one line (a fixed amount of
+         wage replaces a fixed amount of wild food) for both measures; the
+         ceiling holds at every food level.
+       - 4D: starving above 1% only at wild food x 0.002 with wage 0.5 or
+         less; fed to mate falls with wage at every food level (the 4D
+         channel).
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
@@ -1021,10 +1063,10 @@ to the next rung.
   hunger ladder; hunger-vs-rewards equivalence (rejected 1:1); shortfall
   defined (starving share, one line for both arms); calibration on the naive
   M2 pools (`o2_calibrate.py`); hunger fixed per dimension (5zorro).
-- **Next:** the wage ladder found a ~9% starving ceiling for rewards in 2D
-  and almost no starving in 4D (above); 5zorro picks how to calibrate
-  (target under the ceiling, a second breeding measure, or food and wage
-  cut together); then train rung A there in 2D and 4D
+- **Next (5zorro, 2026-11-19):** (1) recalibrate in the training world
+  (nursery rules, food x wage grid, look for patterns); (2) calibrate the
+  work season on two measures, starving share and fed to mate, with wild
+  food and wage; (3) train rung A there in 2D and 4D
   (`o2_rung_a.py` takes `--food` and `--wage`; run each dimension on its
   own with `--dims` when their settings differ, and give each its own
   `--out`/`--csv`); prediction first. Hunger stays as trained (fixed).
