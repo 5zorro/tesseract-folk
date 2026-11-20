@@ -1202,6 +1202,40 @@ to the next rung.
          4D ~1%; harder ~0 in both. The confirmation is the "flag change
          and a 20-minute run" workflow itself: if it holds, a new world
          needs one grid and one confirmation.
+     - **Confirmation results (2026-11-19;** `runs/o2-target-{gentle,harder}-{2d,4d}.json`**).**
+       Mean over pools x 6 seeds (per-run sd in brackets):
+
+       | | normalized starving | fed to mate | starving per life | births | collapses / 1k | turnover |
+       |---|---|---|---|---|---|---|
+       | gentle target | 0.25 | 22% | | | | |
+       | 2D | 0.283 (0.045) | 21.3% (4.8) | 5.7% | 8.4% | 1.08 | 0.90 |
+       | 4D | 0.268 (0.056) | 19.3% (3.4) | 2.2% | 0.2% | 0.11 | 0.57 |
+       | harder target | 0.35 | 8% | | | | |
+       | 2D | 0.370 (0.049) | 9.0% (4.0) | 7.4% | 1.4% | 1.63 | 1.04 |
+       | 4D | 0.375 (0.054) | 6.8% (1.9) | 3.1% | 0 | 0.26 | 0.61 |
+
+       - **The workflow works:** one grid plus the solver put both
+         dimensions within 0.035 normalized and 3 points fed of both
+         targets on the first try; the pools agree (4D pools 0.22-0.30 and
+         0.35-0.40 normalized).
+       - **A small bias:** normalized starving came out 0.02-0.03 above the
+         target in all four cells (about 2 standard errors each, same sign
+         every time). Likely the bilinear interpolation on a curved surface,
+         or seeds 3-5 being a little harder than the grid's 0-2; a second
+         solve on a finer local grid would remove it if it matters.
+       - **One run is noisy:** a single seed's normalized starving varies by
+         ~0.05 (sd), so a target is read from at least pools x 6 seeds.
+       - **Matched on both measures, collapses still differ ~6-10x**
+         (2D 1.08 vs 4D 0.11 at gentle; 1.63 vs 0.26 at harder), more than
+         the ~2.4x of the never-eater cycle lengths. The top-up tournament
+         scores collapse rate, so the top-up channel of selection is much
+         weaker in 4D at the same hardness. Open: whether a third measure
+         (or the collapse rate itself) belongs in the calibration.
+       - **Prediction check:** 4D within 1.5x tolerance held (gentle +0.018
+         / -2.7 points, harder +0.025 / -1.2); 2D within tolerance held at
+         harder (+0.020 / +1.0), missed by a hair at gentle (normalized
+         +0.033 vs 0.03; fed -0.7 points held); births gentle 2D ~10%
+         held (8.4%), 4D ~1% roughly (0.2%), harder ~0 held (1.4%, 0).
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
@@ -1230,7 +1264,9 @@ to the next rung.
   (nursery rules, food x wage grid, look for patterns; done, "Grid
   results"; the collapse-floor test is done, "Collapse-floor results":
   the floor is part of the cause, and the ceiling-normalized peak matches
-  across dimensions); (2) calibrate the
+  across dimensions); (2) done, "Confirmation results": gentle (0.25, 22%)
+  and harder (0.35, 8%) settings confirmed in both dimensions, 5zorro picks
+  which to train at; previously (2) calibrate the
   work season on two measures, starving share and fed to mate, with wild
   food and wage; (3) train rung A there in 2D and 4D
   (`o2_rung_a.py` takes `--food` and `--wage`; run each dimension on its
