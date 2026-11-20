@@ -32,9 +32,9 @@ test whether the starving ceiling comes from starving lives being replaced.
 Rows carry the never-eater ceiling: an NPC that never eats (and keeps
 walking) wakes from a collapse with nutrients at `collapse_nutrient_floor`
 and health at `collapse_health`, spends (floor - starving_threshold) /
-nutrient_decay ticks fed and collapse_health / starvation_damage ticks
-starving, so it starves at most that share of the time; `starving_norm` is
-starving per life over it.
+nutrient_decay ticks fed (healing while its lowest nutrient is above 0.4)
+and its health / starvation_damage ticks starving, so it starves at most
+that share of the time; `starving_norm` is starving per life over it.
 """
 from __future__ import annotations
 
@@ -70,12 +70,19 @@ BEGINNINGS = ("born", "hall", "living", "start")
 BIRTH, COPY, CROSS = ORIGINS.index("birth"), ORIGINS.index("copy"), ORIGINS.index("cross")
 
 
+HEALS_ABOVE = 0.4      # the engines heal only while the lowest nutrient is above this (hard-coded there)
+
+
 def ceiling(cfg) -> float:
     """The share of ticks a walking never-eater starves: fed from the
-    collapse floor down to the starving line, then starving until health
-    runs out and it collapses again."""
-    starving = cfg.collapse_health / cfg.starvation_damage
-    fed = max(cfg.collapse_nutrient_floor - cfg.starving_threshold, 0.0) / cfg.nutrient_decay
+    collapse floor down to the starving line (healing while the lowest
+    nutrient is above HEALS_ABOVE), then starving until health runs out and
+    it collapses again."""
+    floor, n = cfg.collapse_nutrient_floor, cfg.nutrient_decay
+    healing = max(floor - HEALS_ABOVE, 0.0) / n
+    health = min(1.0, cfg.collapse_health + cfg.heal_rate * healing)
+    starving = health / cfg.starvation_damage
+    fed = max(floor - cfg.starving_threshold, 0.0) / n
     return starving / (starving + fed)
 
 

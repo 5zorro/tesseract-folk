@@ -405,3 +405,5 @@ def test_o2_calibrate_never_eater_ceiling():
     assert abs(cal.ceiling(Config(nutrient_decay=0.003)) - 25 / 125) < 1e-12        # 2D: 100 ticks fed, 25 starving
     assert abs(cal.ceiling(Config(nutrient_decay=0.00108)) - 25 / (25 + 0.3 / 0.00108)) < 1e-12
     assert cal.ceiling(Config(collapse_nutrient_floor=0.05)) == 1.0                  # wakes up starving
+    # floor 0.55: heals for 50 ticks (to full health), then 50 ticks starving after 150 fed
+    assert abs(cal.ceiling(Config(nutrient_decay=0.003, collapse_nutrient_floor=0.55)) - 50 / 200) < 1e-12

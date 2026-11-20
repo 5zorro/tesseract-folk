@@ -1124,6 +1124,54 @@ to the next rung.
        efficiency) sets the ceiling. Lower F should also raise collapses and
        turnover (shorter fed spell) and leave fed to mate almost unchanged
        (collapsed NPCs aren't the ones near mating mass).
+     - **Collapse-floor results (2026-11-19;** `runs/o2-floor-{2d,4d}-F.json`**).**
+       Starving per life (sd over pools x seeds), never-eater ceiling,
+       normalized:
+
+       | | F 0.25 | F 0.4 | F 0.55 |
+       |---|---|---|---|
+       | 2D starving per life | 12.8% (0.6) | 9.9% (0.3) | 9.4% (0.4) |
+       | 2D ceiling / normalized | 33% / 0.38 | 20% / 0.49 | 25% / 0.38 |
+       | 4D starving per life | 5.7% (0.4) | 4.5% (0.3) | 4.2% (0.3) |
+       | 4D ceiling / normalized | 15% / 0.38 | 8.3% / 0.54 | 10.7% / 0.39 |
+       | 2D / 4D collapses per 1k | 4.33 / 1.07 | 3.75 / 0.96 | 3.41 / 0.92 |
+       | 2D / 4D turnover | 2.10 / 0.92 | 1.83 / 0.84 | 1.67 / 0.80 |
+
+       - **The floor is part of the cause, not all of it.** Lowering it
+         raises starving clearly (2D +2.9 points, 4D +1.3, 5-10 sd);
+         raising it barely lowers it (-0.5, -0.2). Collapses and turnover
+         fall as the floor rises; fed to mate doesn't move (2D 0.4%, 4D
+         2.8%).
+       - **Healing, found while reading the results:** the engines heal
+         only while the lowest nutrient is above 0.4 (hard-coded in both).
+         Above a floor of 0.4 a woken NPC heals before it gets hungry again,
+         so its next starving spell is longer (2D F 0.55: health 1.0, 50
+         ticks, not 25). The ceiling column now counts this; the F 0.55
+         ceilings above use it (the first version said 14% / 5.7%). This
+         is a correction after seeing the data, so it's a reading, not a
+         confirmed prediction.
+       - **The normalized share matches across dimensions at every floor**
+         (0.38 / 0.38, 0.49 / 0.54, 0.38 / 0.39), and the earlier grid
+         peaks agree (0.50 / 0.54 at F 0.4). It isn't constant across
+         floors (F 0.4 sits higher in both), so "half the ceiling" is too
+         simple, but dividing by the ceiling does put 2D and 4D on one
+         scale: the normalization 5zorro asked for, at least for the peak.
+       - **Prediction check:** starving follows the floor held in
+         direction and missed in size (2D 12.8 / 9.9 / 9.4 vs 17 / 10 / 7;
+         4D 5.7 / 4.5 / 4.2 vs 7.5 / 4.5 / 3); normalized within 0.1 of 0.5
+         **missed** with the walking ceiling (0.38-0.74), roughly held with
+         the healing-aware one (0.38-0.54); collapses and turnover up at the
+         lower floor held; fed to mate unchanged held.
+       - **What it means for calibration:** starving share has a
+         dimension-free scale (share of the never-eater ceiling), but it
+         saturates near ~0.4-0.5 of it at these rules, so it can only
+         separate settings below the peak. Fed to mate keeps separating
+         them. Calibrating on both stays the plan, inside the monotone
+         region (2D wild food x 0.005 and up).
+       - **Gap:** the heal threshold 0.4 is a magic number in both engines
+         (`sim/simulation.py` `_metabolize`, `sim/reference.py`); a Config
+         field would make it a flag, but that's a rule change (both
+         engines, fingerprints) for 5zorro to approve.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
@@ -1150,8 +1198,9 @@ to the next rung.
   M2 pools (`o2_calibrate.py`); hunger fixed per dimension (5zorro).
 - **Next (5zorro, 2026-11-19):** (1) recalibrate in the training world
   (nursery rules, food x wage grid, look for patterns; done, "Grid
-  results"; proposed before (2): test the collapse-floor reading of the
-  starving ceiling); (2) calibrate the
+  results"; the collapse-floor test is done, "Collapse-floor results":
+  the floor is part of the cause, and the ceiling-normalized peak matches
+  across dimensions); (2) calibrate the
   work season on two measures, starving share and fed to mate, with wild
   food and wage; (3) train rung A there in 2D and 4D
   (`o2_rung_a.py` takes `--food` and `--wage`; run each dimension on its
