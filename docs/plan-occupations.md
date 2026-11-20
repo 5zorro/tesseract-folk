@@ -1260,6 +1260,41 @@ to the next rung.
          (0.26 per 1k) for the top-up tournament to see attendance.
        - If 4D does gain without births, top-ups carry selection there too
          and the collapse-rate gap matters less than it looks.
+     - **Step 3 results (2026-11-19;** `o2_rung_a.py --report-only --csv
+       runs/o2-rung-a-{gentle,harder}-{2d,4d}.json`**).** Optional
+       attendance; change = mean over nurseries, then nurseries down / up:
+
+       | | naive | control | rung A | A - control | A - naive |
+       |---|---|---|---|---|---|
+       | 2D gentle | 0.224 | 0.232 | 0.184 | -0.048 (5/1) | -0.039 |
+       | 2D harder | 0.175 | 0.238 | 0.239 | +0.001 (4/2) | +0.064 |
+       | 4D gentle | 0.079 | 0.083 | 0.082 | -0.001 (8/4) | +0.003 |
+       | 4D harder | 0.077 | 0.083 | 0.084 | +0.001 (6/6) | +0.007 |
+
+       - **No selection for attendance at either target, in either
+         dimension.** Matching hardness didn't create it. 4D is flat to the
+         third decimal; 4D births are 0 in every arm, as calibrated.
+       - **Where 2D trained brains attend more than naive (harder +0.06),
+         the control nurseries do too** (no work in training): scarce-food
+         training moves attendance as a side effect, not selection at work.
+       - **2D nurseries vary a lot** (control 0.11-0.37 at gentle), and one
+         harder rung A nursery (pool n101, seed 200) jumped to 0.535 while
+         its siblings stayed at 0.15-0.19: like 4D pool n100's jump in the
+         first run, a rare event, not a trend.
+       - **Prediction check:** 2D gentle no gain **missed** slightly (-0.048,
+         5 of 6 down); 2D harder +0.02-0.08 **missed** (+0.001); 4D gentle
+         no gain held, n100 no repeat held; 4D harder < +0.05 held.
+       - **Reading (to measure, not assumed):** selection needs a payoff
+         gradient, a life that attends more must collapse less or breed
+         more than one that doesn't, by more than the noise between lives.
+         Hardness raises the stakes of every tick but not necessarily the
+         payoff of the optional ticks (the forced half already delivers the
+         wage share ~0.4 to everyone). Two causes are open: (1) the payoff
+         gradient is too small at these settings; (2) attendance is a rare
+         discovery (search), as the two jumps suggest. The floor probe
+         measures (1) directly on these nurseries (`o2_floor.py
+         --snapshots snapshots/o2a-harder-2d`, as trained): attendance vs
+         collapse rate and offspring within each nursery.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
@@ -1289,8 +1324,10 @@ to the next rung.
   results"; the collapse-floor test is done, "Collapse-floor results":
   the floor is part of the cause, and the ceiling-normalized peak matches
   across dimensions); (2) done, "Confirmation results": gentle (0.25, 22%)
-  and harder (0.35, 8%) settings confirmed in both dimensions, 5zorro picks
-  which to train at; previously (2) calibrate the
+  and harder (0.35, 8%) settings confirmed in both dimensions; (3) done,
+  "Step 3 results": no selection for attendance at either target; proposed
+  next: measure the payoff gradient with the floor probe on these
+  nurseries; previously (2) calibrate the
   work season on two measures, starving share and fed to mate, with wild
   food and wage; (3) train rung A there in 2D and 4D
   (`o2_rung_a.py` takes `--food` and `--wage`; run each dimension on its
