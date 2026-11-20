@@ -1236,6 +1236,30 @@ to the next rung.
          harder (+0.020 / +1.0), missed by a hair at gentle (normalized
          +0.033 vs 0.03; fed -0.7 points held); births gentle 2D ~10%
          held (8.4%), 4D ~1% roughly (0.2%), harder ~0 held (1.4%, 0).
+     - **Step 3: rung A at both targets (5zorro, 2026-11-19: "Yes, both").**
+       `o2_rung_a.py` per dimension and target (each its own `--out` and
+       `--csv`): gentle 2D `--food 0.0192 --wage 2.5`, 4D `--food 0.00458
+       --wage 0.43`; harder 2D `--food 0.0123 --wage 1.72`, 4D `--food
+       0.00205 --wage 0.82`. Rung A and control nurseries (3 nursery seeds
+       per pool, 60k ticks, nursery rules), scored with naive in the play
+       world at the same setting (5 seeds x 10k). Out:
+       `snapshots/o2a-{gentle,harder}-{2d,4d}`,
+       `runs/o2-rung-a-{gentle,harder}-{2d,4d}.json`. Note: gentle 2D is
+       almost the first rung A run's 2D setting (x 0.02, wage 2.5).
+     - **Prediction (AI-LLM, before the run):** the gain in optional
+       attendance (rung A minus control, by nursery) grows with hardness
+       in both dimensions, and stays small because 4D loses its breeding
+       channel at both targets:
+       - 2D gentle: like the first run, no gain (|mean| < 0.03).
+       - 2D harder: a small gain, +0.02 to +0.08, up in at least 4 of 6
+         nurseries (the floor probe's differential was ~+0.015 at this
+         starving level).
+       - 4D gentle: no clear gain (mean < +0.05); pool n100 does not repeat
+         its first-run jump (0.52-0.60), since births are ~0 here.
+       - 4D harder: at most a small gain (< +0.05); collapses are too rare
+         (0.26 per 1k) for the top-up tournament to see attendance.
+       - If 4D does gain without births, top-ups carry selection there too
+         and the collapse-rate gap matters less than it looks.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
