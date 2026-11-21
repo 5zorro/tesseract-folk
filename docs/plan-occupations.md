@@ -1577,6 +1577,18 @@ to the next rung.
        adds a push to switch patches. Changing it is a rule change (both
        engines, fingerprints, M2 baselines) for 5zorro to decide; not
        changed.
+     - **5zorro (2026-11-20): "occupations generally should not be
+       rewarding 'requiring long distance travel' so for the foragers, yeah
+       that made sense as a design, but for occupationers, it didn't really
+       make sense."** Proposed (not built, waiting for 5zorro): a **balanced
+       wage meal**, a setting (`meal_satiation`, default on = today): off,
+       the wage's bites give full nutrients and add no satiation, like a
+       mixed plate, so a worker's diet doesn't depend on travel; foraging
+       keeps the same-food penalty. Only worlds with `wage_rule` "meal" are
+       touched, so the fingerprint worlds shouldn't move (to check). Caveat:
+       the wage is only ~17-22% of a 2D attender's food in the races; the
+       rest is wild food near the post, still under satiation, so the wage
+       may need to be a larger share too.
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and

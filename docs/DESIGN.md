@@ -150,7 +150,10 @@ mate, pray, worship, share (a secret).
 - **[built] Hunger with nutrients.** Each food type is rich in one nutrient.
   NPCs track deficits, so they need a balanced diet, which pulls goods across regions.
 - **[built] Same-food penalty.** Satiation per food type reduces how much
-  nutrition repeat meals give.
+  nutrition repeat meals give. For foragers only in spirit: 5zorro
+  (2026-11-20), "occupations generally should not be rewarding 'requiring
+  long distance travel'"; a balanced (satiation-free) wage meal is proposed
+  in plan-occupations O2.
 - **[built] Idle penalty.** Doing nothing beyond a grace period makes hunger rise
   faster. Moving, or an action that changes something (eating, giving, a birth…),
   counts as busy (`busy_resets_idle`, 5zorro 2026-11-02).
