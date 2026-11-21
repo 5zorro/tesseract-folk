@@ -1755,7 +1755,44 @@ to the next rung.
   feed them, or the wage needed is so large that foraging stops mattering,
   the ladder needs a different food setting first.
 
-## O2: next and open (updated 2026-11-19, second compaction)
+## O2: next and open (updated 2026-11-20, third compaction)
+- **Running at compaction: the pack check** (plan above, "Pack check";
+  prediction written). Read: `python scripts/o2_check.py --report-only --csv
+  runs/o2-pack-check-{2d,4d}-{meal,pack}.json` (four files) and `python
+  scripts/o2_race.py --report-only --csv runs/o2-race-{2d-harder,4d-first}-pack.json`
+  against the meal races `runs/o2-race-{2d-harder,4d-first}.json`. If files
+  are missing, rerun the commands in "Pack check".
+- **Where O2 stands (2026-11-20):** calibration works (one grid + the
+  solver hits a two-measure hardness target in both dimensions); rung A
+  training at equal hardness selected no attendance; attending pays and is
+  selected within nurseries; jumper nurseries hold consistent halls
+  (races), jumps are rare (5 of 18), so discovery is the bottleneck; over
+  60k more ticks 4D jumper halls stall (population cap, no collapses) and
+  2D jumper halls erode (attenders starve on a nutrient under the
+  same-food penalty). Built in response: the pack wage and `eat_pack`
+  (off by default).
+- **Next (proposed, for 5zorro after the pack check):** if the pack world
+  widens the worker - naive gap, train rung A in it (with the new output
+  warm-started) and select by races (5zorro: "we could simply measure
+  and/train based on only races"): many cheap nurseries, race their halls,
+  keep the jumpers. A race-based selection loop is not built.
+- **Open for 5zorro:**
+  - Head-to-head breeding race ("4 brains at the start and the first to
+    breed wins") with the similarity factor: extra points for similar-mate
+    choices vs letting the child carry the cost (rule 6); similar vs kin
+    avoidance pulls (plan "Races").
+  - Same-food penalty for workers: kept as one rule; the pack wage is the
+    answer chosen so far ("occupations generally should not be rewarding
+    'requiring long distance travel'").
+  - Heal threshold 0.4 hard-coded in both engines (rule 5); a Config field
+    would be a rule change.
+  - Keeping or deleting snapshots: `snapshots/o2a` 93 MB,
+    `o2a-{gentle,harder}-{2d,4d}` ~140 MB, `o2-long` 106 MB (none
+    M2-checked).
+  - Older: idle hunger multiplier in O2 worlds; the just-in-time outhouse
+    trigger; why 4D pools n101-n103 never breed.
+
+## O2: next and open (2026-11-19, second compaction; superseded above)
 - **Done since the first compaction:** rung A trained and scored
   (`o2_rung_a.py`: attendance rose only in 4D pool n100); floor probe
   (`o2_floor.py`: selection follows what attending passes on); 2D food and
@@ -1793,6 +1830,34 @@ to the next rung.
 - **Rungs after A:** B (all optional, still delivered), C (no walk), then
   outhouse visits optional (5zorro: "one of the last ones that becomes
   optional"); brains would need an outhouse sense (direction) first.
+
+## Known gaps (third pre-compaction review, 2026-11-20)
+- **Sim (security/stability):** `new_output_bias` isn't validated in
+  Config (a NaN or inf would only be caught by `Brain.check` at warm
+  start); the pack wage silently leaves in the soil whatever doesn't fit
+  the carry room (no counter for unpaid wage); `Brain.add_output` relies on
+  outputs being actions then memory units (tested, but a new output kind
+  would break the index).
+- **`o2_surprise.py` patches `work.meal` at import** (to count wage food),
+  so importing it changes `work.meal` for that process; it should patch
+  inside `play` only. Its "stretches with no birth" count is approximate
+  (assumes every founder alive with a post every day).
+- **`o2_longterm.py` reuses a checkpoint if the folder exists**, without
+  checking its rules (unlike `mr1_ladder.reusable`).
+- **`o2_floor.py`'s report pools lives across nurseries;** read payoffs and
+  differentials within nursery with `scripts/o2_payoff.py` (added in this
+  review from the scratch analysis).
+- **Untested:** `o2_longterm`, `o2_surprise`, `o2_check`'s pack-eating
+  worker, `o2_payoff` (smoke runs and reproduced numbers only).
+  `o2_race.grid`, `o2_target.bilinear/solve`, `o2_calibrate.ceiling`,
+  turnover and origin split have tests.
+- **One-off analyses still not in scripts:** the soil/food halo around
+  outhouses and the hall turnover check (`hall kept`) were heredocs; their
+  numbers are in the plan.
+- **Performance:** races cost ~10 min for 16 4D halls x 6 scenarios
+  (batches of 6 worlds per entry); `o2_surprise.Events` walks live NPCs in
+  Python every tick (fine at 30 founders).
+- **Disk:** ~340 MB of O2 snapshots unchecked against M2 (5zorro's call).
 
 ## Known gaps (second pre-compaction review, 2026-11-19)
 - **Starving share has two definitions:** `o2_floor` averages per life

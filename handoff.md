@@ -77,14 +77,52 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-19, after the second compaction): the nursery-rules
+**Pick up here (2026-11-20, third compaction): read the pack check.** Two
+runs were going at compaction (plan-occupations "O2: next and open" has the
+read commands): meal vs pack worlds (`o2_check.py --set
+wage_rule=pack,eat_pack_action=true,carry_capacity=2`) at the harder
+calibrated targets, and the old halls raced in a pack world. The prediction
+is in the plan ("Pack check"). Built since the last compaction: the pack
+wage and the `eat_pack` output (5zorro's backpack idea, one output, off by
+default, both engines, fingerprints unchanged), races (`o2_race.py`),
+long-term races (`o2_longterm.py`), surprise probe (`o2_surprise.py`),
+calibration solver (`o2_target.py`), payoff reader (`o2_payoff.py`).
+5zorro's decisions this stretch: relationships first ("a quick flag change
+and a 20 min run"), seasons match on starving share and fed to mate, no
+skipped steps, train/measure by races, occupations shouldn't require long
+travel, one eat-from-pack output. Open for 5zorro: the head-to-head
+breeding race with a similarity factor (rule 6 caution), snapshots to keep.
+Third-review gaps are in the plan.
+
+**Before that (2026-11-19, after the second compaction): the nursery-rules
 grid is in (plan-occupations O2 "Grid results").** 5zorro decided:
 relationships first (a world is a set of flags), seasons match on starving
 share and fed to mate, no skipped steps. The grid found starving share
 peaks (~10% 2D, ~4.5% 4D per life) then falls, likely set by the collapse
-rule's nutrient top-up; proposed next: test that with
-`collapse_nutrient_floor` before calibrating (step 2), then train rung A
-with good brains (step 3).
+rule's nutrient top-up. The collapse-floor test (plan "Collapse-floor
+results") found the floor is part of the cause, and starving per life
+divided by the never-eater ceiling is the same in 2D and 4D (~0.4-0.5).
+Step 2 is done (plan "Confirmation results"): `o2_target.py` solved the
+grid for two hardness targets and both dimensions landed on them. Step 3
+(plan "Step 3 results"): rung A at both targets selected no attendance in
+either dimension. The payoff probe (plan "Payoff results") found
+attending does pay and is selected within every harder nursery, so the null
+is in the response: attendance looks barely heritable. Proposed next:
+measure heritability (copy vs source) and repeatability (same brain twice).
+Then races (5zorro: "having the race would allow us to really see if the
+'one off nursery' ... is a good consistent long term hall of fame";
+`scripts/o2_race.py`, plan "Race results"): the jumper nurseries' halls
+are consistent (attendance ~97% brain), 5 of 18 jumped, so the bottleneck
+is discovery. Next proposed: continue jumper and sibling nurseries and race
+again (long term); 5zorro's head-to-head breeding race with a similarity
+factor is a design question in the plan (rule 6 caution). Race
+surprises (plan "Surprise results"): in 4D the post is where attenders
+find mates (they breed ~200x more; soil diffusion irrelevant in a race);
+in 2D attenders eat more but starve on a nutrient (not breeding; reading:
+the post narrows their diet).
+Earlier floor-probe differentials were pooled across nurseries; within
+nursery they differ (corrected in the plan). New snapshots: `snapshots/o2a-{gentle,harder}-{2d,4d}` (~140 MB,
+not M2-checked; 5zorro decides whether to keep).
 
 **Before that (2026-11-19, second compaction): 5zorro picks how to
 calibrate the work season, then rung A trains there.** The wage ladder
