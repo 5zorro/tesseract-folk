@@ -1697,7 +1697,13 @@ to the next rung.
        | 4D naive | 0.12 -> 0.36 | 0.99 -> 0.83 | 0.072 -> 0.093 | 0 -> 0 | 89 -> 102 |
        | 4D worker | 0.001 -> 0.016 | - -> 0.84 | 0.302 -> 0.344 | 0.7 -> 1.8 | 62 -> 69 |
 
-       Pack eating: naive 0.1-0.2% of bites, worker 15.4% (2D) and 5.5% (4D).
+       `eat_pack` picks: naive 0.1-0.2% of bites, worker 15.4% (2D) and 5.5%
+       (4D). **Correction (2026-11-20, later):** that is the new output's
+       share, not all pack eating: any eat action eats from the pack on a
+       cell without food (`_eat`: ground first, else inventory). Counted
+       properly (`o2_rung_a.py` "pack share", 2D smoke run, 2 seeds x 2k),
+       naive brains take ~4% of their bites from the pack, ~10x what they
+       take with `eat_pack`. Still small: most of a packed wage goes unused.
        Races of the old halls (pack vs meal, same scenarios): 2D attendance
        drops 0.02-0.13 (jumper n101 s200 0.63 -> 0.49, n100 s200 0.32 ->
        0.28), collapses rise in every hall (1.1-1.9 -> 2.0-2.9); 4D jumper
@@ -1750,12 +1756,45 @@ to the next rung.
        (0.23 vs 0.15-0.18) with more collapses; a smaller share of their
        collapses is from hunger (0.75-0.79), so something else (stink near
        the post? accidents 475-578 vs 395-400) adds collapses. Not probed.
+       (The hand-built worker's "stay" on shift never eats, so its on-shift
+       pack eating came only from `eat_pack`.)
      - **What it means for training in a pack world:** a trained brain has to
        learn to pick `eat_pack` on shift, at the post; old brains pick it on
        0.1-0.2% of bites. That is a new skill the nursery must discover, on
        top of attending; until it does, a pack world pays attending less
        than a meal world (the races: jumpers lose 0.07-0.23 attendance and
        their 4D fed edge).
+     - **Rung A in the backpack world (5zorro, 2026-11-20: "Backpack
+       world").** `o2_rung_a.py --set
+       "wage_rule=pack,eat_pack_action=true,carry_capacity=2"` at the
+       harder targets (2D `--food 0.0123 --wage 1.72`, 4D `--food 0.00205
+       --wage 0.82`), as step 3 otherwise (rung A and control, 3 nursery
+       seeds per pool, 60k ticks, nursery rules; scored with naive in the
+       pack play world, 5 seeds x 10k), so it compares with step 3's meal
+       world directly. The pack rules go to both arms (control has packs
+       too, filled only by picking food up). Old brains gain `eat_pack` at
+       warm start (bias -2). New measures: pack share (all bites from the
+       pack), `eat_pack` share, pack bites on shift per 100 on-shift
+       worker-ticks. Out: `snapshots/o2a-pack-{2d,4d}`,
+       `runs/o2-rung-a-pack-{2d,4d}.json`. Then race each rung A hall in its
+       own world (`o2_race.py --naive --nurseries "snapshots/o2a-pack-2d/*-a-*"`,
+       `runs/o2-race-pack-{2d,4d}.json`): selection measured by races
+       (5zorro: "measure and/train based on only races").
+     - **Smoke run, seen before the prediction** (2D, 2k-tick nurseries, 2
+       seeds x 2k): naive pack share 4.2%, `eat_pack` 0.5%, 1.1 pack bites
+       per 100 on-shift worker-ticks.
+     - **Prediction (AI-LLM, before the run):**
+       - Optional attendance, rung A minus control: about 0 again (|mean| <
+         0.03 in both dimensions), as in the meal world at this target; at
+         most 1 of 18 rung A nurseries jumps (> +0.1 over its control).
+       - Eating the pack on shift is selected in rung A: 2D rung A pack share
+         and shift bites at least 1.5x naive's, up in >= 4 of 6 nurseries,
+         and above control (whose packs hold only picked-up food); in 4D a
+         smaller rise (fewer collapses, weaker selection), up in >= 7 of 12.
+       - Mostly through ordinary eat on bare cells: `eat_pack` share stays
+         under 2% of bites in every nursery.
+       - Rung A collapses below naive's in the pack world in 2D (the pack is
+         food the nursery learns to reach); fed to mate about the same.
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and
@@ -1830,12 +1869,9 @@ to the next rung.
   brains can't use a packed wage; a worker that eats its pack on shift does
   about as well as in the meal world, and one that eats only off shift
   collapses twice as often.
-- **Decision for 5zorro:** (1) train rung A in the pack world anyway
-  (eating the pack on shift is a skill the nursery must discover, which
-  may be as rare as the attendance jump), or (2) keep the meal world for
-  training and keep the pack as a later rung, or (3) an in-between: pay
-  the meal as now and put only what's left over into the pack. Not
-  decided; the race-based selection loop is not built either way.
+- **Decided (5zorro, 2026-11-20): "Backpack world".** Rung A trains in the
+  pack world (plan above, "Rung A in the backpack world"), then its halls
+  are raced. The race-based selection loop is still not built.
 - **Where O2 stands (2026-11-20):** calibration works (one grid + the
   solver hits a two-measure hardness target in both dimensions); rung A
   training at equal hardness selected no attendance; attending pays and is
