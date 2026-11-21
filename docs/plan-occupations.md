@@ -1665,6 +1665,43 @@ to the next rung.
        the 7 non-jumpers, 0-2 jump by +60k (5 of 18 jumped in the first
        60k), most likely in 2D; pool n101's 4D nurseries don't (they barely
        breed in any arm).
+     - **Long-term results (2026-11-20;** `o2_longterm.py --report-only --csv
+       runs/o2-long-{2d,4d}.json`**).** Race attendance of each hall (share
+       of entries above the starting median) at +0 / +30k / +60k:
+
+       | nursery | +0 | +30k | +60k | hall entries kept 0->30k / 30k->60k |
+       |---|---|---|---|---|
+       | 4D n100 seed 200 (jumper) | 0.354 (95%) | 0.365 (95%) | 0.365 (95%) | 19 / 20 of 20 |
+       | 4D n100 seed 201 (jumper) | 0.496 (100%) | 0.463 (100%) | 0.505 (100%) | |
+       | 4D n100 seed 202 (jumper) | 0.216 (70%) | 0.289 (85%) | 0.289 (85%) | |
+       | 4D n101 x 3 | 0.141-0.142 | 0.140-0.141 | 0.140-0.141 | 18 / 20 (seed 200) |
+       | 2D n101 seed 200 (jumper) | 0.614 (100%) | 0.512 (100%) | 0.485 (100%) | 0 / 0 |
+       | 2D n100 seed 200 (jumper) | 0.305 (95%) | 0.219 (50%) | 0.211 (55%) | |
+       | 2D other 4 | 0.126-0.201 | 0.109-0.183 | 0.112-0.194 | |
+
+       - **4D: the jumper halls hold, but because nothing moves.** Their
+         halls barely change (19-20 of 20 entries kept); pool n100's
+         nurseries sit at `max_population` 250, where mating is refused,
+         and at x 0.02 / wage 2.5 nothing collapses, so the hall's merit
+         ties and no newcomer displaces an entry. The trait is kept by a
+         stalled hall, not by ongoing selection.
+       - **2D: the halls turn over completely every 30k ticks and the
+         jumpers' attendance slowly erodes** (0.61 -> 0.49; 0.31 -> 0.21),
+         still well above their siblings. That fits the race surprise:
+         in 2D attenders collapse more (the post narrows their diet under
+         the same-food penalty) and the hall scores collapses, so selection
+         leans slightly against attending once a nursery has it.
+       - **No sibling jumped in 60k more ticks** (0 of 7).
+       - **Prediction check:** jumpers within 0.1 of the start held in 4D
+         (all three, one rising) and in 2D by mean (-0.09 at most at +30k)
+         but **missed** at +60k for n101 (-0.13) and on ">= 70% above the
+         median" for 2D n100 (55%); 0-2 new jumps held (0); 4D n101 no jump
+         held. The 4D "holding" is a stall, which the prediction didn't
+         foresee.
+       - **For the pack wage:** a world where attending doesn't starve a
+         nutrient (pack wage, `eat_pack`) should stop 2D's erosion; 4D needs
+         a setting where the population isn't capped and collapses happen,
+         or the hall can't select.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
