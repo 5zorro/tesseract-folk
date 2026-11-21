@@ -1651,6 +1651,20 @@ to the next rung.
             set per world to hold a shift's wage.
          4. Fingerprints must stay (both new settings default off); then
             o2_check's worker vs naive arms and a race, before training.
+       - **Built (2026-11-20).** `Config.eat_pack_action`, `new_output_bias`
+         (-2), `wage_rule` "pack" (`work.pack`), `Brain.add_output`, the
+         warm start in `seed_brains`. Two corrections to the plan while
+         building: the new row goes at the action's index, before any
+         memory outputs (brain outputs are the actions, then
+         `memory_units`), not at the very end; and the pack wage pays at
+         meal breaks and the shift's end like "meal". Tests:
+         `tests/test_eat_pack.py` (11) and two engine cases ("eat pack, pack
+         wage", 2D and 4D with memory slots); 488 pass; fingerprints
+         unchanged (2D/3D/4D f64 b78a2617357eea99 / 569944fb5d71ae59 /
+         90d126743283c0b7, f32 e35c2916e621d048 / 69fa688efb5f01c4 /
+         31b99dfb70416d09). Scripts that set `npc.brain` directly
+         (`o2_race`, `o2_surprise`) still need the output added before they
+         can race old brains in a pack world.
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and

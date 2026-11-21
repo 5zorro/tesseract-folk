@@ -95,6 +95,16 @@ class Brain:
         return Brain(w1, self.b1.copy(), w2, self.b2.copy(),
                      self.memory.widen(n_in) if self.memory else None)
 
+    def add_output(self, bias: float, at: int | None = None) -> "Brain":
+        """The same brain with one more output row at index `at` (default: last):
+        zero weights and `bias`, so it changes the other outputs' odds only
+        through its own (low) logit until mutation gives it weight (a warm start
+        for a new action; the actions come before the memory outputs)."""
+        at = self.n_out if at is None else at
+        w2 = np.insert(self.w2, at, np.zeros(self.w2.shape[1], self.w2.dtype), axis=0)
+        b2 = np.insert(self.b2, at, np.asarray(bias, self.b2.dtype))
+        return Brain(self.w1.copy(), self.b1.copy(), w2, b2, self.memory)
+
     def with_memory(self, memory: "Brain | None") -> "Brain":
         """This forager with another memory net (or none)."""
         return Brain(self.w1, self.b1, self.w2, self.b2, memory)

@@ -15,7 +15,7 @@ COUNTERS = [
     "births", "deaths", "collapses", "spawns", "eats", "gives", "poops", "accidents",
     "prayers_answered", "prayers_silent", "prayers_ignored", "smitings", "worships",
     "secrets_claimed", "secrets_shared", "secrets_stale", "zone_switches", "hall_of_fame_dropped",
-    "hall_of_fame_credit_lost", "eats_most", "eats_need",
+    "hall_of_fame_credit_lost", "eats_most", "eats_need", "eats_pack",
     "trial_admit", "trial_reject", "trial_expired", "child_credit_lost",
     "memory_writes", "memory_forgets",            # the memory net (plan-memory-reaction MR2)
     *WORK_COUNTERS,                               # occupations (plan-occupations O1)

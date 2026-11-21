@@ -37,6 +37,7 @@ LEGACY = {
     # Off by default today; listed so old snapshots stay off if a default flips.
     "hall_of_fame_track_record": False,   # 2026-11-04
     "two_eat_actions": False,             # 2026-11-05; old brains have one eat output
+    "eat_pack_action": False,             # 2026-11-20; off by default too
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06
     "hall_of_fame_birth_weight": 0.0,     # 2026-11-06

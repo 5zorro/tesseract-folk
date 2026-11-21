@@ -52,12 +52,13 @@ from .world import World, diffuse_mass, wrapped_delta
 # Rule 2's phases, in the order they resolve. "stay" and anything unlisted go last.
 N_PHASES = 4
 SOCIAL_PHASE = 2
-_PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "pick_up": 1,
+_PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
            "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE}
 
 # Settings that shape arrays, actions or senses: equal within a batch.
 STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts",
-              "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision")
+              "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision",
+              "eat_pack_action")
 PRECISIONS = {"float64": np.float64, "float32": np.float32}
 # World arrays stacked by a batch (each World keeps a view of its row).
 WORLD_ARRAYS = ("soil", "food", "poop", "stink", "scent", "capacity", "zones", "need_distance", "profiles",
@@ -81,7 +82,7 @@ class Simulation:
         self.clock = SimClock()
         self.stats = Stats(log_every)
         self.actions = build_actions(self.cfg.dims, self.cfg.two_eat_actions, self.cfg.actions_off,
-                                     self.cfg.extra_stay_actions)
+                                     self.cfg.extra_stay_actions, self.cfg.eat_pack_action)
         self.n_actions = len(self.actions)
         self._stay = queue_fill(self.actions, self.cfg.reaction_queue)
         check_memory_settings(self.cfg)
@@ -1303,13 +1304,16 @@ class Batch:
             did[pick] = self._pick_up(slots[pick], flat[pick])
         if (~pick).any():
             most = actions[~pick] == self._act_index.get("eat_most", -1)
-            did[~pick] = self._eat_slots(slots[~pick], flat[~pick], most)
+            pack = actions[~pick] == self._act_index.get("eat_pack", -1)
+            did[~pick] = self._eat_slots(slots[~pick], flat[~pick], most, pack)
         return did
 
-    def _eat_slots(self, slots: np.ndarray, flat: np.ndarray, most: np.ndarray) -> np.ndarray:
-        """Eat a bite from the ground, else from the inventory. Per NPC, the food
-        is the one that best fixes deficits per unit (crumbs count), or with
-        `most` (eat_most) the biggest pile. One NPC per cell."""
+    def _eat_slots(self, slots: np.ndarray, flat: np.ndarray, most: np.ndarray,
+                   pack: np.ndarray | None = None) -> np.ndarray:
+        """Eat a bite from the ground, else from the inventory (with `pack`,
+        eat_pack: the inventory only). Per NPC, the food is the one that best
+        fixes deficits per unit (crumbs count), or with `most` (eat_most) the
+        biggest pile. One NPC per cell."""
         P = self.pop
         wn = P.world[slots]
         food = self.food.reshape(self.W, self.types, self.cells)
@@ -1319,6 +1323,8 @@ class Batch:
         here = food[wn, :, flat]                                # (n, types), a copy
         inventory = P.inventory[slots]
         ground = (here > 1e-9).any(axis=1)
+        if pack is not None:
+            ground &= ~pack
         ate = ground | (inventory > 1e-9).any(axis=1)
         source = np.where(ground[:, None], here, inventory)
         score = np.where(most[:, None], source, value)
@@ -1343,9 +1349,11 @@ class Batch:
         P.satiation[s, t] = np.minimum(1.0, P.satiation[s, t] + self._p("satiation_gain", we) * frac)
         P.eaten[s, t] += amount
         self._count("eats", we)
+        packed = pack[e] if pack is not None else np.zeros(e.size, bool)
         if self.sims[0].cfg.two_eat_actions:
-            self._count("eats_need", we[~most[e]])
+            self._count("eats_need", we[~most[e] & ~packed])
             self._count("eats_most", we[most[e]])
+        self._count("eats_pack", we[packed])
         return ate
 
     def _record_zones(self, slots: np.ndarray, flat: np.ndarray, t: np.ndarray) -> None:

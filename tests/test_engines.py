@@ -61,6 +61,13 @@ CASES = {
     "outhouses, 4d": dict(dims=4, size=5, food_growth_rate=0.005, old_age=120, n_posts=1, workers_per_post=0,
                           outhouses=True, metabolism_rate=0.02, wage_rule="meal", wage=1.0, day_length=30,
                           shift_length=10),
+    "eat pack, pack wage": dict(eat_pack_action=True, n_posts=2, workers_per_post=0, forced_share=0.5,
+                                wage_rule="pack", wage=1.5, meal_breaks=3, carry_capacity=2.0, day_length=40,
+                                shift_length=15, frazzled_ticks=0, reaction_queue=2),
+    "eat pack, pack wage, 4d, memory": dict(dims=4, size=5, food_growth_rate=0.005, old_age=120,
+                                            eat_pack_action=True, n_posts=1, workers_per_post=0, wage_rule="pack",
+                                            wage=1.0, day_length=30, shift_length=10, memory_slots=2,
+                                            memory_write_start=0.3),
     "trials, absolute": dict(hall_of_fame_trials=1, hall_of_fame_trial_passes=1,
                              hall_of_fame_trial_max_collapses=1, hall_of_fame_trial_parents=1),
 }

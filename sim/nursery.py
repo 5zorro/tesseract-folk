@@ -84,6 +84,12 @@ def seed_brains(sim, pool: list[dict]) -> None:
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]
+    # A brain from before eat_pack (5zorro, 2026-11-20) lacks its output, the last
+    # action: it gains one row with zero weights and a low bias.
+    if sim.cfg.eat_pack_action and sim.actions[-1] == "eat_pack":
+        n_out = sim.brain_spec()[2]
+        pool = [{**e, "brain": e["brain"].add_output(sim.cfg.new_output_bias, at=sim.n_actions - 1)}
+                if e["brain"].n_out == n_out - 1 else e for e in pool]
     if sim.cfg.memory_slots:
         pool = [{**e, "brain": e["brain"].with_memory(
                     random_memory_net(sim.cfg, sim.n_inputs, sim.keys.stream(0, i, keyed.MEMORY_NET)))}

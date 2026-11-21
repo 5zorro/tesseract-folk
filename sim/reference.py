@@ -37,7 +37,7 @@ from .world import World, wrapped_delta
 # Rule 2's phases, in the order they resolve. "stay" and anything unlisted go last.
 N_PHASES = 4
 SOCIAL_PHASE = 2
-_PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "pick_up": 1,
+_PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
            "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE}
 
 
@@ -56,7 +56,7 @@ class ReferenceSimulation:
         self.clock = SimClock()
         self.stats = Stats(log_every)
         self.actions = build_actions(self.cfg.dims, self.cfg.two_eat_actions, self.cfg.actions_off,
-                                     self.cfg.extra_stay_actions)
+                                     self.cfg.extra_stay_actions, self.cfg.eat_pack_action)
         self.n_actions = len(self.actions)
         self._phase = [action_phase(a) for a in self.actions]
         self._stay = queue_fill(self.actions, self.cfg.reaction_queue)
@@ -417,6 +417,8 @@ class ReferenceSimulation:
             did = self._eat(npc, "need")
         elif name == "eat_most":
             did = self._eat(npc, "most")
+        elif name == "eat_pack":
+            did = self._eat(npc, "pack")
         elif name == "pick_up":
             did = self._pick_up(npc)
         elif name == "give":
@@ -473,12 +475,13 @@ class ReferenceSimulation:
     def _eat(self, npc: NPC, rule: str = "need") -> bool:
         """Eat a bite from the ground, else from the inventory. `rule` picks the
         food: "need" = the one that best fixes deficits per unit (crumbs count),
-        "most" = the biggest pile (eat_most)."""
+        "most" = the biggest pile (eat_most), "pack" = as "need" from the
+        inventory only (eat_pack)."""
         cfg, w = self.cfg, self.world
         deficit = 1.0 - npc.nutrients
         value = (w.profiles @ deficit) * (1.0 - npc.satiation)
         here = w.food_at(npc.pos)
-        if (here > 1e-9).any():
+        if rule != "pack" and (here > 1e-9).any():
             score = here if rule == "most" else value
             t = int(np.argmax(np.where(here > 1e-9, score, -np.inf)))
             amount = min(cfg.bite_size, float(here[t]))
@@ -510,7 +513,7 @@ class ReferenceSimulation:
         npc.satiation[t] = min(1.0, npc.satiation[t] + cfg.satiation_gain * frac)
         npc.eaten[t] += amount
         self.stats.count("eats")
-        if cfg.two_eat_actions:
+        if rule == "pack" or cfg.two_eat_actions:
             self.stats.count(f"eats_{rule}")
         return True
 

@@ -101,6 +101,12 @@ class Config:
     # instinct that takes a crumb of the needed food beside a full meal. Adds one
     # brain output, so it's fixed for a world's life and pools must match.
     two_eat_actions: bool = True          # default since 2026-11-06 (5zorro)
+    # Eat from the pack (5zorro, 2026-11-20: one output): `eat_pack`, the last
+    # action, eats a bite from the inventory (the food that best fixes deficits,
+    # as eat_need) even on a cell with food. Adds one brain output; pool brains
+    # without it gain it at warm start with zero weights and `new_output_bias`.
+    eat_pack_action: bool = False
+    new_output_bias: float = -2.0
     # Outputs vs training time (5zorro, 2026-11-06: "the quantity of training time
     # vs the number of outputs"): switch off optional actions ("pray+worship";
     # moves, eating and poop can't be) or add do-nothing copies of `stay`, so the
@@ -264,6 +270,8 @@ class Config:
     forced_share: float = 1.0             # first share of a shift with the fallback walk (1 = O1)
     walk_to_shift: bool = True            # walk late workers in until they first arrive (off = no walk at all)
     wage_rule: str = "clean"              # "clean": O1's wage into the hands after a clean shift;
+                                          # "pack": as "meal", but into the inventory (5zorro, 2026-11-20),
+                                          # split between the foods rich in its two lowest nutrients;
                                           # "meal": wage x (ticks at the post / shift_length), eaten at its end
     meal_breaks: int = 1                  # "meal": meals per shift, evenly spaced, the last at its end (5zorro,
                                           # 2026-11-19); each pays for the ticks at the post since the last

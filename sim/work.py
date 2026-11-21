@@ -31,7 +31,7 @@ from .world import wrapped_delta
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
                  "work_paid", "work_shift_ticks", "work_post_ticks", "work_outhouse_poops",
                  "work_outhouse_walk_ticks")
-WAGE_RULES = ("clean", "meal")
+WAGE_RULES = ("clean", "meal", "pack")
 POST_LAYOUTS = ("random", "ring")
 
 
@@ -238,10 +238,11 @@ def tend(sim, npc, posts) -> None:
     reach = within_reach(npc.pos, cell, cfg.size)
     if offset == cfg.shift_length:                # the first tick off shift
         if cfg.wage > 0:
-            if cfg.wage_rule == "meal":
+            if cfg.wage_rule in ("meal", "pack"):
                 if npc.shift_ticks:
                     # never more than the full wage (a stored count can't claim more)
-                    meal(sim, npc, cfg.wage * min(npc.shift_ticks, cfg.shift_length) / cfg.shift_length)
+                    paid = cfg.wage * min(npc.shift_ticks, cfg.shift_length) / cfg.shift_length
+                    (meal if cfg.wage_rule == "meal" else pack)(sim, npc, paid)
             elif npc.shift_clean:
                 pay(sim, npc)
         npc.shift_clean = False
@@ -251,9 +252,9 @@ def tend(sim, npc, posts) -> None:
     if not on:
         return
     sim.stats.count("work_shift_ticks")
-    if cfg.wage_rule == "meal" and cfg.meal_breaks > 1 and offset in meal_offsets(cfg):
+    if cfg.wage_rule in ("meal", "pack") and cfg.meal_breaks > 1 and offset in meal_offsets(cfg):
         if npc.shift_ticks and cfg.wage > 0:          # a meal break: pay the ticks so far
-            meal(sim, npc, cfg.wage * npc.shift_ticks / cfg.shift_length)
+            (meal if cfg.wage_rule == "meal" else pack)(sim, npc, cfg.wage * npc.shift_ticks / cfg.shift_length)
         npc.shift_ticks = 0
     if offset == 0:
         npc.on_post = npc.shift_clean = reach
@@ -294,6 +295,31 @@ def meal(sim, npc, amount: float) -> None:
         npc.eaten[t] += frac * cfg.bite_size
         left -= frac * cfg.bite_size
     npc.body += got
+    sim.stats.count("work_paid")
+
+
+def pack(sim, npc, amount: float) -> None:
+    """The "pack" wage (5zorro, 2026-11-20): into the inventory, up to carry
+    room, half each of the foods rich in the worker's two lowest nutrients (all
+    of it when there is one), out of the soil; what doesn't fit stays there."""
+    cfg = sim.cfg
+    amount = min(amount, cfg.carry_capacity - float(npc.inventory.sum()))
+    if amount <= 1e-12:
+        return
+    rich = np.asarray(sim.world.rich)
+    foods = []
+    for n in np.argsort(np.asarray(npc.nutrients), kind="stable")[:2].tolist():
+        wanted = np.flatnonzero(rich == n)
+        if wanted.size and int(wanted[0]) not in foods:
+            foods.append(int(wanted[0]))
+    foods = foods or [0]
+    got = sim.world.take_from_soil(amount)
+    if not got:
+        return
+    first = got / len(foods)
+    npc.inventory[foods[0]] += first
+    if len(foods) > 1:
+        npc.inventory[foods[1]] += got - first        # exact: the two parts add up to what left the soil
     sim.stats.count("work_paid")
 
 

@@ -152,8 +152,10 @@ mate, pray, worship, share (a secret).
 - **[built] Same-food penalty.** Satiation per food type reduces how much
   nutrition repeat meals give. For foragers only in spirit: 5zorro
   (2026-11-20), "occupations generally should not be rewarding 'requiring
-  long distance travel'"; a balanced (satiation-free) wage meal is proposed
-  in plan-occupations O2.
+  long distance travel'"; instead (5zorro's idea, built 2026-11-20, off by
+  default) the wage can go into the backpack (`wage_rule` "pack": the foods
+  rich in the two lowest nutrients) and one output, `eat_pack`, eats from it
+  even on a cell with food.
 - **[built] Idle penalty.** Doing nothing beyond a grace period makes hunger rise
   faster. Moving, or an action that changes something (eating, giving, a birth…),
   counts as busy (`busy_resets_idle`, 5zorro 2026-11-02).
