@@ -1608,6 +1608,29 @@ to the next rung.
        (measure how much of the pack gets eaten first). Upside: the wage
        becomes goods the brain decides when to eat, and can later give or
        trade (the economy pillar); a collapse drops it back into the world.
+       - **Facts for the design (asked 2026-11-20):** worlds have 3
+         nutrients and 3 food types; food type t is 0.9 nutrient t and 0.1
+         each other one. Satiation is per food type: a bite of type t adds
+         0.35 to its satiation (fading 0.01 a tick) and that bite's
+         nutrients are scaled by (1 - satiation). Six bites of one food in a
+         row give 1 + 0.65 + 0.30 + 0 + 0 + 0 = 1.95 bites' worth of
+         nutrients; alternating two foods gives 1 + 1 + 0.65 + 0.65 + 0.30 +
+         0.30 = 3.9, about double (each type gets half the bites).
+       - **5zorro: an output to eat from the inventory** ("perhaps we should
+         have one of the outputs be 'eat inventory slot x'"). Today's two
+         eat outputs (`two_eat_actions`): `eat_most` (the biggest pile here,
+         the most mass) and `eat_need` (the food that best fixes deficits
+         after satiation); both eat the ground first and the inventory only
+         on a bare cell. Options: one output `eat_pack` (from the pack, the
+         food that best fixes deficits; +1 output) or one per slot
+         (`eat_pack0`-`2`, +3 outputs; the brain picks the food, and it
+         already senses its inventory, satiation and nutrients). Outputs
+         today: 2D 14, 4D 18. Either is a flag (default off, so fingerprints
+         stay). The M2 pools have no such output: they need a new output
+         row added at warm start (proposed: zero weights and a very negative
+         bias, so the old behavior is unchanged until mutation finds it),
+         new code beside `Brain.widen`, which only adds inputs; the M2
+         notes say adding `eat_most` needed retrained pools.
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and
