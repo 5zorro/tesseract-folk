@@ -77,7 +77,13 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-21): rung A in the backpack world is read.** No
+**Pick up here (2026-11-21, later): rung B is running** (plan-occupations
+"O2 rung B"): 5zorro chose the race loop's best brains as the start,
+calibrate first (`runs/o2-calibrate-rungB.json`, then `o2_target.py`), and
+score races on fed to mate and collapses. Then the race loop at the solved
+setting (`runs/o2-loopB-{2d,4d}.json`). Predictions are in the plan.
+
+**Before that (2026-11-21): rung A in the backpack world is read.** No
 average selection for attendance (2D -0.023, 4D +0.007, as in the meal
 world); one borderline 2D jumper (n101 s201); pack eating on shift rose in
 4D and follows attendance in 2D. The race-based selection loop is designed

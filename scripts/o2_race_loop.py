@@ -61,7 +61,8 @@ from o2_race import SEED_BASE, race_brains, world_of  # noqa: E402
 
 ARMS = ("brains", "halls", "control")
 CROSS_FROM = 3                  # crossover parents come from the round's best-racing halls
-SCORE = "fed"                   # what the race selects on (5zorro: fed to mate)
+SCORES = ("fed", "fed+collapses")   # what the race selects on: fed to mate (5zorro, the race loop),
+                                    # or the mean rank of fed to mate and of fewest collapses (rung B)
 
 
 # ================================================================ pure parts (tested)
@@ -88,25 +89,51 @@ def brain_means(rows: list[dict]) -> list[dict]:
     return out
 
 
-def hall_scores(brains: list[dict]) -> dict:
+def ranks(values: np.ndarray, higher_better: bool) -> np.ndarray:
+    """0 (worst) to 1 (best); missing values rank worst; ties take the mean rank."""
+    v = np.where(np.isfinite(values), values if higher_better else -values, -np.inf)
+    order = np.argsort(v, kind="stable")
+    r = np.empty(len(v))
+    r[order] = np.arange(len(v), dtype=float)
+    for x in np.unique(v):                                   # ties: the mean of their ranks
+        same = v == x
+        r[same] = r[same].mean()
+    return r / (len(v) - 1) if len(v) > 1 else np.ones(len(v))
+
+
+def race_scores(brains: list[dict], how: str = "fed") -> list[float]:
+    """Each brain's race score among `brains` (one arm's round): fed to mate,
+    or the mean of its fed-to-mate rank and its fewest-collapses rank. Never
+    attendance (rule 6)."""
+    fed = np.array([b["fed"] for b in brains], float)
+    if how == "fed":
+        return [v if np.isfinite(v) else -np.inf for v in fed]
+    if how == "fed+collapses":
+        coll = np.array([b["collapses"] for b in brains], float)
+        return list((ranks(fed, True) + ranks(coll, False)) / 2)
+    raise ValueError(f"unknown score {how!r}")
+
+
+def hall_scores(brains: list[dict], how: str = "fed") -> dict:
     """Mean race score of each nursery's hall."""
     halls: dict = {}
-    for b in brains:
-        halls.setdefault(b["nursery"], []).append(b[SCORE])
-    return {n: float(np.nanmean(v)) for n, v in halls.items()}
+    for b, v in zip(brains, race_scores(brains, how)):
+        halls.setdefault(b["nursery"], []).append(v)
+    return {n: float(np.mean(v)) for n, v in halls.items()}
 
 
-def select(arm: str, brains: list[dict], size: int) -> list[tuple[str, int, float]]:
+def select(arm: str, brains: list[dict], size: int, how: str = "fed") -> list[tuple[str, int, float]]:
     """The next pool as (nursery, entry, fitness), best first. Reads only the
     race score (brains, halls) or the hall's own merit (control)."""
+    scores = {(b["nursery"], b["entry"]): v for b, v in zip(brains, race_scores(brains, how))}
+
     def score(b):
-        v = b[SCORE]
-        return v if np.isfinite(v) else -np.inf
+        return scores[(b["nursery"], b["entry"])]
     if arm == "brains":
         ranked = sorted(brains, key=lambda b: (-score(b), b["nursery"], b["entry"]))
         return [(b["nursery"], b["entry"], score(b)) for b in ranked[:size]]
     if arm == "halls":
-        halls = hall_scores(brains)
+        halls = hall_scores(brains, how)
         best = sorted(halls, key=lambda n: (-(halls[n] if np.isfinite(halls[n]) else -np.inf), n))[0]
         mine = sorted((b for b in brains if b["nursery"] == best), key=lambda b: (-score(b), b["entry"]))
         return [(b["nursery"], b["entry"], score(b)) for b in mine[:size]]
@@ -118,10 +145,11 @@ def select(arm: str, brains: list[dict], size: int) -> list[tuple[str, int, floa
     raise ValueError(f"unknown arm {arm!r}")
 
 
-def cross_pairs(brains: list[dict], n: int, rng: np.random.Generator) -> list[tuple[str, tuple, tuple]]:
+def cross_pairs(brains: list[dict], n: int, rng: np.random.Generator,
+                how: str = "fed") -> list[tuple[str, tuple, tuple]]:
     """n "within" pairs (two entries of one hall) and n "across" pairs (two
     halls), drawn from the CROSS_FROM best-racing halls."""
-    halls = hall_scores(brains)
+    halls = hall_scores(brains, how)
     tops = sorted(halls, key=lambda h: (-(halls[h] if np.isfinite(halls[h]) else -np.inf), h))[:CROSS_FROM]
     entries = {h: sorted(b["entry"] for b in brains if b["nursery"] == h) for h in tops}
     out = []
@@ -203,7 +231,7 @@ def build_pool(selected: list, paths: dict) -> list[dict]:
 def run_round(rnd: int, a, s: dict, pools: dict, ex: ProcessPoolExecutor) -> dict:
     dims, out = a.dims, ROOT / a.out
     arms = ["shared"] if rnd == 0 else list(ARMS)
-    sources = NURSERIES[dims]
+    sources = [a.start] if a.start else NURSERIES[dims]
     trains, paths = [], {}
     for arm in arms:
         for k in range(a.nurseries):
@@ -227,7 +255,7 @@ def run_round(rnd: int, a, s: dict, pools: dict, ex: ProcessPoolExecutor) -> dic
     for arm in arms:
         mine = [b for b in brains if b["nursery"].startswith(f"{arm} ")]
         rng = np.random.default_rng([dims, rnd, (ARMS + ("shared",)).index(arm)])
-        pairs = cross_pairs(mine, a.pairs, rng)
+        pairs = cross_pairs(mine, a.pairs, rng, a.score)
         cache: dict = {}
 
         def entry(key):
@@ -259,7 +287,7 @@ def next_pools(record: dict, a) -> dict:
     for arm in ARMS:
         source = "shared" if record["round"] == 0 else arm
         mine = [b for b in record["brains"] if b["nursery"].startswith(f"{source} ")]
-        selected = select(arm, mine, a.pool)
+        selected = select(arm, mine, a.pool, getattr(a, "score", "fed"))
         pools[arm] = {"selected": selected, "tag": pool_tag(selected),
                       "pool": build_pool(selected, record["paths"])}
     return pools
@@ -333,6 +361,21 @@ def cross_by_distance(rows: list[dict]) -> None:
         print(f"  {kind:6s}: distance {dist[m].mean():.2f}, fed {fed[m].mean():+.3f}, collapses {coll[m].mean():+.3f}")
 
 
+def export(saved: dict, arm: str, folder: Path, csv: Path) -> None:
+    """The last round's pool kept by `arm`, as a folder `load_brain_pool`
+    reads (hall of fame only, best first), for the next rung's start."""
+    from sim.nursery import entry_to_dict
+    if arm not in ARMS:
+        raise SystemExit(f"--export: arm must be one of {ARMS}")
+    last = saved["rounds"][-1]
+    pool = build_pool(last["kept"][arm], last["paths"])
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "state.json").write_text(json.dumps({"hall_of_fame": [entry_to_dict(e) for e in pool], "npcs": []}))
+    (folder / META).write_text(json.dumps({"source": str(csv.relative_to(ROOT)), "arm": arm,
+                                           "round": last["round"], "kept": last["kept"][arm]}, default=float))
+    print(f"wrote {len(pool)} brains ({arm}, round {last['round']}) to {folder}")
+
+
 # ================================================================ main
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -350,6 +393,11 @@ def main() -> None:
     ap.add_argument("--pool", type=int, default=20)
     ap.add_argument("--pairs", type=int, default=8)
     ap.add_argument("--rounds", type=int, default=4, help="nursery rounds (round 0 from the M2 pools)")
+    ap.add_argument("--score", choices=SCORES, default="fed")
+    ap.add_argument("--start", default="", help="round 0's pool (a folder load_brain_pool reads), "
+                    "instead of the M2 pools, e.g. a pool written by --export")
+    ap.add_argument("--export", nargs=2, metavar=("ARM", "DIR"),
+                    help="with --report-only: write the last round's pool kept by ARM to DIR")
     ap.add_argument("--out", default="snapshots/o2-loop")
     ap.add_argument("--csv", default="runs/o2-loop.json")
     ap.add_argument("--jobs", type=int, default=None)
@@ -357,9 +405,17 @@ def main() -> None:
     a = ap.parse_args()
     csv = ROOT / a.csv
     if a.report_only:
-        report(json.loads(csv.read_text()))
+        saved = json.loads(csv.read_text())
+        if a.export:
+            export(saved, a.export[0], ROOT / a.export[1], csv)
+        else:
+            report(saved)
         return
-    settings = {k: v for k, v in vars(a).items() if k not in ("jobs", "report_only", "rounds", "csv")}
+    settings = {k: v for k, v in vars(a).items() if k not in ("jobs", "report_only", "rounds", "csv", "export")}
+    if a.score == "fed":                  # runs from before --score/--start keep matching their files
+        settings.pop("score")
+    if not a.start:
+        settings.pop("start")
     s = {"food": a.food, "posts": a.posts, "wage": a.wage, "meal_breaks": a.meal_breaks,
          "extra": parse_overrides(a.set), "train_ticks": a.train_ticks}
     saved = {"settings": settings, "rounds": []}

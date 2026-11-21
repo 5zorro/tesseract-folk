@@ -1911,6 +1911,53 @@ to the next rung.
   feed them, or the wage needed is so large that foraging stops mattering,
   the ladder needs a different food setting first.
 
+## O2 rung B: the whole shift optional (2026-11-21)
+5zorro (2026-11-21): "okay, i think we are ready to move to the next rung?
+Perhaps the next run will provide more selection pressure and the learned
+relationships will make them shine." Rung B (ladder above): the script
+still walks each worker in at the shift start (`walk_to_shift`), then lets
+go; no forced part (`forced_share` 0), so the wage is only what a brain
+earns by staying. Backpack world as before (`wage_rule` pack, `eat_pack`,
+carry room 2).
+
+**5zorro's choices (2026-11-21):**
+- **Start pool:** the race loop's best: the brains arm's final 20 per
+  dimension (`o2_race_loop.py --report-only --export brains
+  snapshots/o2-rungB-start-{2d,4d}`; a hall-of-fame-only folder
+  `load_brain_pool` reads, with `meta.json` naming the run and picks).
+- **Calibrate first:** the start pool is rung B's naive reference. One grid
+  in rung B's training world (`o2_calibrate.py --nursery --grid --sources
+  2=snapshots/o2-rungB-start-2d 4=snapshots/o2-rungB-start-4d --set
+  wage_rule=pack,eat_pack_action=true,carry_capacity=2,forced_share=0`),
+  wild food x {0.02, 0.01, 0.005, 0.002} by wage {5, 3.5, 2.5, 1.5, 0.5}
+  (higher wages than rung A's grid, since naive brains earn only what they
+  stay for), 3 seeds x 10k, `runs/o2-calibrate-rungB.json`; then
+  `o2_target.py --grid runs/o2-calibrate-rungB.json --targets 0.35,0.08`
+  (rung A's harder target).
+- **Score: fed and collapses** (`o2_race_loop.py --score fed+collapses`):
+  each brain's mean rank of fed to mate and of fewest collapses within its
+  arm's round, against the race loop's 2D cost (fed-selected brains
+  collapsed 45% more). Attendance still never scored.
+- Then the race loop at the solved setting, as before otherwise (6
+  nurseries x 20k, 8 scenarios, pool 20, 8 + 8 crossover pairs, 4
+  rounds, arms brains / halls / control), from the start pool
+  (`--start`), `snapshots/o2-loopB-{2d,4d}`, `runs/o2-loopB-{2d,4d}.json`.
+
+**Prediction (AI-LLM, before the runs):**
+- **Calibration:** to match rung A's harder target, rung B needs a higher
+  wage at about the same wild food (its naive brains earn only what they
+  stay for): 2D wage ~3-4 near food x 0.012, 4D wage ~1.5-2.5 near x
+  0.002. The start pool attends ~0.2-0.25 of the shift in 2D, ~0.12 in 4D.
+- **Training, round 3, brains arm minus control:** attendance (the whole
+  shift) +0.05 to +0.15 in 2D, more than rung A's +0.06 (no floor, so
+  staying matters more); under +0.03 in 4D (attending still barely goes
+  with fed there). Fed to mate up in both (2D +0.05 or more), and with
+  collapses in the score, 2D collapses within 10% of control's (not
+  +45%).
+- **Halls arm:** again no more attendance than the brains arm.
+- **Crossover:** the 4D threshold repeats (children of parents beyond
+  distance 1.0 lose fed to mate, those under 0.8 don't).
+
 ## O2: race-based selection loop (design, 2026-11-21)
 5zorro (2026-11-21: "Yes, design it"; earlier: "we could simply measure
 and/train based on only races"). Why: rung A training never raised average

@@ -496,3 +496,16 @@ def test_race_loop_distance():
     assert loop.distance(a, a) == 0.0
     b = Brain.random(5, 3, 2, np.random.default_rng(2))
     assert loop.distance(a, b) > 0.5
+
+
+def test_race_loop_fed_and_collapses_score():
+    import numpy as np
+    import scripts.o2_race_loop as loop
+    assert list(loop.ranks(np.array([3.0, 1.0, np.nan, 1.0]), True)) == [1.0, 0.5, 0.0, 0.5]
+    brains = _raced({("a", 0): (0.9, 0.0), ("a", 1): (0.8, 0.0), ("b", 0): (0.7, 0.0)})
+    for b, c in zip(brains, (3.0, 1.0, 0.5)):          # the best-fed collapses most
+        b["collapses"] = c
+    assert loop.race_scores(brains, "fed+collapses") == [0.5, 0.5, 0.5]
+    brains[2]["collapses"] = 2.0                           # now a1 is best fed-and-safe
+    assert [(n, e) for n, e, _ in loop.select("brains", brains, 1, "fed+collapses")] == [("a", 1)]
+    assert [(n, e) for n, e, _ in loop.select("brains", brains, 1, "fed")] == [("a", 0)]

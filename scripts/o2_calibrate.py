@@ -229,6 +229,8 @@ def main() -> None:
     ap.add_argument("--csv", default="runs/o2-calibrate.json")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--jobs", type=int, default=None)
+    ap.add_argument("--sources", nargs="+", default=[], metavar="DIMS=PATH",
+                    help="brain pools instead of the M2 pools, e.g. 2=snapshots/o2-rungB-start-2d")
     a = ap.parse_args()
     csv = ROOT / a.csv
     if a.report_only:
@@ -243,7 +245,13 @@ def main() -> None:
     else:
         levels = [(f, 1.0, a.wage) for f in a.foods] + [(a.anchor[0], a.anchor[1], a.wage)]
     seeds = list(range(a.seeds))
-    tasks = [(d, src, f, h, w, seeds, a.ticks, s) for d in a.dims for src in NURSERIES[d] for f, h, w in levels]
+    sources = {d: list(NURSERIES[d]) for d in a.dims}
+    given: dict = {}
+    for spec in a.sources:
+        d, path = spec.split("=", 1)
+        given.setdefault(int(d), []).append(path)
+    sources.update(given)
+    tasks = [(d, src, f, h, w, seeds, a.ticks, s) for d in a.dims for src in sources[d] for f, h, w in levels]
     tasks.sort(key=lambda t: -t[0])
     print(f"O2 calibration: {len(tasks)} cells x {a.seeds} seeds x {a.ticks} ticks, physics{physics_tag() or ' (old)'}",
           flush=True)
