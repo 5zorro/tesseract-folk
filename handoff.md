@@ -85,7 +85,9 @@ world); one borderline 2D jumper (n101 s201); pack eating on shift rose in
 4 rounds, and testing top-20 brains vs whole halls (crossover check each
 round). M2 recheck done: the M2 pools still pass under today's physics and
 O2's forager shape (`scripts/m2_verdict.py`), so round 0 can start from
-them. Next: build `scripts/o2_race_loop.py` (not started).
+them. Building `scripts/o2_race_loop.py` is paused (5zorro: "you don't have
+to build it now"); 5zorro's new idea, carry room 2 x the nutrients (6),
+is written up in plan-occupations "O2: next and open", not built.
 Snapshots `snapshots/o2a-pack-{2d,4d}` added (not M2-checked).
 
 **Before that (2026-11-20, later): read rung A in the backpack world.**

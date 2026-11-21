@@ -2069,6 +2069,26 @@ brain.
   world", results 2026-11-21): no average selection for attendance; one
   borderline 2D jumper (n101 s201, race 0.28); pack eating on shift rose
   in 4D, and in 2D it follows attendance.
+- **5zorro's idea (2026-11-21), not built: carry room = 2 x the nutrients.**
+  "can each inventory be at least the size of 2x the nutrition need
+  sources? ... if they need 3 nutrients, then they should have an inventory
+  of 6." Facts: `carry_capacity` is one total over all food types (default
+  1.0; the pack world uses 2.0); a bite is 0.2 food and gives up to 0.15 x
+  0.9 of its rich nutrient, so a full nutrient from empty is ~7.4 bites
+  (~1.5 food) of its rich food, before satiation; a shift's wage is 1.72
+  (2D) / 0.82 (4D) at the harder targets, so 6 holds ~3.5 (2D) or ~7 (4D)
+  shifts. What it would touch: the inventory sense is inventory / carry
+  room, so old brains would sense packs 3x emptier than at 2 (the M2
+  recheck at carry 2 would need repeating at 6); pickups could hoard more
+  wild food; more mass sits in packs. Not known yet: whether carry room 2
+  limits anything (the pack wage leaves what doesn't fit in the soil with
+  no counter, a known gap), so the first step would be a counter for
+  unpaid wage, then the pack check and the M2 recheck at carry 6. As a
+  rule it would be a Config field (rule 5), e.g. carry room per nutrient.
+- **Race loop build: paused (5zorro, 2026-11-21: "you don't have to build it
+  now").** Done so far: `o2_race.race_brains` (races a list of brains;
+  `play` wraps it, report unchanged). `scripts/o2_race_loop.py` not
+  written.
 - **M2 recheck (2026-11-21):** the M2 pools still pass M2 under today's
   physics and as O2 uses them (section "O2: race-based selection loop").
 - **Designed (2026-11-21; 5zorro chose fed to mate, 4 rounds, and testing

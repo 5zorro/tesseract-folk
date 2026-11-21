@@ -87,7 +87,13 @@ def hall(path: Path) -> list[dict]:
 def play(task: tuple) -> list[dict]:
     """One nursery's hall of fame on the shared scenarios: one batch per entry."""
     label, brains_from, world, seeds, ticks, founders = task
-    entries = hall(Path(brains_from))
+    return race_brains(label, hall(Path(brains_from)), world, seeds, ticks, founders)
+
+
+def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], ticks: int,
+                founders: int) -> list[dict]:
+    """Race brains (dicts with "brain" and "merit") on the shared scenarios,
+    each in clonal worlds: one batch per brain."""
     base = {**world, "collapse_age_penalty": 0, "initial_npcs": founders}
     rows = []
     for k, entry in enumerate(entries):
