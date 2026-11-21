@@ -28,6 +28,7 @@ food and the wage both divided by k, to compare with hunger x k.
     python scripts/o2_floor.py
     python scripts/o2_floor.py --dims 2 --food 0.01 --hunger 1 1.25 1.5 2 3 --csv runs/o2-floor-ladder.json
     python scripts/o2_floor.py --dims 2 --food 0.01 --hunger 1.25 1.5 2 --scale-rewards 1.25 1.5 2 --csv runs/o2-floor-equivalence.json
+    python scripts/o2_floor.py --snapshots snapshots/o2a-harder-4d --dims 4 --all-4d --csv runs/o2-payoff-harder-4d.json
     python scripts/o2_floor.py --report-only
 """
 from __future__ import annotations
@@ -245,7 +246,8 @@ def main() -> None:
     ap.add_argument("--snapshots", default="snapshots/o2a")
     ap.add_argument("--ticks", type=int, default=20_000)
     ap.add_argument("--min-ticks", type=int, default=50)
-    ap.add_argument("--dims", type=int, nargs="+", default=[2, 4], help="4 = pool n100 only")
+    ap.add_argument("--dims", type=int, nargs="+", default=[2, 4], help="4 = pool n100 only (see --all-4d)")
+    ap.add_argument("--all-4d", action="store_true", help="every 4D pool, not only n100")
     ap.add_argument("--food", type=float, default=None, help="wild food x the default (None: as trained)")
     ap.add_argument("--hunger", type=float, nargs="+", default=[1.0], help="x each nursery's nutrient_decay")
     ap.add_argument("--scale-rewards", type=float, nargs="*", default=[],
@@ -261,12 +263,13 @@ def main() -> None:
         ladder_table(saved)
         return
     paths = sorted(p for p in (ROOT / a.snapshots).iterdir() if "-a-n" in p.name
-                   and ((2 in a.dims and p.name.startswith("d2-")) or (4 in a.dims and "persist-n100" in p.name)))
+                   and ((2 in a.dims and p.name.startswith("d2-"))
+                        or (4 in a.dims and ("persist-n100" in p.name or (a.all_4d and "persist-n" in p.name)))))
     levels = a.food is not None or a.hunger != [1.0] or a.scale_rewards
     steps = [(h, 1.0) for h in a.hunger] + [(1.0, k) for k in a.scale_rewards]
 
     def group(p: Path, h: float, k: float) -> str:
-        base = "2D rung A" if p.name.startswith("d2-") else "4D n100 rung A"
+        base = "2D rung A" if p.name.startswith("d2-") else ("4D rung A" if a.all_4d else "4D n100 rung A")
         if not levels:
             return base
         return f"{base}, hunger x{h:g}" + (f", rewards /{k:g}" if k != 1.0 else f", food x{a.food}")

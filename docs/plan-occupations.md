@@ -1295,6 +1295,21 @@ to the next rung.
          measures (1) directly on these nurseries (`o2_floor.py
          --snapshots snapshots/o2a-harder-2d`, as trained): attendance vs
          collapse rate and offspring within each nursery.
+     - **Payoff probe (5zorro, 2026-11-20: "Yes, measure it").** `o2_floor.py`
+       on each target's rung A nurseries as trained (2D 6, 4D 12 with the new
+       `--all-4d`), 20k ticks each: per finished life, optional attendance
+       vs collapses per 1,000 ticks (what top-ups score), offspring and
+       shortfall. Payoff = the collapse-rate gap between the low and high
+       attendance quarters, as a share of the between-life spread (sd).
+     - **Prediction (AI-LLM, before the run):** attending barely pays.
+       2D: within-nursery Spearman of attendance with collapse rate within
+       +-0.1, the quarter gap under 0.3 sd, selection differential under
+       +0.01 at both targets; high attenders starve about as much as low
+       ones (within 1 point): the wage paid for optional ticks is worth
+       about what those ticks would forage. 4D: most lives never collapse
+       (0.1-0.26 per 1k), so rho and the differential are ~0 whatever
+       attendance pays. If 2D shows a clear gap (> 0.5 sd) instead, the
+       payoff is there and the null comes from search.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
