@@ -306,6 +306,31 @@ def report(saved: dict) -> None:
                 print(f"{'':>5} {'  -> ' + arm:8s} kept from round 0: opt {k['optional']:.3f} fed {k['fed']:.3f}")
     print("(halls: every nursery's hall-of-fame entries raced; kept: the ones selected for the next round;"
           " the score is fed to mate, attendance is only measured)")
+    cross_by_distance([c for rec in saved["rounds"] for arm in rec["arms"].values() for c in arm["cross"]])
+
+
+DISTANCE_BINS = (0.0, 0.4, 0.6, 0.8, 1.0, np.inf)
+
+
+def cross_by_distance(rows: list[dict]) -> None:
+    """5zorro's similarity factor: a crossover child's fed to mate and collapses
+    minus its parents' mean, by the parents' weight distance (every arm and round)."""
+    if not rows:
+        return
+    from o2_floor import spearman
+    dist = np.array([c["distance"] for c in rows])
+    fed = np.array([c["child"]["fed"] - c["parents"]["fed"] for c in rows])
+    coll = np.array([c["child"]["collapses"] - c["parents"]["collapses"] for c in rows])
+    print(f"\ncrossover children vs parents, by the parents' weight distance ({len(rows)} pairs; "
+          f"Spearman with distance: fed {spearman(dist, fed):+.2f}, collapses {spearman(dist, coll):+.2f})")
+    for lo, hi in zip(DISTANCE_BINS, DISTANCE_BINS[1:]):
+        m = (dist >= lo) & (dist < hi)
+        if m.any():
+            print(f"  distance {lo:.1f}-{hi:.1f}: {int(m.sum()):3d} pairs, fed {fed[m].mean():+.3f} "
+                  f"(worst {fed[m].min():+.3f}, {np.mean(fed[m] < -0.1):.0%} lose > 0.1), collapses {coll[m].mean():+.3f}")
+    for kind in ("within", "across"):
+        m = np.array([c["kind"] == kind for c in rows])
+        print(f"  {kind:6s}: distance {dist[m].mean():.2f}, fed {fed[m].mean():+.3f}, collapses {coll[m].mean():+.3f}")
 
 
 # ================================================================ main

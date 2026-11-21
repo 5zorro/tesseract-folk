@@ -2113,6 +2113,75 @@ brain.
     least 1.5x as far apart as within-hall ones, and their children lose
     more fed to mate against their parents (across child - parents below
     within) in most arm-rounds.
+- **Results (2026-11-21;** `o2_race_loop.py --report-only --csv
+  runs/o2-loop-{2d,4d}.json`; ~2.1-2.3 h per dimension, rounds 14-40 min).
+  Raced halls (all 6 nurseries' entries), mean over brains:
+
+  | round | arm | 2D attendance | 2D fed | 2D collapses | 4D attendance | 4D fed | 4D collapses |
+  |---|---|---|---|---|---|---|---|
+  | 0 | shared | 0.173 | 0.173 | 2.76 | 0.115 | 0.786 | 0.047 |
+  | 1 | brains / halls / control | 0.195 / 0.173 / 0.151 | 0.242 / 0.255 / 0.196 | 3.25 / 3.45 / 2.56 | 0.115 / 0.123 / 0.124 | 0.813 / 0.810 / 0.784 | 0.036 / 0.030 / 0.039 |
+  | 2 | brains / halls / control | 0.210 / 0.150 / 0.184 | 0.334 / 0.363 / 0.223 | 3.28 / 3.09 / 2.64 | 0.117 / 0.124 / 0.133 | 0.861 / 0.836 / 0.810 | 0.033 / 0.051 / 0.053 |
+  | 3 | brains / halls / control | **0.222** / 0.152 / 0.162 | **0.361** / 0.351 / 0.217 | 3.84 / 3.03 / 2.64 | 0.118 / 0.114 / 0.137 | **0.855** / 0.800 / 0.781 | 0.036 / 0.049 / 0.080 |
+
+  Best hall's attendance at round 3: 2D brains 0.288, halls 0.177,
+  control 0.206; 4D 0.127 / 0.121 / 0.149. `eat_pack` stays under 1.3%
+  of bites everywhere.
+
+  Crossover children minus their parents' mean, by the parents' weight
+  distance (160 pairs per dimension, every arm and round):
+
+  | distance | 2D pairs | 2D fed | 2D collapses | 4D pairs | 4D fed | 4D collapses |
+  |---|---|---|---|---|---|---|
+  | < 0.4 | 38 | +0.006 | +0.06 | 62 | -0.002 | -0.00 |
+  | 0.4-0.6 | 26 | +0.002 | +0.18 | 48 | -0.010 | +0.01 |
+  | 0.6-0.8 | 39 | +0.008 | +0.17 | 17 | -0.016 | -0.00 |
+  | 0.8-1.0 | 17 | -0.034 | +0.20 | 0 | | |
+  | > 1.0 | 40 | -0.029 | +0.53 | 33 | **-0.488** (all lose > 0.1) | **+1.27** |
+
+  Spearman with distance: 2D fed -0.24, collapses +0.16; 4D fed -0.56,
+  collapses +0.52. Within one hall: mean distance 0.49 (2D) / 0.47 (4D);
+  across halls 0.97 / 0.73.
+- **Against the prediction:**
+  - Fed to mate rises under race selection (right): brains minus control
+    at round 3, 2D +0.144, 4D +0.074 (clear in both, not "less clearly" in
+    4D).
+  - Attendance follows only as far as it goes with fed (right): 2D brains
+    minus control +0.060 (in the +0.03 to +0.08 range), 4D -0.019 (under
+    +0.03). Control flat: 2D within 0.022 of round 0 (about right), 4D
+    rose 0.115 -> 0.137 (wrong, by a hair, with its collapses rising too).
+    No arm near the meal-world jumpers' 0.5-0.6 (right: best hall 0.29).
+  - Halls arm gains no more than brains (right): its attendance is at or
+    below control's in both; its fed gain is close to the brains arm's in
+    2D (0.351 vs 0.361), smaller in 4D (0.800 vs 0.855).
+  - Crossover, across at least 1.5x as far apart as within: 2D 9 of 10
+    arm-rounds, 4D 3 of 10 (wrong in 4D: race-selected pools converge, and
+    the control arm's pools mix lineages inside a hall: its round 3
+    within-hall pairs sat at 0.84). Children lose more across than within:
+    2D 6 of 10, 4D 8 of 10 (right, "most").
+- **Not predicted:**
+  - **The parents' weight distance, not hall membership, predicts a broken
+    child, and in 4D it is a threshold:** below a distance of 0.8 children
+    race like their parents (fed -0.00 to -0.02); above 1.0 every child
+    loses (fed -0.49 on average, collapses +1.27). No 4D pair fell between
+    0.8 and 1.0: lineages were either close or far. 2D degrades gently
+    (fed -0.03, collapses +0.5 above 1.0). This is 5zorro's similarity
+    factor, measured.
+  - **In 2D, selecting on fed to mate raises collapses:** the brains arm's
+    halls collapse 3.84 per 1,000 ticks vs control's 2.64 (+45%), the
+    halls arm's 3.03. Bodies fill (fed to mate) while a nutrient starves,
+    the 2D pattern seen in races before (attenders eat more and still
+    starve on a nutrient). Scoring fed alone has this cost; option C (fed
+    and collapses) would weigh it.
+  - Race selection also narrows the pool: the brains arm's across-hall
+    distance falls 1.22 -> 0.79 -> 0.60 (2D) and 0.88 -> 0.60 -> 0.45 (4D)
+    by round 3, so its later children are safe to breed.
+- **Reading:** races make selection work where nurseries alone didn't:
+  fed to mate climbs in both dimensions within 3 selections, and in 2D
+  attendance climbs with it (+0.06 over control), the first rung A
+  setting where attendance rose on average. It doesn't create a jump. For
+  breeding (the head-to-head race), a mate within weight distance ~0.8 is
+  safe in 4D and one beyond 1.0 isn't.
 - **M2 recheck (2026-11-21):** the M2 pools still pass M2 under today's
   physics and as O2 uses them (section "O2: race-based selection loop").
 - **Designed (2026-11-21; 5zorro chose fed to mate, 4 rounds, and testing

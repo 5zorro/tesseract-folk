@@ -85,9 +85,12 @@ world); one borderline 2D jumper (n101 s201); pack eating on shift rose in
 4 rounds, and testing top-20 brains vs whole halls (crossover check each
 round). M2 recheck done: the M2 pools still pass under today's physics and
 O2's forager shape (`scripts/m2_verdict.py`), so round 0 can start from
-them. `scripts/o2_race_loop.py` is built and running (2D and 4D, backpack world;
-read `runs/o2-loop-{2d,4d}.json` with `--report-only --csv`, prediction in
-plan-occupations "O2: next and open"); 5zorro's new idea, carry room 2 x the nutrients (6),
+them. `scripts/o2_race_loop.py` ran 4 rounds in 2D and 4D (results in
+plan-occupations "O2: next and open"): race selection on fed to mate raises
+fed in both and attendance in 2D (+0.06), at +45% collapses in 2D; a
+crossover child breaks beyond parents' weight distance ~1.0 (a threshold in
+4D). Next is 5zorro's call (score with collapses too, more rounds, the
+head-to-head race with a distance-based similarity factor); 5zorro's new idea, carry room 2 x the nutrients (6),
 is written up in plan-occupations "O2: next and open", not built.
 Snapshots `snapshots/o2a-pack-{2d,4d}` added (not M2-checked).
 
