@@ -421,3 +421,13 @@ def test_o2_target_bilinear_and_solve_recover_a_known_setting():
     target = (0.5 + 0.02 * want[0] - 0.05 * want[1], 0.9 + 0.1 * want[0] + 0.2 * want[1])
     s = tg.solve(xs, ys, z, target, (0.01, 0.01), steps=601)
     assert abs(np.log2(s["food"]) - want[0]) < 0.02 and abs(s["wage"] - want[1]) < 0.02 and s["error"] < 0.1
+
+
+def test_o2_race_grid_lines_up_brains_and_scenarios():
+    import numpy as np
+    import scripts.o2_race as race
+    rows = [{"nursery": n, "entry": e, "seed": s, "optional": 10 * e + s}
+            for n in ("b", "a") for e in (1, 0) for s in (7, 5)]
+    g, brains = race.grid(rows, "optional")
+    assert brains == [("a", 0), ("a", 1), ("b", 0), ("b", 1)]
+    assert np.array_equal(g, [[5, 7], [15, 17], [5, 7], [15, 17]])

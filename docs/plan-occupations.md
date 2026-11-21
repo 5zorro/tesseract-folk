@@ -1376,6 +1376,55 @@ to the next rung.
        mostly luck and other traits with respect to attendance. A race in
        rung A's world on shared scenarios is a candidate lever, next to
        heritability.
+     - **Races (5zorro, 2026-11-20).** "having the race would allow us to
+       really see if the 'one off nursery' that gets good survivability is a
+       good consistent long term hall of fame. If we can prove that on only
+       a few nurseries then we have a huge amount of progress." And: "if we
+       are not using foraging as any kind of measure, we could simply
+       measure and/train based on only races." Races need "both wages and
+       mating"; 5zorro prefers **head to head as a contest** ("4 brains at
+       the start and the first to breed wins") with "extra points for the
+       similarity factor choices" (so that "we dont accidentally break the
+       neural nets by breeding with a dissimilar net").
+       - **Step 1, built: `scripts/o2_race.py` (measurement, no rule
+         change).** Every hall-of-fame entry of each nursery in a group (one
+         setting) plays the same 6 scenarios (common random numbers) as a
+         clonal world of 30 founders, 1,200 ticks, rung A's world with wages
+         and mating on, collapse aging off. Per brain: optional attendance,
+         collapses, fed to mate; the brains x scenarios variance split says
+         how much is the brain. `--naive` races the source M2 pools' halls
+         (work senses added at zero weight).
+       - **Smoke run, seen before the prediction** (2D harder, pool n101,
+         2 scenarios): the jumper nursery's hall (seed 200) attends 0.60,
+         all 20 entries above the median, fed to mate 0.29; its sibling
+         (seed 201) 0.19 and the naive pool 0.15. Attendance is ~99% the
+         brain in clonal worlds.
+       - **Prediction (AI-LLM, before the full runs; the 4D group is
+         unseen):** the 4D first-run n100 nurseries (attendance 0.52-0.60 in
+         scoring) race at 0.4-0.6 with >= 80% of entries above the group
+         median, the other pools' rung A halls near naive (~0.1-0.15);
+         attendance r (brain share) > 0.9 in both dimensions; brain-level
+         attendance vs fed to mate clearly positive (> +0.4), vs collapses
+         weakly negative (-0.1 to -0.4); the hall's own merit doesn't rank
+         attendance (|Spearman| < 0.3 within nursery).
+       - **Head to head with similarity (design question for 5zorro, not
+         built):** clones score a brain by when its clones first breed, on
+         each shared scenario, against every other brain's time there (rank
+         per scenario, averaged); luck is equal and identical clones can't
+         break each other by crossover, so they test feeding and finding a
+         mate but not mate choice. Head to head (4 different brains, first
+         birth wins the heat) tests mate choice but whom a brain meets
+         changes its odds, so it needs more heats. Two cautions: (1) "extra
+         points" for similar-mate choices rewards a behavior in fitness
+         (rule 6; openitems' own similarity note: "make the cost a world law
+         at birth, not a behavior penalty"); the alternative is to let the
+         child carry the cost: the heat's winner is the first birth whose
+         child does well (e.g. the child's own race), so a mismatched cross
+         loses by itself. (2) Neuroevolution's "competing conventions"
+         problem (crossing dissimilar nets breaks them; NEAT's speciation
+         answer, Stanley & Miikkulainen 2002, from memory) argues for
+         similar mates, while inbreeding argues against identical ones; the
+         openitems note planned kin avoidance, the opposite pull.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
