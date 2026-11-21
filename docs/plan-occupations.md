@@ -1513,6 +1513,55 @@ to the next rung.
          because in a 1,200-tick race the soil halo has little time to form
          (poop turns to soil at 1% a tick); wild food near 4D posts is no
          richer than elsewhere (ratio <= 1).
+     - **Surprise results (2026-11-20;** `o2_surprise.py --report-only --csv
+       runs/o2-surprise-{2d,4d}.json`**).** 10 entries x 6 scenarios per
+       hall; food eaten counts every NPC in the world (children too):
+
+       | hall | variant | attendance | fed to mate | collapses / 1k | births / 1k | food eaten (wild + wage) | near / far wild food | P(collapse after early birth) / no birth |
+       |---|---|---|---|---|---|---|---|---|
+       | 2D jumper n101 | base | 0.64 | 0.34 | 1.55 | 0.09 | 542 (424 + 118) | 0.33 / 0.55 | 0.21 / 0.35 |
+       | | no births | 0.65 | 0.35 | 1.48 | 0 | 510 (397 + 113) | 0.34 / 0.56 | - / 0.33 |
+       | 2D jumper n100 | base | 0.32 | 0.26 | 1.74 | 0.04 | 503 (420 + 83) | 0.39 / 0.55 | 0.10 / 0.41 |
+       | 2D sibling n101 | base | 0.13 | 0.19 | 1.09 | 0.07 | 404 (338 + 66) | 0.50 / 0.63 | 0.02 / 0.24 |
+       | 2D sibling n100 | base | 0.13 | 0.09 | 1.50 | 0.03 | 336 (274 + 62) | 0.59 / 0.65 | 0.07 / 0.31 |
+       | 4D jumper n100 s201 | base | 0.47 | 0.63 | 0.002 | 2.21 | 509 (272 + 237) | 0.067 / 0.082 | 0 / 0 |
+       | | no soil diffusion | 0.47 | 0.64 | 0.003 | 2.20 | 508 | 0.067 / 0.082 | |
+       | | no births | 0.53 | 0.90 | 0.004 | 0 | 258 (102 + 156) | 0.079 / 0.087 | |
+       | 4D jumper n100 s200 | base / no births | 0.42 / 0.48 | 0.59 / 0.89 | 0.02 | 2.27 / 0 | 471 / 243 | 0.069 / 0.083 | |
+       | 4D siblings n101, n102 | base | 0.13-0.14 | 0.97-1.00 | 0 | 0.002-0.011 | 280-335 | 0.07-0.08 / 0.08 | |
+
+       - **4D: attending is how they find mates.** The jumpers' clones breed
+         ~200x as often as their siblings' (2.2 vs 0.002-0.011 births per
+         1,000 founder-ticks), half the births on shift at the post; with
+         births off, their fed to mate rises from 0.59-0.63 to 0.89-0.90.
+         So the "less fed to mate" was body spent on children. Soil
+         diffusion off changes nothing in a race (fed 0.634 -> 0.636), and
+         wild food near 4D posts is a little scarcer, not richer (0.067 vs
+         0.082). This is the 4D payoff of attendance: sparse 4D NPCs meet at
+         the post (O2's ring, 5zorro: "will fed workers find mates?": yes).
+       - **2D: attenders collapse more from nutrient starvation, not from
+         breeding.** With births off, 95% of the jumpers' extra collapses
+         remain; a birth early in the off-shift stretch is followed by a
+         collapse less often than a stretch with no birth (0.02-0.21 vs
+         0.24-0.41: well-fed NPCs breed), and births are rare in 2D races
+         (0.03-0.09 per 1,000). 88-98% of their collapses are nutrient
+         starvation, yet they eat 25-50% more food than the siblings (more
+         wild food and more wage) and are fed to mate more. Reading
+         (untested): staying near the post narrows the diet to the post's
+         food zone (they eat the area near the posts down to 0.33-0.39 vs
+         the siblings' 0.50-0.59), so one nutrient runs low while body
+         mass is plentiful. A diet measure (zone types per life, lowest
+         nutrient's identity) would test it.
+       - **Prediction check:** 2D >= 80% of the gap without births held
+         (~95%); no extra collapse after early births held; nutrient
+         starvation held (88-98%); "standing at the post forgoes foraging"
+         **missed** (attenders eat more wild food, not less). 4D breeding
+         explains the fed gap held in direction, missed the size by a little
+         (within 0.07-0.11 of the siblings, not 0.05); soil diffusion < 0.05
+         held (0.002); near/far <= 1 held (0.82-0.85). 5zorro's two readings:
+         the weekend effect isn't seen in these races; soil diffusion doesn't
+         matter in a 1,200-tick race (the 60k-tick nurseries' soil halo is
+         untested this way).
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
