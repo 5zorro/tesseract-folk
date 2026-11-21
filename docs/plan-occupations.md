@@ -2010,6 +2010,67 @@ or 4D x ~0.002 (normalized ~0.45-0.5).
   wage_rule=pack,eat_pack_action=true,carry_capacity=2,forced_share=0`).
   The prediction above stands, written before the setting was known.
 
+**Rung B results (2026-11-21;** `o2_race_loop.py --report-only --csv
+runs/o2-loopB-{2d,4d}.json`; ~2.3 h per dimension). Raced halls, mean over
+brains (attendance = the whole shift):
+
+| round | arm | 2D attendance | 2D fed | 2D collapses | 4D attendance | 4D fed | 4D collapses |
+|---|---|---|---|---|---|---|---|
+| 0 | shared | 0.200 | 0.402 | 3.21 | 0.118 | 0.937 | 0.008 |
+| 1 | brains / halls / control | 0.163 / 0.151 / 0.188 | 0.347 / 0.324 / 0.367 | 2.78 / 2.33 / 3.06 | 0.109 / 0.113 / 0.119 | 0.931 / 0.911 / 0.899 | 0.011 / 0.015 / 0.019 |
+| 2 | brains / halls / control | 0.159 / 0.151 / 0.168 | 0.405 / 0.358 / 0.398 | 2.52 / 2.24 / 2.73 | 0.104 / 0.123 / 0.114 | 0.931 / 0.880 / 0.895 | 0.015 / 0.043 / 0.032 |
+| 3 | brains / halls / control | 0.208 / 0.170 / 0.205 | 0.372 / 0.326 / 0.395 | 2.97 / 2.53 / 3.41 | 0.100 / 0.114 / 0.110 | 0.926 / 0.888 / 0.885 | 0.016 / 0.034 / 0.033 |
+
+`eat_pack` share of bites in 2D rose from 1.0% (round 0) to 3.1% (brains),
+5.2% (halls) and 4.3% (control) by round 3; 4D stays ~0.05%.
+
+**Does attending pay? (new in the report:** Spearman over each round's
+raced brains, luck removed, of attendance with fed to mate / with
+collapses):
+
+| run | round 0 | rounds 1-3 (all arms) |
+|---|---|---|
+| rung A loop 2D | +0.09 / +0.45 | fed -0.18 to +0.53; collapses -0.16 to +0.70 (mostly +0.3 to +0.6) |
+| rung A loop 4D | +0.18 / +0.19 | fed -0.27 to +0.32; collapses -0.40 to +0.19 |
+| **rung B 2D** | +0.07 / +0.40 | fed -0.39 to +0.56; collapses **+0.23 to +0.66** |
+| **rung B 4D** | **-0.42 / +0.41** | fed **-0.26 to -0.77**; collapses **+0.07 to +0.73** |
+
+Crossover: the start pool is one narrowed lineage, so pairs stay close (2D
+at most 0.8-1.0, 4D at most 0.8): under 0.8 children race like their
+parents in both; 2D 0.8-1.0 loses a little (fed -0.06, a third lose >
+0.1). The 4D threshold beyond 1.0 wasn't tested (no pair that far).
+
+- **Against the prediction:**
+  - 2D attendance, brains minus control at round 3, +0.05 to +0.15
+    (wrong: +0.003); 4D under +0.03 (right: -0.010).
+  - Fed to mate up in both (2D wrong: -0.023; 4D right: +0.041). 2D
+    collapses within 10% of control (right, better: -13%; the fed-only
+    cost is gone).
+  - Halls arm no more attendance than brains (2D right; 4D wrong by 0.014).
+  - The 4D crossover threshold repeats (not tested: no pair beyond 0.8).
+- **Reading:** rung B at this setting doesn't reward attending, it charges
+  for it: luck removed, high attenders collapse more in 2D and, in 4D, are
+  less fed and collapse more. With the race scoring fed and collapses,
+  there's nothing for selection to climb, so attendance stays at the start
+  pool's level (~0.2 in 2D, ~0.11 in 4D). 5zorro's "more selection
+  pressure" is there, but it points away from attending. What changed
+  from rung A is the forced half: there, everyone got half a wage for free;
+  here a brain pays for every tick at the post with forage it doesn't
+  gather, and gets the wage into a pack it rarely eats (`eat_pack` 1-5% of
+  bites in 2D, ~0 in 4D, though 2D's use rose 3-5x under selection).
+- **Measurement note:** race fed to mate in 4D is near its ceiling (0.88-
+  0.94) while the calibration read 12% at the same setting: races are
+  1,200 ticks from full starting bodies, calibration reads the late half
+  of 10k ticks. In 4D the race's fed mostly reflects starting reserves, so
+  it can't rank brains well there (a known limit of short races, now seen).
+- **Next (proposed, for 5zorro; no goalposts moved):** step 2's check for
+  rung B, "if it doesn't, the world is wrong, not the brains": the
+  hand-built worker (stays the whole shift, eats its pack on shift) vs
+  naive at this setting (`o2_check.py --set ...,forced_share=0
+  --pack-on-shift`). If the perfect attender doesn't beat naive, rung B's
+  world doesn't pay for attending, and the lever is the wage or the pack,
+  not the brains.
+
 ## O2: race-based selection loop (design, 2026-11-21)
 5zorro (2026-11-21: "Yes, design it"; earlier: "we could simply measure
 and/train based on only races"). Why: rung A training never raised average

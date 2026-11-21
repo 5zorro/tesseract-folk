@@ -334,7 +334,25 @@ def report(saved: dict) -> None:
                 print(f"{'':>5} {'  -> ' + arm:8s} kept from round 0: opt {k['optional']:.3f} fed {k['fed']:.3f}")
     print("(halls: every nursery's hall-of-fame entries raced; kept: the ones selected for the next round;"
           " the score is fed to mate, attendance is only measured)")
+    attending_pays(saved)
     cross_by_distance([c for rec in saved["rounds"] for arm in rec["arms"].values() for c in arm["cross"]])
+
+
+def attending_pays(saved: dict) -> None:
+    """Does attending go with what the race scores? Spearman over each round's
+    raced brains (means over shared scenarios, so luck is removed) of
+    attendance with fed to mate and with collapses, per arm."""
+    from o2_floor import spearman
+    print("\ndoes attending pay? Spearman over raced brains (luck removed): attendance vs fed / vs collapses")
+    for rec in saved["rounds"]:
+        arms = ["shared"] if rec["round"] == 0 else list(ARMS)
+        cells = []
+        for arm in arms:
+            mine = [b for b in rec["brains"] if b["nursery"].startswith(f"{arm} ")]
+            opt = np.array([b["optional"] for b in mine], float)
+            cells.append(f"{arm} {spearman(opt, np.array([b['fed'] for b in mine], float)):+.2f} / "
+                         f"{spearman(opt, np.array([b['collapses'] for b in mine], float)):+.2f}")
+        print(f"  round {rec['round']}: " + "; ".join(cells))
 
 
 DISTANCE_BINS = (0.0, 0.4, 0.6, 0.8, 1.0, np.inf)
