@@ -2002,8 +2002,13 @@ or 4D x ~0.002 (normalized ~0.45-0.5).
 - **Against the prediction:** 2D out of reach (right); 4D reaching it near
   x 0.003, wage 10-20 (wrong: at x 0.002 and wage 20 it is 0.38 / 0.20,
   too fed).
-- **For 5zorro:** which measure to match: fed to mate (breeding; harder on
-  starving), starving (easier breeding), or the solver's nearest point.
+- **Decided (5zorro, 2026-11-21): the solver's nearest point.** 2D wild
+  food x 0.0101, wage 2.52 (normalized 0.446, fed 0.104); 4D x 0.0022, wage
+  3.49 (0.463, 0.118): fed to mate close to rung A's 8%, starving harder.
+  The rung B race loop runs there (`--score fed+collapses --start
+  snapshots/o2-rungB-start-{2d,4d}`, `--set
+  wage_rule=pack,eat_pack_action=true,carry_capacity=2,forced_share=0`).
+  The prediction above stands, written before the setting was known.
 
 ## O2: race-based selection loop (design, 2026-11-21)
 5zorro (2026-11-21: "Yes, design it"; earlier: "we could simply measure
