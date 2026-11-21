@@ -1687,6 +1687,75 @@ to the next rung.
        - Races of old halls in a pack world: attendance within 0.05 of the
          meal world; the jumper halls' fed-to-mate edge shrinks and their
          collapses rise, since they can't use the wage they earn.
+     - **Pack check results (2026-11-20).** Late half, mean over pools x 3
+       seeds; meal world -> pack world.
+
+       | arm | collapses | from hunger | fed to mate | births | top-ups |
+       |---|---|---|---|---|---|
+       | 2D naive | 1.84 -> 2.09 | 0.89 -> 0.85 | 0.066 -> 0.066 | 0.8 -> 0 | 131 -> 139 |
+       | 2D worker | 1.20 -> **2.35** | 0.95 -> 0.79 | 0.143 -> 0.233 | 17.3 -> 16.7 | 93 -> 135 |
+       | 4D naive | 0.12 -> 0.36 | 0.99 -> 0.83 | 0.072 -> 0.093 | 0 -> 0 | 89 -> 102 |
+       | 4D worker | 0.001 -> 0.016 | - -> 0.84 | 0.302 -> 0.344 | 0.7 -> 1.8 | 62 -> 69 |
+
+       Pack eating: naive 0.1-0.2% of bites, worker 15.4% (2D) and 5.5% (4D).
+       Races of the old halls (pack vs meal, same scenarios): 2D attendance
+       drops 0.02-0.13 (jumper n101 s200 0.63 -> 0.49, n100 s200 0.32 ->
+       0.28), collapses rise in every hall (1.1-1.9 -> 2.0-2.9); 4D jumper
+       halls drop 0.07-0.23 (0.35/0.49/0.22 -> 0.24/0.25/0.16), their
+       collapses go from ~0.01 to 0.37-0.68 and fed to mate from 0.63-0.75 to
+       0.38-0.45; non-jumpers drop ~0.03. Luck removed, attendance vs
+       collapses: 2D +0.40 -> +0.69, 4D -0.10 -> +0.29 (higher attenders
+       collapse more in the pack world).
+     - **Against the prediction:** naive worse in the pack world (right);
+       worker collapses fewer (**wrong**: 2x more in 2D, from near 0 to
+       0.016 in 4D), though fed to mate rose and a smaller share of
+       collapses came from hunger; the worker - naive gap is wider on fed to
+       mate and 4D collapses, reversed on 2D collapses; race attendance
+       within 0.05 (wrong for the jumpers: they lose 0.07-0.23); jumpers'
+       fed edge shrinks and collapses rise (right in 4D and for 2D n100 s200;
+       2D n101 s200 keeps its fed edge). Old brains can't use a packed wage
+       (they almost never pick the new output), so the jumpers lose what
+       attending bought them.
+     - **Why does the hand-built worker collapse more?** Its pack rule is
+       mine and crude: it eats the pack only off shift, and only below
+       lowest nutrient 0.4. A 100-tick shift costs ~0.3 of a nutrient, so a
+       worker that starts a shift near 0.4 ends it under the starving line
+       (0.1), while in the meal world 5 meals feed it during the shift.
+       Probe: 2D pack world, worker arm only, `--pack-on-shift` and
+       `--pack-hunger` (eating doesn't move it off the post):
+       (a) on shift too, 0.4; (b) on shift too, 0.6; (c) off shift only, 0.6.
+     - **Prediction (AI-LLM, before the probe):** (a) and (b) bring worker
+       collapses under the meal world's 1.20, (b) lowest; (c) helps less
+       than (a), since the shift is where it goes hungry. If none gets under
+       2.35 by much, the cause is elsewhere (pack overflow at carry room 2,
+       or satiation from eating only two foods).
+     - **Probe results** (2D pack world, worker arm, 2 pools x 3 seeds x 10k;
+       `runs/o2-pack-probe-{a,b,c}.json`):
+
+       | worker's pack rule | collapses | from hunger | fed to mate | births | pack bites |
+       |---|---|---|---|---|---|
+       | meal world (reference) | 1.20 | 0.95 | 0.143 | 17.3 | - |
+       | off shift, < 0.4 (pack check) | 2.35 | 0.79 | 0.233 | 16.7 | 15.4% |
+       | (a) on shift too, < 0.4 | 1.34 | 0.96 | 0.153 | 12.2 | 25.2% |
+       | (b) on shift too, < 0.6 | 1.33 | 0.96 | 0.184 | 15.3 | 25.8% |
+       | (c) off shift, < 0.6 | 2.47 | 0.75 | 0.229 | 9.5 | 14.1% |
+
+       Against the prediction: eating on shift removes ~90% of the extra
+       collapses (2.35 -> 1.33) but doesn't get under the meal world's 1.20
+       (wrong on "under", likely within seed noise); (b) lowest (right,
+       barely); (c) doesn't help at all (right that it helps less). So the
+       timing of the wage is the cause: a packed wage works only if it is
+       eaten during the shift, as the meals were. The threshold barely
+       matters. Unexplained: the off-shift rules have higher fed to mate
+       (0.23 vs 0.15-0.18) with more collapses; a smaller share of their
+       collapses is from hunger (0.75-0.79), so something else (stink near
+       the post? accidents 475-578 vs 395-400) adds collapses. Not probed.
+     - **What it means for training in a pack world:** a trained brain has to
+       learn to pick `eat_pack` on shift, at the post; old brains pick it on
+       0.1-0.2% of bites. That is a new skill the nursery must discover, on
+       top of attending; until it does, a pack world pays attending less
+       than a meal world (the races: jumpers lose 0.07-0.23 attendance and
+       their 4D fed edge).
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and
@@ -1755,13 +1824,18 @@ to the next rung.
   feed them, or the wage needed is so large that foraging stops mattering,
   the ladder needs a different food setting first.
 
-## O2: next and open (updated 2026-11-20, third compaction)
-- **Running at compaction: the pack check** (plan above, "Pack check";
-  prediction written). Read: `python scripts/o2_check.py --report-only --csv
-  runs/o2-pack-check-{2d,4d}-{meal,pack}.json` (four files) and `python
-  scripts/o2_race.py --report-only --csv runs/o2-race-{2d-harder,4d-first}-pack.json`
-  against the meal races `runs/o2-race-{2d-harder,4d-first}.json`. If files
-  are missing, rerun the commands in "Pack check".
+## O2: next and open (updated 2026-11-20, after the third compaction)
+- **Pack check read (2026-11-20):** results, the probe and what they mean
+  are above ("Pack check results", "Probe results"). Short version: old
+  brains can't use a packed wage; a worker that eats its pack on shift does
+  about as well as in the meal world, and one that eats only off shift
+  collapses twice as often.
+- **Decision for 5zorro:** (1) train rung A in the pack world anyway
+  (eating the pack on shift is a skill the nursery must discover, which
+  may be as rare as the attendance jump), or (2) keep the meal world for
+  training and keep the pack as a later rung, or (3) an in-between: pay
+  the meal as now and put only what's left over into the pack. Not
+  decided; the race-based selection loop is not built either way.
 - **Where O2 stands (2026-11-20):** calibration works (one grid + the
   solver hits a two-measure hardness target in both dimensions); rung A
   training at equal hardness selected no attendance; attending pays and is

@@ -58,16 +58,23 @@ class StayAtWork:
     """On shift: stay within reach of the post, or step back toward it. Off
     shift, or without a post: None (the NPC's own brain decides)."""
 
+    def __init__(self, pack_hunger: float = PACK_HUNGER, on_shift: bool = False):
+        self.pack_hunger = pack_hunger    # eat the pack below this lowest nutrient
+        self.on_shift = on_shift          # ... on shift too (eating doesn't move it)
+
+    def wants_pack(self, sim, npc) -> bool:
+        return ("eat_pack" in sim.actions and float(npc.inventory.sum()) > 1e-9
+                and float(min(npc.nutrients)) < self.pack_hunger)
+
     def decide(self, sim, npc, obs):
         if npc.post < 0:
             return None
         cell, start = sim.posts[npc.post]
         if (sim.tick - start) % sim.cfg.day_length >= sim.cfg.shift_length:
-            if ("eat_pack" in sim.actions and float(npc.inventory.sum()) > 1e-9
-                    and float(min(npc.nutrients)) < PACK_HUNGER):
-                return sim.actions.index("eat_pack")
-            return None
+            return sim.actions.index("eat_pack") if self.wants_pack(sim, npc) else None
         if work.within_reach(npc.pos, cell, sim.cfg.size):
+            if self.on_shift and self.wants_pack(sim, npc):
+                return sim.actions.index("eat_pack")
             return sim.actions.index("stay")
         return work.walk_action({a: i for i, a in enumerate(sim.actions)}, npc.pos, cell, sim.cfg.size)
 
@@ -90,13 +97,13 @@ def rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: 
 
 def check(task: tuple) -> list[dict]:
     """One pool in one arm: every seed in one batch."""
-    dims, arm, source, seeds, ticks, food, posts, wage, outhouses, breaks, extra = task
+    dims, arm, source, seeds, ticks, food, posts, wage, outhouses, breaks, extra, pack = task
     overrides = {**rules(dims, arm, food, posts, wage, outhouses, breaks), "brains_from": str(ROOT / source)}
     if arm != "no work":
         overrides.update(extra)
     runs = [Run(dict(overrides), s, ticks, 0.5, LOG_EVERY) for s in seeds]
     intakes = [Intake(r.sim, ticks // 2) for r in runs]
-    worker = StayAtWork()
+    worker = StayAtWork(**pack)
     batch = Batch([r.sim for r in runs])
     for _ in range(ticks):
         for r in runs:
@@ -158,6 +165,10 @@ def main() -> None:
     ap.add_argument("--outhouses", action="store_true")
     ap.add_argument("--meal-breaks", type=int, default=1)
     ap.add_argument("--set", default="", help="extra rules for the work arms, e.g. wage_rule=pack")
+    ap.add_argument("--pack-hunger", type=float, default=PACK_HUNGER,
+                    help="the worker arm eats its pack below this lowest nutrient")
+    ap.add_argument("--pack-on-shift", action="store_true", help="... on shift too, not only off shift")
+    ap.add_argument("--arms", nargs="+", default=list(ARMS), choices=ARMS)
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--ticks", type=int, default=10_000)
     ap.add_argument("--csv", default="runs/o2-check.json")
@@ -170,14 +181,15 @@ def main() -> None:
         return
     seeds = list(range(a.seeds))
     extra = parse_overrides(a.set)
-    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.outhouses, a.meal_breaks, extra)
-             for d in a.dims for src in NURSERIES[d] for arm in ARMS]
+    pack = {"pack_hunger": a.pack_hunger, "on_shift": a.pack_on_shift}
+    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.outhouses, a.meal_breaks, extra, pack)
+             for d in a.dims for src in NURSERIES[d] for arm in a.arms]
     tasks.sort(key=lambda t: -t[0])
     print(f"O2 check: {len(tasks)} cells x {a.seeds} seeds x {a.ticks} ticks, physics{physics_tag() or ' (old)'}",
           flush=True)
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:
         rows = [r for cell in pool.map(check, tasks) for r in cell]
-    settings = {"dims": a.dims, "food": a.food, "posts": a.posts, "wage": a.wage, "outhouses": a.outhouses, "meal_breaks": a.meal_breaks, "set": extra,
+    settings = {"dims": a.dims, "food": a.food, "posts": a.posts, "wage": a.wage, "outhouses": a.outhouses, "meal_breaks": a.meal_breaks, "set": extra, "pack_worker": pack,
                 "seeds": a.seeds,
                 "ticks": a.ticks, "queue": QUEUE, "rung_a": RUNG_A, "layout": LAYOUT, "physics": physics_tag()}
     saved = {"settings": settings, "rows": rows}

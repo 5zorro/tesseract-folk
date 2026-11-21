@@ -77,7 +77,16 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-20, third compaction): read the pack check.** Two
+**Pick up here (2026-11-20, after the third compaction): 5zorro picks how
+to train after the pack check.** Read (plan-occupations "Pack check
+results", "Probe results", "O2: next and open"): old brains can't use a
+packed wage (jumper halls lose attendance in pack-world races); a hand-built
+worker that eats its pack on shift does about as well as in the meal world,
+one that eats only off shift collapses 2x as often. Options: train in the
+pack world, keep the meal world, or meal plus leftovers into the pack.
+`o2_check.py` gained `--pack-on-shift`, `--pack-hunger`, `--arms`.
+
+**Before that (2026-11-20, third compaction): read the pack check.** Two
 runs were going at compaction (plan-occupations "O2: next and open" has the
 read commands): meal vs pack worlds (`o2_check.py --set
 wage_rule=pack,eat_pack_action=true,carry_capacity=2`) at the harder
