@@ -1983,6 +1983,52 @@ reads attendance.
 (recommended) or whole halls (a jumper hall is consistent, so whole-hall
 selection keeps a lineage together); the budget.
 
+**5zorro's answers (2026-11-21):**
+- **Score: fed to mate.**
+- **Budget: 4 rounds** (~4-5 h for two arms; more with a third arm, below).
+- **Brains or halls:** "top 20 brains will likely be dissimilar neural nets
+  that would break on breeding with the other nets. whole best halls likely
+  would be better ... or we can test the two using the races to see what is
+  better." Fact check: a birth's brain is a uniform per-weight crossover of
+  both parents (`Brain.crossover`: each weight from one parent at random),
+  so two nets that solve the task with different hidden units can give a
+  broken child; top-ups are mutated copies of one hall entry
+  (`topup_crossover` off), and at the harder target births are rare (~1 per
+  5k ticks vs ~130 top-ups), so training mostly dodges it, but a breeding
+  population won't. Design change: **two selection arms plus the control**
+  (top 20 brains; the best whole halls, 20 brains from the 1-2 best-racing
+  nurseries), and a **crossover check each round:** race children of kept
+  pairs, within one hall vs across halls, against their parents (fed to
+  mate and collapses), with the pair's weight distance. That measures
+  5zorro's "similarity factor" directly and feeds the head-to-head race.
+- **Round 0, 5zorro:** "do we need to retrain the m2 so that we are building
+  off of the right assumption? ... Do we have a relationship documented that
+  already says that this is low to no risk?" What is documented: a
+  reaction delay up to 5 ticks is free (relationships table); new inputs
+  enter at zero weight (outputs unchanged by construction); MR2: brains
+  ignore their memory slots; R8: the senses carry enough for M2. Not
+  documented: an M2 verdict for these pools under today's physics (soil
+  diffusion 0.1 since M3; S3e, the planned re-score, never ran; the 2D pools
+  were never raced) or with `eat_pack` and carry 2. **So: an M2 recheck
+  before the loop** (below).
+
+**M2 recheck (2026-11-21).** `m3_ladder.py --dims 2 4 --ticks 10000 --seeds
+5` (each source's M2 play world at its M2 hunger, plus scratch worlds;
+today's physics), twice: as M2 left them (`runs/m2-recheck-plain.csv`), and
+as O2 uses them as foragers (`--set
+reaction_queue=3,eat_pack_action=true,carry_capacity=2`,
+`runs/m2-recheck-o2.csv`). Read against M2's goals (`ladder.py`):
+collapses below scratch, lowest nutrient >= 0.4, diet >= 0.9 (4D 0.8),
+food types per life >= 2.5, approach excess > 0 in every world and above
+scratch.
+- **Prediction (AI-LLM, before the run):** 2D passes every goal in both
+  runs; 4D passes at diet 0.8 (soil diffusion, if anything, raises diet:
+  S3e's hypothesis), types >= 2.5; the O2 shape changes nothing beyond seed
+  noise (|diet change| < 0.02, collapses within 10%). If a goal fails in
+  the plain run, the foundation moved with the physics and the pools need
+  retraining before the loop; if it fails only in the O2 run, the new
+  output or carry room is the cause.
+
 **Not this loop:** 5zorro's head-to-head breeding race with the similarity
 factor (4 brains, the first to breed wins) stays a separate design; clonal
 races avoid the mismatched-mate question, since every founder is the same
