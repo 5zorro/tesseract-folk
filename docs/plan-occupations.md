@@ -1477,6 +1477,42 @@ to the next rung.
          whether a jumper hall keeps the trait if its nursery runs on (and
          whether siblings ever jump later) needs the nurseries continued and
          raced again.
+     - **Race surprises (5zorro, 2026-11-20: "those two surprises seem
+       interesting").** 5zorro's readings: 2D, "if [breeding] occurs at the
+       beginning of a 'weekend' then the child and the parents will
+       collapse before the next shift"; 4D, "soil diffusion making foraging
+       remaining really viable around the occupation posts".
+       `scripts/o2_surprise.py` races chosen halls (10 entries x 6 shared
+       scenarios, clonal, 1,200 ticks) under rule variants and records each
+       founder birth's place in the day (on shift, or the first / second
+       half of the off-shift stretch) and whether that parent collapses
+       before its next shift, against off-shift stretches with no birth;
+       children's collapses in their first 300 ticks; collapse causes; wage
+       food's share of food eaten; wild food standing within 3 steps of a
+       post vs elsewhere; fed to mate at the usual bar (1.2) in every
+       variant. Variants: 2D `reproduce_min_mass=99` (no births); 4D
+       `soil_diffusion=0` and no births. Halls: 2D harder jumpers (n101 and
+       n100 seed 200) vs siblings (seed 202); 4D first-run jumpers (n100
+       seeds 201, 200) vs n101 and n102 seed 200.
+     - **Smoke run, seen before the prediction** (2D, 2 entries x 2
+       scenarios): the jumper collapses more with births off too (1.69 vs
+       1.13); stretches with no birth collapse more often for the jumper
+       (0.43 vs 0.25); collapses are ~85% nutrient starvation; wild food
+       near the posts is ~40% of far food.
+     - **Prediction (AI-LLM, before the full runs; 4D unseen):**
+       - 2D: most (>= 80%) of the attenders' extra collapses remain with
+         births off, so breeding isn't the main cause; a birth early in the
+         off-shift stretch doesn't raise the parent's collapse chance above
+         a no-birth stretch (well-fed NPCs breed). Attenders' collapses are
+         nutrient starvation: the wage meal goes wholly into body (so they
+         are fed to mate) but fixes only part of the nutrient deficit, and
+         standing at the post forgoes foraging where food is richer.
+       - 4D: the jumpers' lower fed to mate comes from breeding (they breed
+         more; with births off their fed to mate rises to within 0.05 of the
+         siblings'); `soil_diffusion=0` moves the fed-to-mate gap by < 0.05,
+         because in a 1,200-tick race the soil halo has little time to form
+         (poop turns to soil at 1% a tick); wild food near 4D posts is no
+         richer than elsewhere (ratio <= 1).
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
