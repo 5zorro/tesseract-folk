@@ -1911,6 +1911,83 @@ to the next rung.
   feed them, or the wage needed is so large that foraging stops mattering,
   the ladder needs a different food setting first.
 
+## O2: race-based selection loop (design, 2026-11-21)
+5zorro (2026-11-21: "Yes, design it"; earlier: "we could simply measure
+and/train based on only races"). Why: rung A training never raised average
+attendance (meal world and pack world, two hardness targets), but a few
+nurseries jump, and a jumper's hall holds the trait when raced. A nursery
+can't keep a jump it can't see (its merit doesn't rank attendance, and luck
+is about half of a life's outcome); a race can, because it removes luck by
+playing every brain on the same scenarios. The loop lets nurseries do the
+discovery and races do the keeping.
+
+**One round (per dimension, in the backpack world at the harder target):**
+1. **Nurseries:** K nurseries, each seeded from the current pool (nursery
+   seeds differ), run T ticks under the nursery rules and rung A's work rules
+   (as `o2_rung_a.py --set ...`).
+2. **Race:** every nursery's hall of fame (20 entries) races on the same S
+   shared scenarios (clonal worlds, 30 founders, 1,200 ticks, no collapse age
+   penalty; `o2_race.play`). Scenarios are new each round (seeds keyed on
+   the round), the same for every brain within a round.
+3. **Select:** the best P brains by race score, across all nurseries (a
+   jumper nursery can fill most of them), become the next round's pool,
+   best first (`seed_brains` takes the list as is). Saved each round: the
+   nursery snapshots, the race rows, and which (nursery, entry) were kept.
+4. Repeat for R rounds. Round 0's pool: the M2 pools (naive), so the loop
+   has to find the trait itself.
+
+**Control loop:** the same rounds, nurseries and ticks, but the next pool is
+each nursery's own hall of fame (its track-record merit), with no race:
+today's pipeline cut into rounds. Race minus control, round by round, is the
+race's effect. Both loops are raced every round (the control is only
+measured, never selected on).
+
+**What the race scores (rule 6).** The score must be a life's outcome, never
+attendance: AGENT_CONVENTIONS rule 6 ("Don't add fitness rewards for
+trading, sharing, etc. The point is to see whether they emerge"), and the O2
+decision that work pays only in food. Attendance, pack eating and the wage
+share are measured every round, never scored. Options:
+- **(A) Collapses per 1,000 founder-ticks** (lower is better): the nursery's
+  own merit with luck removed. Noisy per scenario (2D pack world r 0.25:
+  ~12 scenarios for 0.8). Luck removed, attendance goes with *more*
+  collapses in 2D (+0.31) and fewer in 4D (-0.21), so A likely selects
+  against attending in 2D.
+- **(B) Fed to mate** (share of founder-ticks with body >= 1.2): 5zorro's
+  "first to breed wins" measured by what breeding needs, since births are
+  too rare in 1,200-tick races at this hardness. More reliable (2D r 0.77,
+  4D 0.37: ~7 scenarios). Attendance goes with it in both (2D +0.40, 4D
+  +0.11).
+- **(C) Both:** rank sum of A and B (survive and be ready to breed). In 2D
+  the two pull attendance in opposite directions.
+- Recommended (AI-LLM): **B**, with births counted on top when they happen
+  (a birth = the founder was fed to mate), and collapses reported. It is
+  closest to 5zorro's race ("the first to breed wins") without a scripted
+  behavior, and it is the measure the race reads most reliably.
+
+**Proposed budget:** K = 6 nurseries, T = 20k ticks, S = 8 scenarios, P = 20
+brains, R = 4 rounds, both dimensions in parallel. Timing from the pack
+runs (60k-tick nurseries ~25-35 min for 24 4D nurseries on 11 workers; a
+race of 160 2D brains x 6 scenarios ~15 min on 4): one round ~25-35 min
+per arm, so ~4-5 hours for both arms and dimensions. A smoke run (K = 2, T
+= 2k, S = 2, R = 2) first.
+
+**Pieces:** nurseries from `o2_rung_a.train` (with a pool list instead of a
+pool path), races from `o2_race.play`/`hall`, a new `scripts/o2_race_loop.py`
+driving rounds, reusing a round's outputs if its rules match (unlike
+`o2_longterm`, see Known gaps). Tests: selection picks the top P across
+nurseries; a round's scenarios are the same for every brain; the score never
+reads attendance.
+
+**Open for 5zorro:** the score (A / B / C); round 0 from the naive pools
+(recommended) or from the jumper halls already found; selecting brains
+(recommended) or whole halls (a jumper hall is consistent, so whole-hall
+selection keeps a lineage together); the budget.
+
+**Not this loop:** 5zorro's head-to-head breeding race with the similarity
+factor (4 brains, the first to breed wins) stays a separate design; clonal
+races avoid the mismatched-mate question, since every founder is the same
+brain.
+
 ## O2: next and open (updated 2026-11-20, after the third compaction)
 - **Pack check read (2026-11-20):** results, the probe and what they mean
   are above ("Pack check results", "Probe results"). Short version: old
@@ -1922,6 +1999,8 @@ to the next rung.
   world", results 2026-11-21): no average selection for attendance; one
   borderline 2D jumper (n101 s201, race 0.28); pack eating on shift rose
   in 4D, and in 2D it follows attendance.
+- **Designed (2026-11-21, waiting for 5zorro's choices):** the race-based
+  selection loop (section above, "O2: race-based selection loop").
 - **Proposed next (for 5zorro):** build the race-based selection loop
   (5zorro: "we could simply measure and/train based on only races"): run
   many short nurseries, race their halls on shared scenarios, seed the next
