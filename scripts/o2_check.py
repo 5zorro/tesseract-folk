@@ -12,6 +12,11 @@ Play worlds from each dimension's M2 nursery pools (Q = 3) with wild food at
   is wrong, not the brains.
 4D workplaces sit on a ring (5zorro, 2026-11-19: will fed workers find mates?).
 
+With --set (e.g. "wage_rule=pack,eat_pack_action=true,carry_capacity=2"),
+extra rules on top; in a world with `eat_pack`, the worker arm also eats from
+its pack off shift when its lowest nutrient is under PACK_HUNGER (5zorro's
+backpack wage, 2026-11-20).
+
     python scripts/o2_check.py
     python scripts/o2_check.py --report-only
 """
@@ -29,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sim import Config, work  # noqa: E402
+from sim.config import parse_overrides  # noqa: E402
 from sim.simulation import Batch  # noqa: E402
 from ladder import physics_tag  # noqa: E402
 from m3_ladder import NURSERIES, ROOT  # noqa: E402
@@ -41,6 +47,7 @@ QUEUE = 3
 RUNG_A = dict(workers_per_post=0, forced_share=0.5, walk_to_shift=True, wage_rule="meal", frazzled_ticks=0)
 LAYOUT = {2: "random", 3: "ring", 4: "ring"}
 ARMS = ("no work", "naive", "worker")
+PACK_HUNGER = 0.4             # the worker arm eats its pack off shift below this lowest nutrient
 METRICS = (("wage share", "wage_share"), ("fed to mate", "fed"), ("births", "late_births"),
            ("top-ups", "late_spawns"), ("pop", "pop_mean"), ("at floor", "at_floor"),
            ("collapses", "collapse_rate"), ("from stink", "stink_share"), ("from hunger", "hunger_share"),
@@ -56,6 +63,9 @@ class StayAtWork:
             return None
         cell, start = sim.posts[npc.post]
         if (sim.tick - start) % sim.cfg.day_length >= sim.cfg.shift_length:
+            if ("eat_pack" in sim.actions and float(npc.inventory.sum()) > 1e-9
+                    and float(min(npc.nutrients)) < PACK_HUNGER):
+                return sim.actions.index("eat_pack")
             return None
         if work.within_reach(npc.pos, cell, sim.cfg.size):
             return sim.actions.index("stay")
@@ -80,8 +90,10 @@ def rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: 
 
 def check(task: tuple) -> list[dict]:
     """One pool in one arm: every seed in one batch."""
-    dims, arm, source, seeds, ticks, food, posts, wage, outhouses, breaks = task
+    dims, arm, source, seeds, ticks, food, posts, wage, outhouses, breaks, extra = task
     overrides = {**rules(dims, arm, food, posts, wage, outhouses, breaks), "brains_from": str(ROOT / source)}
+    if arm != "no work":
+        overrides.update(extra)
     runs = [Run(dict(overrides), s, ticks, 0.5, LOG_EVERY) for s in seeds]
     intakes = [Intake(r.sim, ticks // 2) for r in runs]
     worker = StayAtWork()
@@ -110,6 +122,8 @@ def check(task: tuple) -> list[dict]:
         row["hunger_share"] = causes["nutrient_starve"] / n if n else float("nan")
         row["intake"] = i.per_tick()
         row["fed"] = i.fed_share()
+        row["eats_pack"] = sum(h.get("eats_pack", 0) for h in late)
+        row["eats"] = sum(h.get("eats", 0) for h in late)
         out.append(row)
     return out
 
@@ -124,6 +138,11 @@ def report(saved: dict) -> None:
             here = [r for r in rows if r["dims"] == dims and r["arm"] == arm]
             if here:
                 print(f"{arm:9s} " + " ".join(f"{np.nanmean([r.get(k, np.nan) for r in here]):11.4g}" for _, k in METRICS))
+        packs = [r for r in rows if r["dims"] == dims and r.get("eats")]
+        if any(r.get("eats_pack") for r in packs):
+            print("eats from the pack: " + ", ".join(
+                f"{arm} {sum(r['eats_pack'] for r in packs if r['arm'] == arm) / max(sum(r['eats'] for r in packs if r['arm'] == arm), 1):.1%}"
+                for arm in ARMS))
         pools = sorted({r["source"] for r in rows if r["dims"] == dims})
         print("births by pool: " + "; ".join(
             f"{arm} " + "/".join(f"{np.mean([r['late_births'] for r in rows if r['dims'] == dims and r['arm'] == arm and r['source'] == p]):.0f}"
@@ -138,6 +157,7 @@ def main() -> None:
     ap.add_argument("--wage", type=float, default=2.5)
     ap.add_argument("--outhouses", action="store_true")
     ap.add_argument("--meal-breaks", type=int, default=1)
+    ap.add_argument("--set", default="", help="extra rules for the work arms, e.g. wage_rule=pack")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--ticks", type=int, default=10_000)
     ap.add_argument("--csv", default="runs/o2-check.json")
@@ -149,14 +169,15 @@ def main() -> None:
         report(json.loads(csv.read_text()))
         return
     seeds = list(range(a.seeds))
-    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.outhouses, a.meal_breaks)
+    extra = parse_overrides(a.set)
+    tasks = [(d, arm, src, seeds, a.ticks, a.food, a.posts, a.wage, a.outhouses, a.meal_breaks, extra)
              for d in a.dims for src in NURSERIES[d] for arm in ARMS]
     tasks.sort(key=lambda t: -t[0])
     print(f"O2 check: {len(tasks)} cells x {a.seeds} seeds x {a.ticks} ticks, physics{physics_tag() or ' (old)'}",
           flush=True)
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:
         rows = [r for cell in pool.map(check, tasks) for r in cell]
-    settings = {"dims": a.dims, "food": a.food, "posts": a.posts, "wage": a.wage, "outhouses": a.outhouses, "meal_breaks": a.meal_breaks,
+    settings = {"dims": a.dims, "food": a.food, "posts": a.posts, "wage": a.wage, "outhouses": a.outhouses, "meal_breaks": a.meal_breaks, "set": extra,
                 "seeds": a.seeds,
                 "ticks": a.ticks, "queue": QUEUE, "rung_a": RUNG_A, "layout": LAYOUT, "physics": physics_tag()}
     saved = {"settings": settings, "rows": rows}

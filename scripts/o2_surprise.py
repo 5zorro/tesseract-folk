@@ -38,7 +38,7 @@ from sim.config import parse_overrides  # noqa: E402
 from sim.simulation import Batch  # noqa: E402
 from sim.world import wrapped_delta  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
-from o2_race import SEED_BASE, hall, world_of  # noqa: E402
+from o2_race import SEED_BASE, fit, hall, world_of  # noqa: E402
 from o2_rung_a import Attend  # noqa: E402
 from o2_step0 import Intake  # noqa: E402
 
@@ -165,9 +165,7 @@ def play(task: tuple) -> list[dict]:
         sims = []
         for seed in seeds:
             sim = Simulation(Config(**{**base, "seed": seed}), log_every=max(ticks, 1))
-            brain = entry["brain"]
-            if brain.n_in < sim.n_inputs:
-                brain = brain.widen(sim.n_inputs)
+            brain = fit(entry["brain"], sim)
             for npc in sim.npcs:
                 npc.brain = brain
                 npc.source = -1

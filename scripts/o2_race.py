@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sim import Config, Simulation  # noqa: E402
+from sim.config import parse_overrides  # noqa: E402
 from sim.simulation import Batch  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
 from arena import components, spearman, tests_for  # noqa: E402
@@ -56,10 +57,20 @@ SEED_BASE = 70_000_000          # scenario seeds: shared by every brain in a run
 VARIES = {"seed"}               # what may differ between a group's nurseries
 
 
-def world_of(path: Path) -> dict:
-    """A snapshot's rules, minus what may differ between nurseries."""
+def world_of(path: Path, extra: dict | None = None) -> dict:
+    """A snapshot's rules, minus what may differ between nurseries, plus `extra`."""
     cfg = load_snapshot(path, log_every=10**9).cfg.to_dict()
-    return {k: v for k, v in cfg.items() if k not in VARIES}
+    return {**{k: v for k, v in cfg.items() if k not in VARIES}, **(extra or {})}
+
+
+def fit(brain, sim):
+    """An old brain made to fit this world as seed_brains would: work senses at
+    zero weight, and the eat_pack output (if this world has it) with the low bias."""
+    if brain.n_in < sim.n_inputs:
+        brain = brain.widen(sim.n_inputs)
+    if sim.cfg.eat_pack_action and sim.actions[-1] == "eat_pack" and brain.n_out == sim.brain_spec()[2] - 1:
+        brain = brain.add_output(sim.cfg.new_output_bias, at=sim.n_actions - 1)
+    return brain
 
 
 def hall(path: Path) -> list[dict]:
@@ -83,9 +94,7 @@ def play(task: tuple) -> list[dict]:
         sims = []
         for seed in seeds:
             sim = Simulation(Config(**{**base, "seed": seed}), log_every=max(ticks, 1))
-            brain = entry["brain"]
-            if brain.n_in < sim.n_inputs:          # a naive M2 brain lacks the work senses: zero weights
-                brain = brain.widen(sim.n_inputs)  # (as seed_brains warm-starts it), so it behaves as before
+            brain = fit(entry["brain"], sim)       # naive M2 brains lack the work senses (and eat_pack)
             for npc in sim.npcs:                   # a clonal world: every founder is this brain
                 npc.brain = brain
                 npc.source = -1
@@ -108,7 +117,10 @@ def play(task: tuple) -> list[dict]:
                          "optional": a.share("optional"), "forced": a.share("forced"),
                          "wage_share": post / shift if shift else float("nan"),
                          "collapses": 1000.0 * sum(n.collapses for n in first) / max(sum(n.lifetime for n in first), 1),
-                         "founders_left": len(first), "fed": i.fed_share()})
+                         "founders_left": len(first), "fed": i.fed_share(),
+                         "eats": sum(h.get("eats", 0) for h in sim.stats.history) + sim.stats.window.get("eats", 0),
+                         "eats_pack": sum(h.get("eats_pack", 0) for h in sim.stats.history)
+                         + sim.stats.window.get("eats_pack", 0)})
     return rows
 
 
@@ -163,6 +175,7 @@ def main() -> None:
     ap.add_argument("--scenarios", type=int, default=6)
     ap.add_argument("--ticks", type=int, default=1200)
     ap.add_argument("--founders", type=int, default=30)
+    ap.add_argument("--set", default="", help="rules on top of the nurseries' world, e.g. wage_rule=pack")
     ap.add_argument("--csv", default="runs/o2-race.json")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--jobs", type=int, default=None)
@@ -174,9 +187,10 @@ def main() -> None:
     paths = sorted({Path(p) for spec in a.nurseries for p in glob.glob(str(ROOT / spec))})
     if not paths:
         ap.error("no nurseries matched")
-    world = world_of(paths[0])
+    extra = parse_overrides(a.set)
+    world = world_of(paths[0], extra)
     for p in paths[1:]:
-        other = world_of(p)
+        other = world_of(p, extra)
         diff = sorted(k for k in world if world[k] != other.get(k))
         if diff:
             raise SystemExit(f"{p.name} is a different world from {paths[0].name}: {diff}")

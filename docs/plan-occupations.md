@@ -1663,8 +1663,30 @@ to the next rung.
          unchanged (2D/3D/4D f64 b78a2617357eea99 / 569944fb5d71ae59 /
          90d126743283c0b7, f32 e35c2916e621d048 / 69fa688efb5f01c4 /
          31b99dfb70416d09). Scripts that set `npc.brain` directly
-         (`o2_race`, `o2_surprise`) still need the output added before they
-         can race old brains in a pack world.
+         (`o2_race`, `o2_surprise`) now add it too (`o2_race.fit`).
+     - **Pack check (5zorro, 2026-11-20: "Yes, check it").** (1) `o2_check.py`
+       at each dimension's harder target (2D wild food x 0.0123, wage 1.72;
+       4D x 0.00205, wage 0.82; outhouses, 5 meal breaks), meal world vs
+       pack world (`--set wage_rule=pack,eat_pack_action=true,carry_capacity=2`),
+       arms no work / naive / worker; in a pack world the worker arm also
+       eats from its pack off shift when its lowest nutrient is under 0.4.
+       3 seeds x 10k per M2 pool. (2) `o2_race.py --set ...` races the 2D
+       harder halls and the 4D first-run halls in a pack world, against
+       their meal-world races (same scenarios).
+     - **Smoke run, seen before the prediction** (2D, 1 seed x 600 ticks):
+       naive brains take 0.2% of their bites from the pack (the new
+       output's bias -2), the worker 21.5%.
+     - **Prediction (AI-LLM, before the full runs):**
+       - Worker arm, pack vs meal world: fewer collapses (>= 15% fewer in
+         2D), a lower share of them from hunger; fed to mate about the same.
+       - Naive arm, pack vs meal: worse (more collapses, fewer births): its
+         brains rarely eat the pack, so most of the wage sits in packs that
+         fill to carry room.
+       - So the worker - naive gap is wider in the pack world: there is
+         more to select for (attend, then eat the pack).
+       - Races of old halls in a pack world: attendance within 0.05 of the
+         meal world; the jumper halls' fed-to-mate edge shrinks and their
+         collapses rise, since they can't use the wage they earn.
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and
