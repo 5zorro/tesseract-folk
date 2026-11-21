@@ -1631,6 +1631,26 @@ to the next rung.
          bias, so the old behavior is unchanged until mutation finds it),
          new code beside `Brain.widen`, which only adds inputs; the M2
          notes say adding `eat_most` needed retrained pools.
+       - **Decided (5zorro, 2026-11-20): one output.** Build plan (after the
+         long-term run, whose workers have the rules loaded):
+         1. `Config.eat_pack_action` (default off): adds `eat_pack` as the
+            last action, so every existing output keeps its index; it eats
+            one bite from the inventory, the food that best fixes deficits
+            after satiation (as `eat_need`, pack only), and is idle on an
+            empty pack. Both engines; `tests/test_engines.py` covers it.
+         2. Warm start: a brain with one output too few gains a last output
+            row with zero weights and bias `new_output_bias` (proposed -2:
+            at action temperature 0.5 it starts at ~2% of a zero-logit
+            action's weight, so old behavior barely changes and mutation can
+            find it).
+         3. `wage_rule` "pack": at each meal break the earned wage goes into
+            the inventory, split evenly between the food types rich in the
+            worker's two lowest nutrients (5zorro: "two different nutrient
+            concentrated foods"), up to carry room; what doesn't fit stays
+            in the soil (mass conserved). `carry_capacity` (today 1.0) is
+            set per world to hold a shift's wage.
+         4. Fingerprints must stay (both new settings default off); then
+            o2_check's worker vs naive arms and a race, before training.
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and
