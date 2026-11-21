@@ -1357,6 +1357,25 @@ to the next rung.
          situational, and the occupation layer (5zorro's managed nets) or a
          sense that makes the post legible is the lever, not selection
          pressure.
+     - **Soil around the outhouses (5zorro asked, 2026-11-20; one trained
+       harder nursery per dimension at 60k ticks).** Outhouse poop stays put
+       (`poop_diffusion` 0), turns into soil there at 1% a tick, and soil
+       diffusion (0.1) spreads it outward, so it is redistributed, slowly
+       and locally: 2D soil per cell 2.85 at the outhouses, 2.26 within 2
+       cells, 1.25 beyond 10 (4D 1.26 vs 1.07). Food is the reverse: 2D
+       0.003-0.05 per cell within 5 cells of an outhouse vs 0.28 beyond 10
+       (grazed by the workers, or the patches lie elsewhere; not checked).
+       So workplaces sit in a fertile but eaten-out zone.
+     - **Luck in O2's hall of fame (5zorro asked, 2026-11-20).** O2 training
+       uses the plain track-record hall of fame: trials off, no arena race.
+       M2's arena (`scripts/arena.py`, slice R14) raced entries on shared
+       scenarios (common random numbers) and found one untested life only
+       15-45% quality after ~60k ticks; the 4D M2 pools came from its
+       persist arm. In rung A, attendance explains only ~2-4% of the
+       spread in collapse rate (rho -0.14 to -0.21), so the hall's merit is
+       mostly luck and other traits with respect to attendance. A race in
+       rung A's world on shared scenarios is a candidate lever, next to
+       heritability.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
