@@ -81,8 +81,11 @@ decides whether lateness should cost more.
 average selection for attendance (2D -0.023, 4D +0.007, as in the meal
 world); one borderline 2D jumper (n101 s201); pack eating on shift rose in
 4D and follows attendance in 2D. The race-based selection loop is designed
-(plan-occupations "O2: race-based selection loop"), waiting for 5zorro's
-choices: the score (recommended: fed to mate), round 0, brains or halls, budget.
+(plan-occupations "O2: race-based selection loop"): 5zorro chose fed to mate,
+4 rounds, and testing top-20 brains vs whole halls (crossover check each
+round). M2 recheck done: the M2 pools still pass under today's physics and
+O2's forager shape (`scripts/m2_verdict.py`), so round 0 can start from
+them. Next: build `scripts/o2_race_loop.py` (not started).
 Snapshots `snapshots/o2a-pack-{2d,4d}` added (not M2-checked).
 
 **Before that (2026-11-20, later): read rung A in the backpack world.**

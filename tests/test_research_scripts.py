@@ -431,3 +431,19 @@ def test_o2_race_grid_lines_up_brains_and_scenarios():
     g, brains = race.grid(rows, "optional")
     assert brains == [("a", 0), ("a", 1), ("b", 0), ("b", 1)]
     assert np.array_equal(g, [[5, 7], [15, 17], [5, 7], [15, 17]])
+
+
+def test_m2_verdict_applies_the_ladder_goals_per_source():
+    import scripts.m2_verdict as mv
+
+    def row(source, seed, **kw):
+        base = {"dims": 4, "source": source, "seed": seed, "collapse_rate": 0.01, "min_nutrient": 0.9,
+                "diet_diversity": 0.85, "zone_types_per_life": 2.7, "approach_excess": 0.03}
+        return {**base, **kw}
+
+    rows = [row("scratch", s, collapse_rate=0.2, approach_excess=0.0) for s in (0, 1)]
+    rows += [row("good", s) for s in (0, 1)]
+    rows += [row("thin", 0, diet_diversity=0.79), row("thin", 1, diet_diversity=0.79)]       # 4D diet goal 0.8
+    rows += [row("stray", 0), row("stray", 1, approach_excess=-0.01)]                        # one world off
+    got = {v["source"]: [k for k, ok in v["goals"].items() if not ok] for v in mv.verdicts(rows)}
+    assert got == {"good": [], "thin": ["diet"], "stray": ["seeks diet"]}

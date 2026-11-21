@@ -2028,6 +2028,30 @@ scratch.
   the plain run, the foundation moved with the physics and the pools need
   retraining before the loop; if it fails only in the O2 run, the new
   output or carry room is the cause.
+- **Results (2026-11-21;** `python scripts/m2_verdict.py
+  runs/m2-recheck-plain.csv runs/m2-recheck-o2.csv`; reader added with a
+  test). Every pool passes every M2 goal in both runs:
+
+  | pool | collapses (vs scratch) | lowest | diet | types | excess (vs scratch) |
+  |---|---|---|---|---|---|
+  | 2D n100 plain / O2 | 0.36 / 0.35 (1.26 / 1.48) | 0.58 / 0.54 | 0.964 / 0.955 | 2.98 / 2.96 | +0.067 / +0.065 (+0.013 / +0.026) |
+  | 2D n101 plain / O2 | 0.46 / 0.43 | 0.55 / 0.58 | 0.956 / 0.959 | 2.98 / 2.99 | +0.078 / +0.074 (+0.024 / +0.035) |
+  | 4D n100 plain / O2 | 0.002 / 0.000 (0.157 / 0.026) | 0.87 / 0.89 | **0.803** / 0.823 | 2.57 / 2.66 | +0.018 / +0.019 |
+  | 4D n101 plain / O2 | 0.001 / 0.000 | 0.91 / 0.92 | 0.841 / 0.849 | 2.92 / 2.85 | +0.032 / +0.036 |
+  | 4D n102 plain / O2 | 0.000 / 0.000 | 0.90 / 0.90 | 0.861 / 0.857 | 2.68 / 2.56 | +0.028 / +0.029 |
+  | 4D n103 plain / O2 | 0.002 / 0.000 | 0.90 / 0.91 | 0.829 / 0.834 | 2.78 / 2.77 | +0.024 / +0.028 |
+
+  Against the prediction: both pass in both runs (right); the O2 shape
+  changes diet by at most 0.02 (right, 4D n100 +0.020 on the line) and
+  collapses within 10% (right). 4D n100's diet sits on the 0.8 goal (0.803)
+  as M2 left it. Soil diffusion doesn't bring 4D diet back to the original
+  0.9 (0.80-0.86, as in M2): a data point for S3e, which stays open.
+  Caveat: the reader on the older 30k-tick M3 baseline (old physics) shows
+  4D types 2.2-2.4 and 2D n100 failing "seeks diet": over longer runs the
+  measures drift (soil mining then), so M2 holds over M2's own 10k-tick
+  window, not necessarily far past it.
+- **So the loop can start from the M2 pools** (5zorro's round 0 question):
+  no retraining needed for the foundation.
 
 **Not this loop:** 5zorro's head-to-head breeding race with the similarity
 factor (4 brains, the first to breed wins) stays a separate design; clonal
@@ -2045,7 +2069,10 @@ brain.
   world", results 2026-11-21): no average selection for attendance; one
   borderline 2D jumper (n101 s201, race 0.28); pack eating on shift rose
   in 4D, and in 2D it follows attendance.
-- **Designed (2026-11-21, waiting for 5zorro's choices):** the race-based
+- **M2 recheck (2026-11-21):** the M2 pools still pass M2 under today's
+  physics and as O2 uses them (section "O2: race-based selection loop").
+- **Designed (2026-11-21; 5zorro chose fed to mate, 4 rounds, and testing
+  brains vs halls):** the race-based
   selection loop (section above, "O2: race-based selection loop").
 - **Proposed next (for 5zorro):** build the race-based selection loop
   (5zorro: "we could simply measure and/train based on only races"): run
