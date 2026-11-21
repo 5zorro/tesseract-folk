@@ -447,3 +447,52 @@ def test_m2_verdict_applies_the_ladder_goals_per_source():
     rows += [row("stray", 0), row("stray", 1, approach_excess=-0.01)]                        # one world off
     got = {v["source"]: [k for k, ok in v["goals"].items() if not ok] for v in mv.verdicts(rows)}
     assert got == {"good": [], "thin": ["diet"], "stray": ["seeks diet"]}
+
+
+def _raced(scores):
+    """Brain means as o2_race_loop.brain_means gives them: {(nursery, entry): (fed, merit)}."""
+    return [{"nursery": n, "entry": e, "fed": f, "merit": m, "optional": 0.1, "collapses": 1.0, "eat_pack": 0.0}
+            for (n, e), (f, m) in scores.items()]
+
+
+def test_race_loop_selects_by_arm():
+    import scripts.o2_race_loop as loop
+    brains = _raced({("a", 0): (0.9, 5.0), ("a", 1): (0.1, 0.1), ("b", 0): (0.5, 1.0), ("b", 1): (0.6, 2.0)})
+    assert [(n, e) for n, e, _ in loop.select("brains", brains, 3)] == [("a", 0), ("b", 1), ("b", 0)]
+    assert [(n, e) for n, e, _ in loop.select("halls", brains, 3)] == [("b", 1), ("b", 0)]  # b's mean 0.55 > a's 0.5
+    assert [(n, e) for n, e, _ in loop.select("control", brains, 2)] == [("a", 1), ("b", 0)]  # lowest merit first
+
+
+def test_race_loop_never_scores_attendance():
+    import random
+    import scripts.o2_race_loop as loop
+    brains = _raced({(n, e): (0.1 * e + (0.05 if n == "b" else 0), float(e)) for n in "ab" for e in range(5)})
+    before = {arm: loop.select(arm, brains, 4) for arm in loop.ARMS}
+    for b in brains:
+        b["optional"], b["collapses"], b["eat_pack"] = random.random(), random.random(), random.random()
+    assert {arm: loop.select(arm, brains, 4) for arm in loop.ARMS} == before
+
+
+def test_race_loop_scenarios_and_crossover_pairs():
+    import numpy as np
+    import scripts.o2_race_loop as loop
+    assert loop.scenario_seeds(1, 3) == loop.scenario_seeds(1, 3) != loop.scenario_seeds(2, 3)
+    assert not set(loop.scenario_seeds(0, 8)) & set(loop.scenario_seeds(1, 8))
+    brains = _raced({(n, e): (0.1 * i, 0.0) for i, n in enumerate("abcd") for e in range(4)})
+    pairs = loop.cross_pairs(brains, 6, np.random.default_rng(0))
+    tops = {"d", "c", "b"}                                           # the 3 best-racing halls
+    within = [p for p in pairs if p[0] == "within"]
+    across = [p for p in pairs if p[0] == "across"]
+    assert len(within) == len(across) == 6
+    assert all(p[0] == q[0] and p[1] != q[1] and p[0] in tops for _, p, q in within)
+    assert all(p[0] != q[0] and {p[0], q[0]} <= tops for _, p, q in across)
+
+
+def test_race_loop_distance():
+    from sim.brain import Brain
+    import numpy as np
+    import scripts.o2_race_loop as loop
+    a = Brain.random(5, 3, 2, np.random.default_rng(1))
+    assert loop.distance(a, a) == 0.0
+    b = Brain.random(5, 3, 2, np.random.default_rng(2))
+    assert loop.distance(a, b) > 0.5

@@ -2085,10 +2085,34 @@ brain.
   no counter, a known gap), so the first step would be a counter for
   unpaid wage, then the pack check and the M2 recheck at carry 6. As a
   rule it would be a Config field (rule 5), e.g. carry room per nutrient.
-- **Race loop build: paused (5zorro, 2026-11-21: "you don't have to build it
-  now").** Done so far: `o2_race.race_brains` (races a list of brains;
-  `play` wraps it, report unchanged). `scripts/o2_race_loop.py` not
-  written.
+- **Race loop: built and running (5zorro, 2026-11-21: "Finish the race
+  loop").** `scripts/o2_race_loop.py` (tests in
+  `tests/test_research_scripts.py`: selection by arm, the score never reads
+  attendance, scenarios shared within a round and new across rounds,
+  crossover pairs, weight distance). Arms brains / halls / control; round
+  0 shared, from the M2 pools; nursery seeds 300 + 10 x round + k in every
+  arm. Running in the backpack world at the harder targets (carry room 2,
+  as decided before the carry-room idea): 6 nurseries x 20k ticks, 8
+  scenarios x 1,200 ticks, pool 20, 8 + 8 crossover pairs, 4 nursery rounds
+  (3 selections). Out: `snapshots/o2-loop-{2d,4d}`,
+  `runs/o2-loop-{2d,4d}.json`; read with `--report-only --csv`.
+- **Smoke run, seen before the prediction** (2D, 3 nurseries x 1.5k
+  ticks, 2 scenarios): round 0 halls race 0.15 attendance, 0.08 fed to
+  mate; within-hall parents' weight distance 0.24, across-hall 0.77.
+- **Prediction (AI-LLM, before the run):**
+  - Fed to mate rises under race selection: the brains arm's raced halls
+    beat control's by round 3 in 2D (fed has brain variance there, r 0.77
+    per scenario) and less clearly in 4D (r 0.37).
+  - Attendance follows only as far as it goes with fed to mate (luck
+    removed, 2D +0.40, 4D +0.11): brains arm minus control by round 3
+    +0.03 to +0.08 in 2D, under +0.03 in 4D; control flat (within 0.02 of
+    round 0). No arm reaches the meal-world jumpers' 0.5-0.6.
+  - Halls arm: a gain no bigger than the brains arm's (one lineage, less to
+    choose from).
+  - Crossover (5zorro's similarity factor): across-hall parents are at
+    least 1.5x as far apart as within-hall ones, and their children lose
+    more fed to mate against their parents (across child - parents below
+    within) in most arm-rounds.
 - **M2 recheck (2026-11-21):** the M2 pools still pass M2 under today's
   physics and as O2 uses them (section "O2: race-based selection loop").
 - **Designed (2026-11-21; 5zorro chose fed to mate, 4 rounds, and testing
