@@ -1425,6 +1425,58 @@ to the next rung.
          answer, Stanley & Miikkulainen 2002, from memory) argues for
          similar mates, while inbreeding argues against identical ones; the
          openitems note planned kin avoidance, the opposite pull.
+     - **Race results (2026-11-20;** `o2_race.py --report-only --csv
+       runs/o2-race-{4d-first,2d-harder}.json`**).** Each nursery's 20
+       hall-of-fame entries (naive pools: 10) x 6 shared scenarios:
+
+       | nursery | race attendance | best entry | entries above median | fed to mate | collapses / 1k |
+       |---|---|---|---|---|---|
+       | 4D first run (x 0.02, wage 2.5): n100 seed 200 | 0.353 | 0.766 | 95% | 0.63 | 0.016 |
+       | n100 seed 201 | 0.486 | 0.830 | 100% | 0.64 | 0.003 |
+       | n100 seed 202 | 0.222 | 0.578 | 70% | 0.75 | 0.009 |
+       | other 9 rung A nurseries | 0.130-0.145 | <= 0.17 | 5-75% | 0.96-1.00 | 0 |
+       | naive pools | 0.129-0.157 | <= 0.19 | | 0.97-1.00 | 0 |
+       | 2D harder: n101 seed 200 | 0.627 | 0.781 | 100% | 0.33 | 1.47 |
+       | n100 seed 200 | 0.318 | 0.523 | 95% | 0.27 | 1.82 |
+       | other 4 rung A nurseries | 0.133-0.210 | <= 0.26 | 0-90% | 0.10-0.24 | 1.15-1.75 |
+       | naive pools | 0.175-0.188 | <= 0.26 | | 0.11-0.15 | 1.81-1.94 |
+
+       - **The one-off nurseries are consistent halls of fame, not lucky
+         ones.** Their entries attend far above everyone else's on every
+         shared scenario, and 70-100% of them are above the group median.
+         5 of 18 rung A nurseries raced hold such a hall (4D: all three of
+         pool n100's in the first run; 2D harder: two, one of them, n100 seed
+         200, not flagged by the noisier play scoring).
+       - **Attendance is almost all brain:** its brain share of one scenario
+         is 0.96 (4D) and 0.98 (2D), so one scenario ranks brains; collapses
+         are mostly luck (2D r 0.51 with shared luck cancelled, 0.37 alone:
+         ~4 shared scenarios for a reliable rank); fed to mate is 0.90-0.96.
+       - **With luck removed, attendance pays in 2D but not in the rich 4D
+         world:** brain means, attendance vs fed to mate 2D +0.59, 4D -0.26;
+         vs collapses 2D +0.40 (high attenders collapse more, cause not
+         read), 4D ~0 (nothing collapses at x 0.02, wage 2.5). In 4D the
+         jumpers' clones are fed to mate 0.63-0.75 against ~1.0 for the rest:
+         at that setting attending cost breeding mass in a clonal world
+         (in the first run's mixed nurseries they bred 2.7x naive; open).
+       - **The hall's merit doesn't rank attendance consistently** (within
+         nursery Spearman of merit with race attendance -0.44 to +0.53; in
+         4D, merit vs collapses is meaningless: collapses are all 0).
+       - **So the bottleneck is discovery, and selection keeps what it
+         finds:** a jump, once made, fills the whole hall; jumps are rare
+         (5 of 18). That supports 5zorro's plan: many cheap nurseries, a
+         race to find the halls that jumped, keep those (and later, train by
+         races).
+       - **Prediction check:** 4D n100 at 0.4-0.6 with >= 80% above median
+         partly held (0.22-0.49; 70-100%); others near naive held; brain
+         share of attendance > 0.9 held (0.96, 0.98); attendance vs fed >
+         +0.4 held in 2D (+0.59), **missed** in 4D (-0.26); vs collapses -0.1
+         to -0.4 held in 4D only trivially (-0.10, no collapses), **missed**
+         in 2D (+0.40); merit not ranking attendance held in sign, not in
+         size (several nurseries |rho| 0.4-0.5).
+       - **Not yet tested: "long term".** These halls are 60k-tick snapshots;
+         whether a jumper hall keeps the trait if its nursery runs on (and
+         whether siblings ever jump later) needs the nurseries continued and
+         raced again.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
@@ -1457,8 +1509,11 @@ to the next rung.
   and harder (0.35, 8%) settings confirmed in both dimensions; (3) done,
   "Step 3 results": no selection for attendance at either target; payoff
   probe done, "Payoff results": attending pays and is selected (within
-  nursery), but training doesn't respond; proposed next: heritability and
-  repeatability of attendance; previously (2) calibrate the
+  nursery), but training doesn't respond; races (`o2_race.py`, "Race
+  results"): the nurseries that jumped hold consistent halls of fame, so
+  the bottleneck is discovery; next (proposed): continue the jumper and
+  sibling nurseries and race again (long term), then race-based selection;
+  previously (2) calibrate the
   work season on two measures, starving share and fed to mate, with wild
   food and wage; (3) train rung A there in 2D and 4D
   (`o2_rung_a.py` takes `--food` and `--wage`; run each dimension on its
