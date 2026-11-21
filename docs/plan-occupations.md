@@ -1310,6 +1310,53 @@ to the next rung.
        (0.1-0.26 per 1k), so rho and the differential are ~0 whatever
        attendance pays. If 2D shows a clear gap (> 0.5 sd) instead, the
        payoff is there and the null comes from search.
+     - **Payoff results (2026-11-20;** `runs/o2-payoff-{gentle,harder}-{2d,4d}.json`**),
+       read within each nursery** (quarter gaps over the nursery's sd,
+       Spearman and differential per nursery, then averaged):
+
+       | | collapse rate gap | body gap | lifetime gap | rho (rate) | differential (nurseries up) |
+       |---|---|---|---|---|---|
+       | 2D gentle | 0.06 sd | 0.43 sd | 0.01 sd | -0.03 | +0.013 (4/6) |
+       | 2D harder | 0.33 | 0.54 | 0.35 | -0.14 | +0.018 (6/6) |
+       | 4D gentle | 0.37 | 0.54 | 0.42 | -0.14 | +0.002 (8/12) |
+       | 4D harder | 0.42 | 0.50 | 0.53 | -0.21 | +0.014 (12/12) |
+
+       (Gaps: high-attendance quarter better than low by that many sd: fewer
+       collapses, more body, longer life.)
+       - **Attending pays, moderately, and selection sees it:** at the harder
+         target high attenders collapse less, carry more body and live
+         longer (0.3-0.5 sd), and the selection differential is positive in
+         every nursery (2D 6/6, 4D 12/12). Gentle 2D is the exception (no
+         collapse gap, though body still is).
+       - **So the null is in the response, not the selection.** Over 60k
+         ticks (~60 turnovers of a population of 30), a differential of
+         ~+0.015 per turnover would add ~+0.9 x heritability to attendance;
+         rung A moved it ~0. Attendance looks barely heritable as
+         measured: copies are mutated (lineage-adaptive, 30 per child), the
+         untraceable living copies are 40-60% of new NPCs, and an NPC's
+         attendance may mostly reflect where it happens to be (attendance
+         sd is small in 4D: 0.08 +- 0.05).
+       - **Correction to earlier floor-probe numbers:** the differentials
+         were pooled across nurseries, which mixes in differences between
+         nurseries. Within nursery: the first floor probe's 2D was +0.010
+         (4/6 up), not -0.002; 4D n100 +0.059 (unchanged); the 2D ladder
+         +0.019 / +0.027 / +0.037 / +0.040 / +0.041 at hunger x 1 / 1.25 /
+         1.5 / 2 / 3 (pooled said +0.015 / +0.022 / +0.043 / +0.037 /
+         +0.077), so the ladder levels off after x 1.5. The plain
+         `o2_floor` report still pools; read within nursery.
+       - **Prediction check:** 2D gentle "barely pays" held on collapses
+         (0.06 sd, rho -0.03), not on body (0.43 sd); 2D harder **missed**
+         (0.33 sd, rho -0.14, differential +0.018 > 0.01); 4D "~0 whatever
+         attendance pays" **missed** (the clearest payoff: 0.42 sd, rho
+         -0.21, 12/12 up). The fallback case held instead: payoff is there,
+         the null comes from search or transmission.
+       - **Next (proposed):** measure heritability: pair each traceable new
+         NPC (hall copies carry `source`) with its source's attendance and
+         regress within nursery; and repeatability: play the same brain
+         twice in different spots. If both are near 0, attendance is
+         situational, and the occupation layer (5zorro's managed nets) or a
+         sense that makes the post legible is the lever, not selection
+         pressure.
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
@@ -1340,9 +1387,10 @@ to the next rung.
   the floor is part of the cause, and the ceiling-normalized peak matches
   across dimensions); (2) done, "Confirmation results": gentle (0.25, 22%)
   and harder (0.35, 8%) settings confirmed in both dimensions; (3) done,
-  "Step 3 results": no selection for attendance at either target; proposed
-  next: measure the payoff gradient with the floor probe on these
-  nurseries; previously (2) calibrate the
+  "Step 3 results": no selection for attendance at either target; payoff
+  probe done, "Payoff results": attending pays and is selected (within
+  nursery), but training doesn't respond; proposed next: heritability and
+  repeatability of attendance; previously (2) calibrate the
   work season on two measures, starving share and fed to mate, with wild
   food and wage; (3) train rung A there in 2D and 4D
   (`o2_rung_a.py` takes `--food` and `--wage`; run each dimension on its
