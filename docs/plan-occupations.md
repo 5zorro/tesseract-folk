@@ -1981,6 +1981,29 @@ or 4D x ~0.002 (normalized ~0.45-0.5).
   stays out of reach (its knobs acted as one in rung A too) and 4D may
   reach the target near x 0.003 and wage 10-20 (4D reached an area in rung
   A).
+- **Extension results** (`runs/o2-calibrate-rungB2.json`, ~10 min).
+  Normalized starving / fed to mate at the new wages:
+
+  | wild food | 2D wage 10 | 2D wage 20 | 4D wage 10 | 4D wage 20 |
+  |---|---|---|---|---|
+  | x 0.02 | 0.28 / 0.39 | 0.25 / 0.41 | 0.04 / 0.94 | 0.02 / 0.93 |
+  | x 0.01 | 0.39 / 0.20 | 0.36 / 0.26 | 0.05 / 0.77 | 0.07 / 0.78 |
+  | x 0.005 | 0.50 / 0.07 | 0.47 / 0.12 | 0.27 / 0.42 | 0.21 / 0.46 |
+  | x 0.002 | 0.38 / 0.02 | 0.46 / 0.09 | 0.41 / 0.19 | 0.38 / 0.20 |
+
+  Still out of reach in both; the solver's nearest is unchanged (2D x
+  0.0101, wage 2.52: 0.446 / 0.104; 4D x 0.0022, wage 3.49: 0.463 /
+  0.118). The wage share doesn't rise with the wage (2D 0.15-0.20, 4D
+  0.10-0.12: brains don't respond to pay within a life). The wage and wild
+  food move both measures together, so rung B's start pool has one
+  hardness curve per dimension (2D: normalized 0.25 / 0.36 / 0.45 / 0.50
+  goes with fed 0.41 / 0.26 / 0.10 / 0.07), and the target (0.35, 0.08)
+  lies off it on the "less fed for its starving" side.
+- **Against the prediction:** 2D out of reach (right); 4D reaching it near
+  x 0.003, wage 10-20 (wrong: at x 0.002 and wage 20 it is 0.38 / 0.20,
+  too fed).
+- **For 5zorro:** which measure to match: fed to mate (breeding; harder on
+  starving), starving (easier breeding), or the solver's nearest point.
 
 ## O2: race-based selection loop (design, 2026-11-21)
 5zorro (2026-11-21: "Yes, design it"; earlier: "we could simply measure
