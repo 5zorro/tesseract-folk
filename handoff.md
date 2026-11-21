@@ -77,7 +77,18 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-20, after the third compaction): 5zorro picks how
+**Pick up here (2026-11-20, later): read rung A in the backpack world.**
+5zorro chose "Backpack world". Running: `o2_rung_a.py --set
+wage_rule=pack,eat_pack_action=true,carry_capacity=2` at the harder targets
+(2D and 4D, out `snapshots/o2a-pack-{2d,4d}`), then races of the rung A
+halls (`runs/o2-race-pack-{2d,4d}.json`). Read with `--report-only --csv`
+on `runs/o2-rung-a-pack-{2d,4d}.json` and the race files; compare with the
+prediction (plan-occupations "Rung A in the backpack world") and with step 3
+(`runs/o2-rung-a-harder-{2d,4d}.json`). Correction made: any eat action
+eats from the pack on a bare cell, so naive brains take ~4% of bites from
+the pack, not 0.1-0.2% (that was `eat_pack` alone).
+
+**Before that (2026-11-20, after the third compaction): 5zorro picks how
 to train after the pack check.** Read (plan-occupations "Pack check
 results", "Probe results", "O2: next and open"): old brains can't use a
 packed wage (jumper halls lose attendance in pack-world races); a hand-built
