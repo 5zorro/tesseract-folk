@@ -1589,6 +1589,25 @@ to the next rung.
        the wage is only ~17-22% of a 2D attender's food in the races; the
        rest is wild food near the post, still under satiation, so the wage
        may need to be a larger share too.
+     - **5zorro's alternative (2026-11-20): "what if wages are paid by
+       filling up their backpack with two different nutrient concentrated
+       foods, and they can eat from their inventory at any time?"** What
+       exists: an inventory (`carry_capacity` 1.0, total over food types);
+       O1's `wage_rule` "clean" already paid food rich in the lowest
+       nutrient into it; eating already falls back to the inventory, but
+       only when the NPC's cell has no food at all (crumbs count), so a
+       worker standing on crumbs at the post eats the crumbs first.
+       Proposed shape (not built): `wage_rule` "pack": at each meal break
+       the earned wage goes into the inventory, split between the food
+       types rich in the worker's two lowest nutrients, up to carry room;
+       satiation stays one rule for every food, and alternating two foods
+       halves its bite. Open: `carry_capacity` 1.0 caps a wage of 1.7-2.5
+       per shift (raise it for O2 worlds, or pay more often); and whether
+       eating should pick the better of ground and pack (a change to eating
+       for everyone, so a fingerprint re-baseline) or stay ground-first
+       (measure how much of the pack gets eaten first). Upside: the wage
+       becomes goods the brain decides when to eat, and can later give or
+       trade (the economy pillar); a collapse drops it back into the world.
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and
