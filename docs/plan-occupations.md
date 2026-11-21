@@ -1795,6 +1795,54 @@ to the next rung.
          under 2% of bites in every nursery.
        - Rung A collapses below naive's in the pack world in 2D (the pack is
          food the nursery learns to reach); fed to mate about the same.
+     - **Results (2026-11-21;** `o2_rung_a.py --report-only --csv
+       runs/o2-rung-a-pack-{2d,4d}.json`, `o2_race.py --report-only --csv
+       runs/o2-race-pack-{2d,4d}.json`). Late half, mean over nurseries
+       (naive: over pools); "A - c" = rung A minus control by nursery
+       (down/up).
+
+       | | optional | collapses | fed to mate | pack share | `eat_pack` | shift bites |
+       |---|---|---|---|---|---|---|
+       | 2D naive | 0.157 | 2.13 | 0.078 | 3.1% | 0.27% | 1.10 |
+       | 2D control | 0.178 | 2.36 | 0.119 | 0.9% | 0.17% | 0.50 |
+       | 2D rung A | 0.154 | 2.05 | 0.097 | 1.9% | 0.40% | 1.06 |
+       | 2D A - c | -0.023 (3/3) | -0.31 (5/1) | -0.022 (4/2) | +1.0 pt (1/5) | | +0.56 (1/5) |
+       | 4D naive | 0.073 | 0.36 | 0.092 | 0.34% | 0.06% | 0.32 |
+       | 4D control | 0.080 | 0.42 | 0.109 | 0.37% | 0.07% | 0.36 |
+       | 4D rung A | 0.087 | 0.41 | 0.103 | 0.46% | 0.06% | 0.56 |
+       | 4D A - c | +0.007 (4/8) | -0.01 (7/5) | -0.006 (7/5) | +0.09 pt (3/9) | | +0.20 (3/9) |
+
+       2D rung A by nursery (optional / shift bites): n100 s200 0.199 /
+       1.10, s201 0.179 / 0.48, s202 0.105 / 0.39; n101 s200 0.110 / 1.51,
+       s201 **0.237 / 2.29**, s202 0.095 / 0.58 (Spearman 0.6 over 6).
+       Races of the rung A halls in their own world: 2D 0.08-0.28 (n101
+       s201 0.278 with all 20 entries above the group median 0.142; n100
+       s200 0.215 and s201 0.184, 95%); 4D 0.10-0.17, fed to mate 0.69-0.86.
+       Race reliability in a pack world: 2D attendance r 0.91 (one scenario),
+       collapses 0.25 (12 scenarios for 0.8); 4D attendance 0.72, fed 0.37.
+       Same comparison in the meal world (step 3, harder): A - c 2D +0.001,
+       4D +0.001.
+     - **Against the prediction:** attendance A - c about 0 in both (right);
+       at most one jump (right: 2D n101 s201 is +0.102 over its control, on
+       the line); eating the pack on shift selected in 2D, 1.5x naive (wrong:
+       rung A's pack share fell to 1.9% from naive's 3.1%, in all 6
+       nurseries, and shift bites stayed at naive's 1.06 vs 1.10; above
+       control, right); in 4D a smaller rise, up in >= 7 of 12 (right in
+       direction and count: shift bites 0.32 -> 0.56, 9 of 12 above
+       naive, 9 of 12 above control, though from a small base); `eat_pack`
+       under 2% everywhere (right: at most 0.97%); 2D rung A collapses below
+       naive (right, barely: 2.05 vs 2.13, 5 of 6 below control), fed to mate
+       rose (0.078 -> 0.097) rather than staying the same.
+     - **Reading:** the backpack world, like the meal world at this
+       hardness, gives no selection for attendance on average. In 2D,
+       eating the pack on shift goes with attending (at a bare post, any eat
+       takes from the pack), so it isn't a second skill there; the one
+       borderline jumper (n101 s201) also eats the most from its pack on
+       shift (2.3 per 100, 2x naive). Both trained 2D arms eat less of the
+       pack than naive brains (control 0.9%, rung A 1.9%); why (more ground
+       food eaten, fewer pickups?) isn't probed. In 4D, pack eating on
+       shift rose 1.8x from a small base. Discovery stays the bottleneck,
+       which is what a race-based selection loop would target.
      - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
        `scripts/o2_longterm.py`: each nursery runs on under its own rules
        for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and
@@ -1869,9 +1917,17 @@ to the next rung.
   brains can't use a packed wage; a worker that eats its pack on shift does
   about as well as in the meal world, and one that eats only off shift
   collapses twice as often.
-- **Decided (5zorro, 2026-11-20): "Backpack world".** Rung A trains in the
-  pack world (plan above, "Rung A in the backpack world"), then its halls
-  are raced. The race-based selection loop is still not built.
+- **Decided (5zorro, 2026-11-20): "Backpack world".** Rung A trained in the
+  pack world and its halls were raced (plan above, "Rung A in the backpack
+  world", results 2026-11-21): no average selection for attendance; one
+  borderline 2D jumper (n101 s201, race 0.28); pack eating on shift rose
+  in 4D, and in 2D it follows attendance.
+- **Proposed next (for 5zorro):** build the race-based selection loop
+  (5zorro: "we could simply measure and/train based on only races"): run
+  many short nurseries, race their halls on shared scenarios, seed the next
+  round from the best-racing halls, repeat. Not built; needs a design pass
+  (round length, how many nurseries, what the race scores: attendance alone
+  or fed to mate and collapses too, rule 6).
 - **Where O2 stands (2026-11-20):** calibration works (one grid + the
   solver hits a two-measure hardness target in both dimensions); rung A
   training at equal hardness selected no attendance; attending pays and is
