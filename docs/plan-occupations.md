@@ -1958,6 +1958,30 @@ carry room 2).
 - **Crossover:** the 4D threshold repeats (children of parents beyond
   distance 1.0 lose fed to mate, those under 0.8 don't).
 
+**Calibration grid results (2026-11-21, ~5 min;** `o2_calibrate.py
+--report-only --csv runs/o2-calibrate-rungB.json`, `o2_target.py --grid
+runs/o2-calibrate-rungB.json --targets 0.35,0.08`). The start pool earns
+only **0.14-0.20 of the wage in 2D and 0.09-0.12 in 4D** (it attends that
+share of the shift), so the wage barely moves either measure: 2D at wild
+food x 0.01, wage 0.5 -> 5 moves normalized starving 0.48 -> 0.44 and fed
+to mate 0.07 -> 0.13; wild food sets nearly everything. The target is out
+of reach in both: nothing within tolerance; the solver's nearest is 2D x
+0.0101, wage 2.51 (normalized 0.446, fed 0.104) and 4D x 0.0022, wage
+3.50 (0.462, 0.118). Matching starving alone (0.35) needs 2D x ~0.02 (fed
+0.32) or 4D x ~0.005 (fed ~0.3); matching fed alone (8%) needs 2D x ~0.009
+or 4D x ~0.002 (normalized ~0.45-0.5).
+- **Against the prediction:** "a higher wage at about the same wild food"
+  (wrong: the wage is too weak a knob to reach it at all at wages up to
+  5); attendance of the start pool 0.2-0.25 in 2D (wrong: 0.14-0.20,
+  less than in rung A's races, 0.22) and ~0.12 in 4D (right: 0.09-0.12).
+- **Extension (seen the grid, before the run):** the same grid with wages
+  {20, 10} added (`runs/o2-calibrate-rungB2.json`). Prediction: at ~15%
+  wage share, wage 20 is ~3 food per shift actually earned, enough to move
+  both measures; they move together (lower starving, higher fed), so 2D
+  stays out of reach (its knobs acted as one in rung A too) and 4D may
+  reach the target near x 0.003 and wage 10-20 (4D reached an area in rung
+  A).
+
 ## O2: race-based selection loop (design, 2026-11-21)
 5zorro (2026-11-21: "Yes, design it"; earlier: "we could simply measure
 and/train based on only races"). Why: rung A training never raised average
