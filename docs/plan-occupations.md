@@ -1562,6 +1562,35 @@ to the next rung.
          the weekend effect isn't seen in these races; soil diffusion doesn't
          matter in a 1,200-tick race (the 60k-tick nurseries' soil halo is
          untested this way).
+     - **Why nutrients fall off but calories don't (5zorro asked,
+       2026-11-20).** Eating adds the whole bite to body mass, but its
+       nutrients are scaled by (1 - satiation) for that food type;
+       satiation rises 0.35 per full bite and fades 0.01 a tick, so a third
+       bite of the same food in a row gives almost no nutrients (DESIGN
+       "Same-food penalty", built for M2: a balanced diet pulls NPCs, and
+       later goods, across regions). The wage meal follows the same rule
+       (its bites pick the food that best fixes deficits, then pay
+       satiation). That fits the 2D surprise: attenders eat plenty
+       (calories, body, fed to mate) from the few food types near the post
+       and starve on a nutrient. Each food type is already rich in one
+       nutrient, so variety would matter without satiation too; satiation
+       adds a push to switch patches. Changing it is a rule change (both
+       engines, fingerprints, M2 baselines) for 5zorro to decide; not
+       changed.
+     - **Long-term test (5zorro, 2026-11-20: "lets do the long term test").**
+       `scripts/o2_longterm.py`: each nursery runs on under its own rules
+       for 60k more ticks (checkpoints every 30k, `snapshots/o2-long`), and
+       every checkpoint's hall of fame (the start included) is raced on the
+       same 4 shared scenarios. Nurseries: 2D harder, all 6 rung A (jumpers
+       n101 and n100 seed 200); 4D first run, pool n100's 3 (all jumpers)
+       and pool n101's 3 (none).
+     - **Prediction (AI-LLM, before the run):** all 5 jumper halls keep the
+       trait: mean race attendance within 0.1 of the start at +30k and
+       +60k, with >= 70% of entries above the starting group median; the 4D
+       n100 jumpers may climb (attending is how they breed there). Among
+       the 7 non-jumpers, 0-2 jump by +60k (5 of 18 jumped in the first
+       60k), most likely in 2D; pool n101's 4D nurseries don't (they barely
+       breed in any arm).
 
 **Prediction (AI-LLM, before building):**
 - Naive brains attend 5-15% of the optional part (O1: walked-in brains
