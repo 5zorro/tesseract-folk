@@ -1385,11 +1385,16 @@ class Batch:
             P.directed_hits[s] += serves[np.arange(s.size), need]
             P.directed_chance[s] += serves.mean(axis=1)
 
+    def _room(self, slots: np.ndarray, wn: np.ndarray) -> np.ndarray:
+        """work.carry_room for many."""
+        ratio = self._p("carry_body_ratio", wn)
+        return np.where(ratio > 0, ratio * self.pop.body[slots], self._p("carry_capacity", wn))
+
     def _pick_up(self, slots: np.ndarray, flat: np.ndarray) -> np.ndarray:
         P = self.pop
         wn = P.world[slots]
         food = self.food.reshape(self.W, self.types, self.cells)
-        room = self._p("carry_capacity", wn) - P.inventory[slots].sum(axis=1)
+        room = self._room(slots, wn) - P.inventory[slots].sum(axis=1)
         here = food[wn, :, flat]
         ok = ~(room <= 1e-9) & (here > 1e-9).any(axis=1)
         k = np.flatnonzero(ok)
@@ -1430,14 +1435,14 @@ class Batch:
         cfg = sim.cfg
         if P.inventory[slot].sum() <= 1e-9:
             return False
-        cap = cfg.carry_capacity
-        takers = sorted((o for o in self._neighbors(slot, index) if cap - P.inventory[o].sum() > 1e-9),
+        room = lambda o: work.carry_room(cfg, P.body[o]) - float(P.inventory[o].sum())     # noqa: E731
+        takers = sorted((o for o in self._neighbors(slot, index) if room(o) > 1e-9),
                         key=lambda o: P.id[o])            # by id: the pick mustn't depend on list order
         if not takers:
             return False
         other = takers[sim.keys.stream(self.tick, int(P.id[slot]), keyed.GIVE).integers(len(takers))]
         t = int(np.argmax(P.inventory[slot]))
-        amount = min(cfg.bite_size, float(P.inventory[slot, t]), cap - float(P.inventory[other].sum()))
+        amount = min(cfg.bite_size, float(P.inventory[slot, t]), room(other))
         P.inventory[slot, t] -= amount
         P.inventory[other, t] += amount
         P.gifts_given[slot] += 1
@@ -1591,6 +1596,7 @@ class Batch:
                 if sim.relieved:
                     relieved |= (wn == i) & np.isin(P.id[s], list(sim.relieved))
             stinky &= ~(relieved & self._quiet.reshape(-1)[g])
+        pain = self._pain(s, wn)
         old = p("old_age")
         elder = P.age[s] > old
         starve = p("starvation_damage")
@@ -1599,14 +1605,37 @@ class Batch:
         P.add_damage(s[thin], "body_starve", starve[thin], self.tick)
         P.add_damage(s[stinky], "stink", p("stink_damage")[stinky] * (stink[stinky] - stink_threshold[stinky]),
                      self.tick)
+        if pain.any():
+            P.add_damage(s[pain], "pain", p("post_pain")[pain], self.tick)
+            self._count("work_pain_ticks", wn[pain])
         P.add_damage(s[elder], "elder",
                      p("elder_decline")[elder] * (P.age[s[elder]] - old[elder]) / old[elder], self.tick)
-        heal = ~(starving | thin | stinky | elder) & (lowest > 0.4)
+        heal = ~(starving | thin | stinky | pain | elder) & (lowest > 0.4)
         h = s[heal]
         P.health[h] = np.minimum(1.0, P.health[h] + p("heal_rate")[heal])
         whole = h[P.health[h] >= 1.0]
         P.damage[whole] = 0.0
         P.damage_seq[whole] = 0
+
+    def _pain(self, s: np.ndarray, wn: np.ndarray) -> np.ndarray:
+        """work.in_pain for many: within reach of its own post while its shift
+        is off, not on its way to or in the outhouse."""
+        P = self.pop
+        pain = np.zeros(s.size, bool)
+        if not self.n_posts:
+            return pain
+        k = np.flatnonzero((self._p("post_pain", wn) > 0) & (P.post[s] >= 0) & ~P.to_outhouse[s])
+        if not k.size:
+            return pain
+        w, post = wn[k], P.post[s[k]]
+        start, day = self._post_start[w, post], self._p("day_length", w)
+        off = (self.tick - start) % day >= self._p("shift_length", w)
+        reach = np.abs(wrapped_delta(P.pos[s[k]], self._post_cell[w, post], self.size)).sum(axis=1) <= 1
+        pain[k] = off & reach
+        for i, sim in enumerate(self.sims):
+            if sim.relieved:
+                pain &= ~((wn == i) & np.isin(P.id[s], list(sim.relieved)))
+        return pain
 
     def _fall(self, slots: np.ndarray) -> None:
         """Health ran out: elders die, the young collapse (in priority order)."""

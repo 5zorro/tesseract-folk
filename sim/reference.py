@@ -518,7 +518,7 @@ class ReferenceSimulation:
         return True
 
     def _pick_up(self, npc: NPC) -> bool:
-        room = self.cfg.carry_capacity - float(npc.inventory.sum())
+        room = work.carry_room(self.cfg, npc.body) - float(npc.inventory.sum())
         here = self.world.food_at(npc.pos)
         if room <= 1e-9 or not (here > 1e-9).any():
             return False
@@ -531,14 +531,14 @@ class ReferenceSimulation:
     def _give(self, npc: NPC, index: dict) -> bool:
         if npc.inventory.sum() <= 1e-9:
             return False
-        cap = self.cfg.carry_capacity
-        takers = sorted((n for n in self._neighbors(npc, index) if cap - n.inventory.sum() > 1e-9),
+        room = lambda n: work.carry_room(self.cfg, n.body) - float(n.inventory.sum())     # noqa: E731
+        takers = sorted((n for n in self._neighbors(npc, index) if room(n) > 1e-9),
                         key=lambda n: n.id)            # by id: the pick mustn't depend on list order
         if not takers:
             return False
         other = takers[self.keys.stream(self.tick, npc.id, keyed.GIVE).integers(len(takers))]
         t = int(np.argmax(npc.inventory))
-        amount = min(self.cfg.bite_size, float(npc.inventory[t]), cap - float(other.inventory.sum()))
+        amount = min(self.cfg.bite_size, float(npc.inventory[t]), room(other))
         npc.inventory[t] -= amount
         other.inventory[t] += amount
         npc.gifts_given += 1
@@ -649,6 +649,9 @@ class ReferenceSimulation:
         if stink > cfg.stink_threshold and not (npc.id in self.relieved and w.quiet is not None
                                                 and w.quiet[npc.pos]):
             damage["stink"] = cfg.stink_damage * (stink - cfg.stink_threshold)
+        if work.in_pain(cfg, self.tick, npc, self.posts, self.relieved):
+            damage["pain"] = cfg.post_pain
+            self.stats.count("work_pain_ticks")
         if npc.age > cfg.old_age:
             damage["elder"] = cfg.elder_decline * (npc.age - cfg.old_age) / cfg.old_age
 

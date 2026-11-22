@@ -122,6 +122,11 @@ class Config:
     npc_start_mass: float = 1.0
     bite_size: float = 0.2
     carry_capacity: float = 1.0
+    # Weight-based carry room (5zorro, 2026-11-21: "a human can hold comfortably
+    # about .5 to 1x their body weight"): room = this x body mass. 0 = off
+    # (carry_capacity). The inventory sense still reads mass / carry_capacity.
+    # A reserve for gear (sword and shield) comes when gear exists.
+    carry_body_ratio: float = 0.0
     metabolism_rate: float = 0.01         # fraction of body mass -> bowel per tick
     bowel_capacity: float = 0.4           # over this, an "accident" happens
     nutrient_decay: float = 0.003         # was 0.004 until 2026-11-02 (5zorro: hunger slower, collapses harsher)
@@ -283,6 +288,10 @@ class Config:
     # poops there on that tick (only the time it takes to poop).
     outhouses: bool = False
     outhouse_margin: int = 2
+    # Pain (5zorro, 2026-11-21, the zero-food world): a worker within reach of
+    # its own post while its shift is off takes this damage per tick (cause
+    # "pain"), except on its way to or in the outhouse. 0 = off.
+    post_pain: float = 0.0
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

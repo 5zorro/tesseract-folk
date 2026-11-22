@@ -30,7 +30,7 @@ from .world import wrapped_delta
 
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
                  "work_paid", "work_shift_ticks", "work_post_ticks", "work_outhouse_poops",
-                 "work_outhouse_walk_ticks")
+                 "work_outhouse_walk_ticks", "work_unpaid", "work_pain_ticks")
 WAGE_RULES = ("clean", "meal", "pack")
 POST_LAYOUTS = ("random", "ring")
 
@@ -45,7 +45,24 @@ def work_inputs(cfg) -> int:
 MAX_MEAL_BITES = 10_000   # work.meal eats one bite per loop step
 
 
+def carry_room(cfg, body) -> float:
+    """An NPC's whole carry room: carry_body_ratio x body mass (weight-based,
+    5zorro 2026-11-21), or carry_capacity when the ratio is 0."""
+    return cfg.carry_body_ratio * float(body) if cfg.carry_body_ratio > 0 else cfg.carry_capacity
+
+
+def in_pain(cfg, tick: int, npc, posts, relieved) -> bool:
+    """Post pain (5zorro, 2026-11-21): within reach of its own post while its
+    shift is off, and not on its way to or in the outhouse."""
+    if cfg.post_pain <= 0 or npc.post < 0 or npc.to_outhouse or int(npc.id) in relieved:
+        return False
+    cell, start = posts[npc.post]
+    return (tick - start) % cfg.day_length >= cfg.shift_length and within_reach(npc.pos, cell, cfg.size)
+
+
 def check_work_settings(cfg) -> None:
+    if not (np.isfinite(cfg.carry_body_ratio) and cfg.carry_body_ratio >= 0):
+        raise ValueError(f"carry_body_ratio must be a number >= 0, got {cfg.carry_body_ratio!r}")
     if cfg.n_posts < 0:
         raise ValueError(f"n_posts must be >= 0, got {cfg.n_posts!r}")
     if not cfg.n_posts:
@@ -56,7 +73,7 @@ def check_work_settings(cfg) -> None:
         raise ValueError(f"shift_length must be within 1-{cfg.day_length - 1}, got {cfg.shift_length!r}")
     if cfg.frazzled_ticks < 0:
         raise ValueError(f"frazzled_ticks must be >= 0, got {cfg.frazzled_ticks!r}")
-    for name, low in (("frazzled_hunger_multiplier", 0.0), ("wage", 0.0)):
+    for name, low in (("frazzled_hunger_multiplier", 0.0), ("wage", 0.0), ("post_pain", 0.0)):
         value = getattr(cfg, name)
         if not (np.isfinite(value) and value >= low):
             raise ValueError(f"{name} must be a number >= {low:g}, got {value!r}")
@@ -303,7 +320,10 @@ def pack(sim, npc, amount: float) -> None:
     room, half each of the foods rich in the worker's two lowest nutrients (all
     of it when there is one), out of the soil; what doesn't fit stays there."""
     cfg = sim.cfg
-    amount = min(amount, cfg.carry_capacity - float(npc.inventory.sum()))
+    room = carry_room(cfg, npc.body) - float(npc.inventory.sum())
+    if amount > room:
+        sim.stats.count("work_unpaid", amount - max(room, 0.0))      # mass, not a count
+    amount = min(amount, room)
     if amount <= 1e-12:
         return
     rich = np.asarray(sim.world.rich)
@@ -330,7 +350,7 @@ def pay(sim, npc) -> None:
     rich = np.asarray(sim.world.rich)
     wanted = np.flatnonzero(rich == int(np.argmin(npc.nutrients)))
     t = int(wanted[0]) if wanted.size else 0
-    amount = min(cfg.wage, cfg.carry_capacity - float(npc.inventory.sum()))
+    amount = min(cfg.wage, carry_room(cfg, npc.body) - float(npc.inventory.sum()))
     if amount <= 1e-12:
         return
     got = sim.world.take_from_soil(amount)

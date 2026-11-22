@@ -2291,6 +2291,62 @@ Design questions for 5zorro (before building):
   the loop, with the hand-built worker check first ("if it doesn't, the
   world is wrong, not the brains").
 
+**Decided (5zorro, 2026-11-21: "okay, lets do a zero food world then see
+how its best brains fare in a world with food and occupations?"):**
+- **Pain where:** a worker's own post (its cell and the cells one step
+  away, "within reach") hurts it while its shift is off. Other posts don't
+  hurt it. A worker on its way to or using the outhouse isn't hurt (the
+  outhouse is within reach of the post); the fallback walk only runs on
+  shift.
+- **Pain size:** 0.01 per tick (the heal rate; starvation is 0.02). Any
+  damage also stops healing that tick, so camping a whole off-shift (200
+  ticks) collapses a healthy NPC by about tick 100.
+- **Carry room is weight-based** (5zorro: "a human can hold comfortably
+  about .5 to 1x their body weight ... the most accurate one would be
+  weight based storage and that we need to have a reserve carved out for
+  when they are holding a sword and shield. Hopefully that allows enough
+  for at least 1 day of need"). Room = ratio x body mass; the gear reserve
+  stays empty until gear exists (later: slots for food types, ranged,
+  melee, maybe a potion). The sense still reads the pack in mass units
+  (inventory / `carry_capacity`), so a brain's input means the same in
+  both worlds.
+- **A measured relationship that matters here (AI-LLM, 2026-11-21):** a
+  body passes 1% of its mass to the bowel every tick, so a body is about
+  100 ticks of intake (equilibrium body = intake per tick / 0.01) and a
+  day's food (300 ticks) is about 3 x body weight; breeding (body >= 1.2)
+  needs ~3.6 mass a day. Unfed for a 200-tick off-shift, a body shrinks to
+  e^-2 = 14% of itself. A human-like pack (0.5-1 x body) holds 1/6-1/3 of
+  a day. So the ratio is measured, not assumed: the hand-built worker check
+  runs at 0.5, 1 and 3 x body, and 5zorro picks.
+- **Wage:** found the same way: the lowest wage where the hand-built
+  worker holds its population on births. A counter for wage that doesn't
+  fit the pack (`work_unpaid`, mass) comes with it.
+- **Brains and the food test:** the rung B start pools
+  (`snapshots/o2-rungB-start-{2d,4d}`) into the race loop (4 rounds) in the
+  zero-food world; then its best race against that start pool and rung B's
+  best in rung B's world (food and occupations), on shared scenarios.
+
+**Built (2026-11-21):** `post_pain` (damage per tick, 0 = off) with its
+own damage cause "pain", and `carry_body_ratio` (0 = off: `carry_capacity`
+as before), both in both engines; zero food is `food_growth_rate` 0 and
+`initial_food_fraction` 0. The hand-built worker leaves its post off shift
+(`o2_check.py --leave-off-shift`).
+
+**Prediction (AI-LLM, before the check):** rung B's world otherwise (2
+posts, pack wage, 5 meal breaks, whole shift optional), arms naive and
+worker (stays the whole shift, eats its pack on shift and off shift when
+hungry, steps off its post off shift), 3 seeds x 10k, carry 0.5 / 1 / 3 x
+body by wage 2.5 / 4 / 6:
+- **Naive brains** earn what they stay for (2D ~20%, 4D ~11% of the wage)
+  and live on top-ups: births near 0 at every setting, pain a visible
+  collapse cause (they camp at the post, as rung A showed).
+- **The worker** breeds only at 3 x body and wage >= 4; at 0.5-1 x body
+  even the perfect worker can't carry the off-shift's food and starves by
+  body mass between shifts (a shrinking body also shrinks its pack: a
+  spiral). At 3 x body and wage 6 it out-breeds naive by far (both dims).
+- If the worker can't hold its population on births anywhere in the grid,
+  the zero-food world is wrong, not the brains.
+
 ## O2: next and open (2026-11-20/21, third compaction; superseded above)
 - **Pack check read (2026-11-20):** results, the probe and what they mean
   are above ("Pack check results", "Probe results"). Short version: old
