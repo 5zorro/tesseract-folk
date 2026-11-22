@@ -2483,6 +2483,76 @@ start pool and rung B's best in rung B's world.
   forage worse; fed to mate within 0.03 of rung B's best, collapses
   higher in 2D.
 
+**Zero-food loop results (2026-11-22;** `o2_race_loop.py --report-only
+--csv runs/o2-loopZ-{2d,4d}.json`; 2D 67 min, 4D 102 min). Raced halls,
+mean over brains:
+
+| round | arm | 2D attendance | 2D fed | 2D collapses | 4D attendance | 4D fed | 4D collapses |
+|---|---|---|---|---|---|---|---|
+| 0 | shared | 0.221 | 0.120 | 17.9 | 0.102 | 0.016 | 8.01 |
+| 1 | brains / halls / control | 0.279 / 0.252 / 0.281 | 0.145 / 0.149 / 0.160 | 16.4 / 16.9 / 16.2 | 0.257 / 0.217 / 0.168 | 0.243 / 0.169 / 0.093 | 2.99 / 3.92 / 4.94 |
+| 2 | brains / halls / control | 0.290 / 0.272 / 0.352 | 0.158 / 0.136 / 0.186 | 16.3 / 16.8 / 14.7 | 0.414 / 0.294 / 0.232 | 0.484 / 0.279 / 0.196 | 1.29 / 3.44 / 3.27 |
+| 3 | brains / halls / control | 0.370 / 0.352 / 0.338 | 0.178 / 0.178 / 0.155 | 14.5 / 16.0 / 15.3 | 0.565 / 0.562 / 0.347 | 0.651 / 0.643 / 0.387 | 0.59 / 0.73 / 1.55 |
+
+- **Does attending pay (luck removed):** Spearman of attendance with fed /
+  collapses, every round and arm: 2D +0.84 to +0.94 / -0.78 to -0.98; 4D
+  +0.89 to +1.00 / -0.44 to -0.96. The first world where it pays.
+- **Control rises too** (4D attendance 0.10 -> 0.35, fed 0.02 -> 0.39):
+  when attending pays, nursery selection alone finds it; races add +0.22
+  attendance and +0.26 fed on top in 4D.
+- **Crossover:** the distance threshold repeats: 4D parents 0.8-1.0 apart
+  lose > 0.1 fed in a third of children (collapses +1.0); 2D beyond 1.0, 40%
+  (collapses +2.1); under 0.8 children race like their parents.
+- `eat_pack` stays ~0 (4D) and 1-3% (2D): any eat eats the pack on bare
+  ground.
+
+**Head to head (2026-11-22;** `o2_head_to_head.py --dims {2,4}`,
+`runs/o2-h2h-{2d,4d}.json`): 20 brains per pool, 8 new scenarios x 1,200
+ticks, in each world (mean over brains; se 0.001-0.03):
+
+| world | pool | 2D attendance | 2D fed | 2D collapses | 4D attendance | 4D fed | 4D collapses |
+|---|---|---|---|---|---|---|---|
+| rung B | start pool | 0.233 | 0.461 | 3.08 | 0.125 | 0.905 | 0.010 |
+| rung B | rung B best | 0.171 | 0.459 | 1.88 | 0.095 | 0.934 | 0.008 |
+| rung B | **zero-food best** | **0.733** | 0.450 | 3.18 | **0.683** | 0.937 | 0.012 |
+| rung B | zero-food control | 0.614 | 0.354 | 3.79 | 0.436 | 0.768 | 0.091 |
+| zero food | start pool | 0.123 | 0.040 | 19.8 | 0.079 | 0.003 | 10.1 |
+| zero food | rung B best | 0.110 | 0.048 | 20.0 | 0.066 | 0.001 | 12.2 |
+| zero food | zero-food best | 0.540 | 0.286 | 11.2 | 0.633 | 0.737 | 0.39 |
+| zero food | zero-food control | 0.393 | 0.196 | 14.4 | 0.366 | 0.403 | 1.59 |
+
+Luck removed, attending pays in the zero-food world (Spearman with fed
++0.95 / +0.98) and not in rung B's (-0.21 / -0.10; with collapses +0.55 /
++0.29).
+- **Reading:** the zero-food brains bring their attending into the world
+  with food: 3-7x the attendance of rung B's best (2D 0.73 vs 0.17, 4D 0.68
+  vs 0.10) and as fed (2D 0.450 vs 0.459; 4D's race fed saturates at
+  ~0.93). What they give up is rung B's lower 2D collapses (3.2 vs 1.9,
+  back at the start pool's level): rung B's own selection bought those.
+  The control arm (nursery selection only) attends more but forages worse
+  in both worlds, so the races kept foraging while the zero-food world
+  added attending. 5zorro's "the learned relationships will make them
+  shine": learned where attending pays, attending persists where it
+  doesn't (yet), without costing food.
+- **Against the prediction:**
+  - Loop: 4D fed +0.05 or more over control (right: +0.26) and attendance
+    +0.1 or more (right: +0.22); 2D fed +0.02 (right: +0.023), attendance
+    +0.05 (wrong: +0.032); Spearman with fed above +0.3 in both (right:
+    +0.84 to +1.00); `eat_pack` small (right).
+  - Pain (a rare cause, leaving the post not selected): not measured by
+    the races (no pain counts in race rows).
+  - Rung B's world: more attendance than rung B's best and the start pool,
+    +0.05 or more (right, far more: +0.50 to +0.59); forage worse (wrong:
+    as fed); fed within 0.03 of rung B's best (right: within 0.01);
+    collapses higher in 2D (right: 3.2 vs 1.9).
+- **Open (for 5zorro):** what next with brains that attend:
+  - rung B again from the zero-food best (does a world where attending
+    costs wear it off under selection?);
+  - rung C (no walk-in: do they come back on their own for the shift?);
+  - 2D, where the zero-food world is still weak (bodies hold 100 ticks):
+    5zorro's week-of-reserve idea;
+  - races to measure pain and the post-leaving it should teach.
+
 ## O2: next and open (2026-11-20/21, third compaction; superseded above)
 - **Pack check read (2026-11-20):** results, the probe and what they mean
   are above ("Pack check results", "Probe results"). Short version: old

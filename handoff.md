@@ -77,7 +77,19 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-21, fourth compaction): 5zorro's zero-food world.**
+**Pick up here (2026-11-22): the zero-food world is built and read**
+(plan-occupations "5zorro's zero-food world"). Rules (both engines, off by
+default): `post_pain`, `carry_body_ratio`, `unemployment_dole` (newcomers fed
+just enough until their first shift tick). Hand-built worker check: 4D
+carries itself on births with the dole, 2D breeds but not enough (bodies
+hold 100 ticks). Race loop there (`runs/o2-loopZ-{2d,4d}.json`): attending
+pays (Spearman +0.84 to +1.00), 4D attendance 0.10 -> 0.57. Head to head
+(`o2_head_to_head.py`): in rung B's world the zero-food best attend 3-7x
+rung B's best and are as fed. Pools: `snapshots/o2-loopZ-{best,control}-{2d,4d}`,
+`snapshots/o2-loopB-best-{2d,4d}`. Open for 5zorro: rung B again from them,
+rung C, 2D's reserve (week-of-reserve idea).
+
+**Before that (2026-11-21, fourth compaction): 5zorro's zero-food world.**
 5zorro's newest idea: no wild food at all, and the workplaces become
 "pain" spaces when not on shift; see whether brains feed and breed from
 their packs. Not built: the facts checked and the design questions are in

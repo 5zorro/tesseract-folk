@@ -534,3 +534,16 @@ def test_zero_food_rules_turn_off_wild_food_and_keep_rung_b():
     assert rules["initial_food_fraction"] == 0 and rules["forced_share"] == 0 and rules["wage_rule"] == "pack"
     assert rules["carry_body_ratio"] == 3.0 and rules["post_pain"] == 0.01 and rules["carry_capacity"] == 2
     assert rules["unemployment_dole"] and not zf.zero_food(3.0, 0.01, {}, dole=False)["unemployment_dole"]
+
+
+def test_head_to_head_parses_pools_and_averages_per_brain():
+    import scripts.o2_head_to_head as h2h
+    assert h2h.pairs(["a=x/y", "b c=z"]) == {"a": "x/y", "b c": "z"}
+    with pytest.raises(SystemExit):
+        h2h.pairs(["nopath"])
+    worlds, pools = h2h.defaults(4)
+    assert set(worlds) == {"rung B", "zero food"} and "zero-food best" in pools
+    rows = [{"world": "w", "pool": "p", "entry": 0, "optional": o, "fed": f, "collapses": 1.0, "eats": 10,
+             "eats_pack": 1} for o, f in ((0.2, 0.4), (0.4, 0.6))]
+    (m,) = h2h.brain_means(rows)
+    assert m["optional"] == pytest.approx(0.3) and m["fed"] == pytest.approx(0.5) and m["eat_pack"] == 0.1
