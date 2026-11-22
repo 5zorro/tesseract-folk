@@ -509,3 +509,27 @@ def test_race_loop_fed_and_collapses_score():
     brains[2]["collapses"] = 2.0                           # now a1 is best fed-and-safe
     assert [(n, e) for n, e, _ in loop.select("brains", brains, 1, "fed+collapses")] == [("a", 1)]
     assert [(n, e) for n, e, _ in loop.select("brains", brains, 1, "fed")] == [("a", 0)]
+
+
+def test_the_worker_steps_off_its_post_off_shift():
+    """o2_check.StayAtWork(leave=True), for the zero-food world's post pain."""
+    import scripts.o2_check as o2_check
+    from sim import Config, Simulation, work
+    for dims in (2, 4):
+        sim = Simulation(Config(dims=dims, size=8, initial_npcs=1, min_population=0, seed=3, adult_age=0,
+                                n_posts=1, day_length=20, shift_length=6, frazzled_ticks=0))
+        worker = o2_check.StayAtWork(leave=True)
+        sim.overrides = {n.id: worker for n in sim.npcs}
+        npc = sim.npcs[0]
+        npc.pos = sim.posts[0][0]
+        sim.run(8)                                   # into the off shift: two steps away
+        cell = sim.posts[0][0]
+        assert not work.within_reach(sim.npcs[0].pos, cell, sim.cfg.size)
+        assert int(abs(work.wrapped_delta(sim.npcs[0].pos, cell, sim.cfg.size)).sum()) == 2
+
+
+def test_zero_food_rules_turn_off_wild_food_and_keep_rung_b():
+    import scripts.o2_zero_food as zf
+    rules = zf.zero_food(3.0, 0.01, {"carry_capacity": 2})
+    assert rules["initial_food_fraction"] == 0 and rules["forced_share"] == 0 and rules["wage_rule"] == "pack"
+    assert rules["carry_body_ratio"] == 3.0 and rules["post_pain"] == 0.01 and rules["carry_capacity"] == 2

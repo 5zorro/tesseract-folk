@@ -2249,6 +2249,19 @@ brain.
     `o2a-{gentle,harder,pack}-{2d,4d}` ~212 MB, `o2-long` 106 MB,
     `o2-loop-{2d,4d}` 225 MB, `o2-loopB-{2d,4d}` 244 MB,
     `o2-rungB-start-{2d,4d}` 1.4 MB (rung B's start pools; small, keep).
+  - **Long term (5zorro, 2026-11-21): bodies as a week's reserve in play
+    worlds.** 5zorro: "nursery rules for starvation and body weight are
+    harsh. perhaps in the play worlds, we will make it so that a body has at
+    least 1 week of body weight when 'fully fed' or similar such that the
+    'carry weight' matches more closely ... does not match how we are
+    currently training these brains." The relationships that set it today:
+    a body holds 1 / `metabolism_rate` = 100 ticks of intake (a third of a
+    day), and nutrients hold 1 / `nutrient_decay` = 333 ticks (about a day).
+    A week (7 x 300 = 2,100 ticks) of body would be a metabolism ~20x slower
+    (~0.0005), with the breeding mass and starvation rules rescaled to
+    match; then a pack of 0.5-1 x body would hold days of food. Brains are
+    trained under today's rates, so this needs nurseries trained (or
+    checked) under the play world's rates, not a switch at play time.
   - Older: heal threshold 0.4 hard-coded in both engines; idle hunger
     multiplier in O2 worlds; the outhouse trigger; why 4D pools n101-n103
     never breed.

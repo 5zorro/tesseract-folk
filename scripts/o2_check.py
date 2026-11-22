@@ -58,9 +58,10 @@ class StayAtWork:
     """On shift: stay within reach of the post, or step back toward it. Off
     shift, or without a post: None (the NPC's own brain decides)."""
 
-    def __init__(self, pack_hunger: float = PACK_HUNGER, on_shift: bool = False):
+    def __init__(self, pack_hunger: float = PACK_HUNGER, on_shift: bool = False, leave: bool = False):
         self.pack_hunger = pack_hunger    # eat the pack below this lowest nutrient
         self.on_shift = on_shift          # ... on shift too (eating doesn't move it)
+        self.leave = leave                # off shift, step off the post first (post pain, 2026-11-21)
 
     def wants_pack(self, sim, npc) -> bool:
         return ("eat_pack" in sim.actions and float(npc.inventory.sum()) > 1e-9
@@ -71,12 +72,20 @@ class StayAtWork:
             return None
         cell, start = sim.posts[npc.post]
         if (sim.tick - start) % sim.cfg.day_length >= sim.cfg.shift_length:
+            if self.leave and work.within_reach(npc.pos, cell, sim.cfg.size):
+                return away(sim, npc.pos, cell)
             return sim.actions.index("eat_pack") if self.wants_pack(sim, npc) else None
         if work.within_reach(npc.pos, cell, sim.cfg.size):
             if self.on_shift and self.wants_pack(sim, npc):
                 return sim.actions.index("eat_pack")
             return sim.actions.index("stay")
         return work.walk_action({a: i for i, a in enumerate(sim.actions)}, npc.pos, cell, sim.cfg.size)
+
+
+def away(sim, pos, cell) -> int:
+    """One step away from the post: the fallback walk's step, reversed."""
+    toward = sim.actions[work.walk_action({a: i for i, a in enumerate(sim.actions)}, pos, cell, sim.cfg.size)]
+    return sim.actions.index(toward.replace("+", "#").replace("-", "+").replace("#", "-"))
 
 
 def work_rules(dims: int, arm: str, food: float, posts: int, wage: float, outhouses: bool = False,
@@ -123,10 +132,13 @@ def check(task: tuple) -> list[dict]:
         row["meals"] = sum(h.get("work_paid", 0) for h in late)
         row["outhouse_poops"] = sum(h.get("work_outhouse_poops", 0) for h in late)
         row["accidents_late"] = sum(h.get("accidents", 0) for h in late)
-        causes = {c: sum(h.get(f"collapse_{c}", 0) for h in late) for c in ("stink", "nutrient_starve")}
+        causes = {c: sum(h.get(f"collapse_{c}", 0) for h in late) for c in ("stink", "nutrient_starve", "pain")}
         n = sum(h.get("collapses", 0) for h in late)
         row["stink_share"] = causes["stink"] / n if n else float("nan")
         row["hunger_share"] = causes["nutrient_starve"] / n if n else float("nan")
+        row["pain_share"] = causes["pain"] / n if n else float("nan")
+        row["unpaid"] = sum(h.get("work_unpaid", 0) for h in late)
+        row["pain_ticks"] = sum(h.get("work_pain_ticks", 0) for h in late)
         row["intake"] = i.per_tick()
         row["fed"] = i.fed_share()
         row["eats_pack"] = sum(h.get("eats_pack", 0) for h in late)
