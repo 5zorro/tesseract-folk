@@ -58,10 +58,20 @@ class StayAtWork:
     """On shift: stay within reach of the post, or step back toward it. Off
     shift, or without a post: None (the NPC's own brain decides)."""
 
-    def __init__(self, pack_hunger: float = PACK_HUNGER, on_shift: bool = False, leave: bool = False):
+    def __init__(self, pack_hunger: float = PACK_HUNGER, on_shift: bool = False, leave: bool = False,
+                 mate: bool = False):
         self.pack_hunger = pack_hunger    # eat the pack below this lowest nutrient
         self.on_shift = on_shift          # ... on shift too (eating doesn't move it)
         self.leave = leave                # off shift, step off the post first (post pain, 2026-11-21)
+        self.mate = mate                  # on shift at the post, signal mate whenever able (a check
+                                          # controller only: staying put mustn't block breeding)
+
+    @staticmethod
+    def able(sim, npc) -> bool:
+        """The engines' mating test (reference._can_mate)."""
+        c = sim.cfg
+        return (npc.age >= c.adult_age and float(npc.body) >= c.reproduce_min_mass and float(npc.health) > 0.5
+                and sim.tick >= npc.mate_cooldown_until)
 
     def wants_pack(self, sim, npc) -> bool:
         return ("eat_pack" in sim.actions and float(npc.inventory.sum()) > 1e-9
@@ -76,6 +86,8 @@ class StayAtWork:
                 return away(sim, npc.pos, cell)
             return sim.actions.index("eat_pack") if self.wants_pack(sim, npc) else None
         if work.within_reach(npc.pos, cell, sim.cfg.size):
+            if self.mate and "mate" in sim.actions and self.able(sim, npc):
+                return sim.actions.index("mate")
             if self.on_shift and self.wants_pack(sim, npc):
                 return sim.actions.index("eat_pack")
             return sim.actions.index("stay")

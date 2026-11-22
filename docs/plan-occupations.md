@@ -2360,6 +2360,52 @@ body by wage 2.5 / 4 / 6:
 - If the worker can't hold its population on births anywhere in the grid,
   the zero-food world is wrong, not the brains.
 
+**Check results (2026-11-21;** `o2_zero_food.py`, `runs/o2-zero-food-check*.json`,
+3 seeds x 10k, late half; births and top-ups are counts over 5k ticks, pop
+~30 held by top-ups).
+- **First grid (worker without mating):** nobody holds the population on
+  births anywhere: births 0-7, top-ups 120-490. Collapses are 85-97% body
+  starvation; pain ~0% (naive brains rarely camp here: pain ticks ~90-300
+  per 5k ticks in the whole world). The fault was partly the check's: the
+  hand-built worker answered every shift tick with stay / eat, so it never
+  signalled `mate` at the post, where 4D workers meet. The worker now
+  signals mate at the post whenever it is able (`StayAtWork(mate=True)`,
+  check controller only).
+- **Mating worker, carry ratio x wage (`runs/o2-zero-food-check-mate.json`):**
+
+  | ratio | wage | 2D fed | 2D births / top-ups | 4D fed | 4D births / top-ups |
+  |---|---|---|---|---|---|
+  | 0.5 | 2.5 / 4 / 6 | 0.00-0.01 | 0 / ~470 | 0.56-0.59 | ~100 / 73-83 |
+  | 1 | 2.5 / 4 / 6 | 0.02-0.09 | 0-1 / 420-460 | 0.67-0.72 | 98-116 / 56-94 |
+  | 3 | 2.5 / 4 / 6 | 0.04-0.18 | 0-3 / 380-440 | 0.65-0.73 | 107-123 / 58-91 |
+
+  Naive brains (first grid) breed nowhere: fed 0.000-0.03, births 0.
+- **4D passes at every setting**; births beat top-ups from ratio 1 up, and
+  the wage barely matters (2.5 is as good as 6). **2D fails at every
+  setting**: the worker attends only 25-42% of its shifts and collapses
+  ~12-15 times per life, mostly body starvation.
+- **Why the dimensions differ (measured, AI-LLM):** the play worlds already
+  use hunger per dimension (5zorro's fixed unit, 2026-11-19): 4D's
+  `metabolism_rate` is 0.0036 and `nutrient_decay` 0.00108, so a 4D body
+  holds 1 / 0.0036 = 278 ticks of intake and nutrients 926 ticks; 2D's are
+  0.01 and 0.003 (100 and 333 ticks). With no food but the wage, a body has
+  to bridge the 200-tick off shift and, for a newcomer, the 300 ticks until
+  it is adult and gets a post. 4D's reserve does; 2D's doesn't, so every 2D
+  newcomer starves, collapses (waking far away on a 32-wide map) and
+  churns. Probes at ratio 3, wage 6, 6k ticks: 2D with `metabolism_rate`
+  0.002 (500 ticks): births 0 -> 18, top-ups 235 -> 116, collapses turn to
+  nutrient starvation (its 333 ticks now bind); 4D with 0.002: births 65 ->
+  102, top-ups 51 -> 10 (the population holds on births). Posts for
+  children (`adult_age` 0) halve top-ups but don't bring births.
+- **Against the prediction:** the worker breeds only at 3 x body and wage
+  >= 4 (wrong: in 4D at every setting, in 2D at none); 0.5-1 x body can't
+  carry the off-shift's food (wrong in 4D: body and nutrients are the
+  store there, the pack isn't); naive lives on top-ups with pain a visible
+  cause (top-ups right; pain ~0, wrong).
+- **This is 5zorro's week-of-reserve idea measured from the other side:**
+  the zero-food world works where a body's reserve (1 / metabolism) covers
+  the gaps between wages, and the carry ratio stops mattering once it does.
+
 ## O2: next and open (2026-11-20/21, third compaction; superseded above)
 - **Pack check read (2026-11-20):** results, the probe and what they mean
   are above ("Pack check results", "Probe results"). Short version: old

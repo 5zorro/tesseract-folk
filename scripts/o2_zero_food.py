@@ -7,7 +7,8 @@ post hurts it off shift (`post_pain`); carry room is a ratio of body weight
 `--meal-breaks` payments, no forced part (walked in once, then free). Two arms
 from the rung B start pools: naive (the brains) and worker (o2_check's
 StayAtWork: stays the whole shift, eats its pack whenever its lowest nutrient
-is under --pack-hunger, on shift too, and steps off its post off shift). If
+is under --pack-hunger, on shift too, signals mate at the post whenever able,
+and steps off its post off shift). If
 the worker can't hold its population on births, the world is wrong, not the
 brains.
 
@@ -76,6 +77,8 @@ def main() -> None:
     ap.add_argument("--meal-breaks", type=int, default=5)
     ap.add_argument("--pack-hunger", type=float, default=1.01, help="the worker eats its pack below this "
                     "lowest nutrient (above 1 = whenever it carries food)")
+    ap.add_argument("--no-mating", action="store_true", help="the worker doesn't signal mate on shift "
+                    "(the first grid, 2026-11-21)")
     ap.add_argument("--set", default="", help="extra rules, e.g. carry_capacity=2")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--ticks", type=int, default=10_000)
@@ -89,7 +92,7 @@ def main() -> None:
         return
     seeds = list(range(a.seeds))
     extra = parse_overrides(a.set)
-    pack = {"pack_hunger": a.pack_hunger, "on_shift": True, "leave": True}
+    pack = {"pack_hunger": a.pack_hunger, "on_shift": True, "leave": True, "mate": not a.no_mating}
     tasks = [(d, arm, ratio, wage, seeds, a.ticks, a.posts, a.meal_breaks, a.pain, extra, pack)
              for d in a.dims for ratio in a.ratios for wage in a.wages for arm in a.arms]
     tasks.sort(key=lambda t: -t[0])
