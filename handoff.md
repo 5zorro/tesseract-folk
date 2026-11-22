@@ -77,7 +77,16 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-21, evening): rung B is read** (plan-occupations
+**Pick up here (2026-11-21, fourth compaction): 5zorro's zero-food world.**
+5zorro's newest idea: no wild food at all, and the workplaces become
+"pain" spaces when not on shift; see whether brains feed and breed from
+their packs. Not built: the facts checked and the design questions are in
+plan-occupations "5zorro's zero-food world"; ask 5zorro those questions
+first. Before it, the proposed check: the hand-built worker in rung B's
+world. Current state: plan-occupations "O2: next and open (updated
+2026-11-21, fourth compaction)"; fourth-review gaps there too.
+
+**Before that (2026-11-21, evening): rung B is read** (plan-occupations
 "O2 rung B", results): no attendance gain (2D +0.003, 4D -0.010 over
 control); luck removed, attending costs in rung B (more collapses in 2D;
 less fed and more collapses in 4D), so selection has nothing to climb.

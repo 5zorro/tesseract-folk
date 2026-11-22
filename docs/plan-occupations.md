@@ -2218,7 +2218,80 @@ factor (4 brains, the first to breed wins) stays a separate design; clonal
 races avoid the mismatched-mate question, since every founder is the same
 brain.
 
-## O2: next and open (updated 2026-11-20, after the third compaction)
+## O2: next and open (updated 2026-11-21, fourth compaction)
+- **Where O2 stands (2026-11-21):**
+  - Rung A trained in the meal and backpack worlds selected no average
+    attendance; races find rare jumpers; the race loop (selection by races
+    on fed to mate) raised fed in 2D and 4D and 2D attendance (+0.06 over
+    control), with 2D collapses +45% (section "O2: race-based selection
+    loop", results).
+  - Rung B (whole shift optional; section "O2 rung B") couldn't be
+    calibrated to rung A's target (the wage is a weak knob when brains earn
+    10-20% of it; 5zorro picked the solver's nearest point) and gave no
+    attendance gain: luck removed, attending costs there (2D more
+    collapses; 4D less fed, more collapses).
+  - Crossover children break past parents' weight distance ~1.0 (a
+    threshold in 4D): 5zorro's similarity factor, measured.
+  - The M2 pools still pass M2 under today's physics and O2's forager shape
+    (`scripts/m2_verdict.py`).
+- **New idea from 5zorro (2026-11-21), not built, recorded below ("5zorro's
+  zero-food world"):** no wild food at all, and the workplaces hurt when
+  not on shift; see whether brains feed and breed from their packs.
+- **Proposed before that idea (for 5zorro):** the hand-built worker check
+  in rung B's world (does a perfect attender beat naive?). The zero-food
+  world would need the same check first.
+- **Open for 5zorro:**
+  - The zero-food world's design questions (below).
+  - Carry room 2 x the nutrients (6): written up, not built (below).
+  - Head-to-head breeding race with a similarity factor: now has a
+    measured rule (mates within distance ~0.8 are safe in 4D).
+  - Snapshots, ~880 MB of O2 folders, none M2-checked: `o2a` 93 MB,
+    `o2a-{gentle,harder,pack}-{2d,4d}` ~212 MB, `o2-long` 106 MB,
+    `o2-loop-{2d,4d}` 225 MB, `o2-loopB-{2d,4d}` 244 MB,
+    `o2-rungB-start-{2d,4d}` 1.4 MB (rung B's start pools; small, keep).
+  - Older: heal threshold 0.4 hard-coded in both engines; idle hunger
+    multiplier in O2 worlds; the outhouse trigger; why 4D pools n101-n103
+    never breed.
+
+### 5zorro's zero-food world (2026-11-21, not built)
+5zorro: "how about there is zero foraging food to be had, but the
+occupation spaces become 'pain' spaces when not on shift. then see if the
+brains are able to feed and breed from the inventories."
+
+Facts checked (2026-11-21):
+- `food_growth_rate` 0 stops wild food from growing (food grows only from
+  soil); the wage still comes out of the soil (`World.take_from_soil`), so
+  mass keeps cycling: wage -> pack -> eaten -> poop -> outhouse/soil ->
+  wage. Food on the map at the start would be eaten and not come back.
+- With no food on the ground, every cell is bare, so **any eat action
+  eats from the pack** (`_eat`: ground first, else inventory). The
+  `eat_pack` output becomes redundant there; eating itself is enough.
+- Breeding needs body >= `reproduce_min_mass` (1.2), which in this world
+  can only come from wages. Top-ups (`min_population` 30) still refill the
+  population from soil and the hall of fame, so the population can't die
+  out; the track record (collapses) still selects.
+- "Pain" would be a new damage cause, as stink (0.02 per tick) and smite
+  (0.3) are: a rule change in both engines, a Config field off by default
+  (rule 5), fingerprints unchanged, its own collapse cause in the stats.
+
+Design questions for 5zorro (before building):
+- Which posts hurt: any post when that post isn't in its shift, or a
+  worker's own post when it isn't on shift? (With 2 posts on different
+  shifts these differ: a worker could stand at the other post during that
+  post's shift.)
+- How much pain: a fixed damage per tick within reach (like stink), and
+  how big against the wage (enough to move them off, not to kill them on
+  the walk in)?
+- What it is for: keeping brains from camping at the post between shifts
+  (in a zero-food world camping costs nothing else), so they must leave
+  and come back, which is rung C's skill?
+- Mating: 4D attenders found mates at the post; with pain off shift, they
+  can only meet there on shift (is mating on shift allowed? today, yes).
+- Which brains: the rung B start pools or the race loop's best, raced by
+  the loop, with the hand-built worker check first ("if it doesn't, the
+  world is wrong, not the brains").
+
+## O2: next and open (2026-11-20/21, third compaction; superseded above)
 - **Pack check read (2026-11-20):** results, the probe and what they mean
   are above ("Pack check results", "Probe results"). Short version: old
   brains can't use a packed wage; a worker that eats its pack on shift does
@@ -2421,6 +2494,41 @@ brain.
 - **Rungs after A:** B (all optional, still delivered), C (no walk), then
   outhouse visits optional (5zorro: "one of the last ones that becomes
   optional"); brains would need an outhouse sense (direction) first.
+
+## Known gaps (fourth pre-compaction review, 2026-11-21)
+Since the third compaction: no `sim/` change (15 commits, scripts and docs
+only); 494 tests pass (37 research-script tests) and the fingerprints are
+unchanged, both checked in
+this review.
+- **`o2_race_loop.py`:** only its pure parts are tested (selection, score,
+  scenarios, crossover pairs, distance, ranks); `run_round`,
+  `next_pools`, `export`, `build_pool` and the report ran only as smoke
+  runs and real runs. Resuming a saved run needs its nursery snapshots on
+  disk (`build_pool` reads them). Round 0's nurseries are reused by label
+  = the start pool's path, so re-exporting a different pool into the same
+  folder would be silently reused (export to a new folder instead).
+  `--export` overwrites its folder without asking, and writes a
+  hall-of-fame-only folder (`load_brain_pool` reads it; `load_snapshot`
+  can't). `distance` uses the private `Brain._arrays`.
+- **Race measures:** in 4D, race fed to mate (1,200 ticks from full bodies)
+  sits near its ceiling (0.88-0.94) where calibration reads ~12%, so it
+  ranks brains poorly there; collapses per scenario are noisy in 2D (r ~0.25).
+  A longer race, or fed read over the race's second half, would fix the
+  first (not done).
+- **`o2_rung_a.py`'s pack-bite count** is a heuristic (the pack shrank by
+  at most a bite while the NPC stayed put); untested.
+- **`o2_check.py`'s `--arms` / `--pack-on-shift`:** smoke-run only.
+- **Performance:** a race-loop round takes 33-43 min (18 nurseries x 20k
+  ticks, then 360 brains x 8 scenarios); each race task is one hall (20
+  brains in a row), so with 18 halls on 10 workers the last wave idles.
+- **Calibration:** `o2_target` returns its nearest point even when nothing
+  is within tolerance; the report says so, but a script reading only the
+  numbers wouldn't notice.
+- **Still open from the third review:** `new_output_bias` not validated;
+  no counter for wage that doesn't fit the pack; `o2_surprise` patches
+  `work.meal` at import; `o2_longterm` reuses checkpoints without checking
+  rules; `o2_longterm`, `o2_surprise`, `o2_payoff` untested.
+- **Disk:** ~880 MB of O2 snapshots, none M2-checked (5zorro's call).
 
 ## Known gaps (third pre-compaction review, 2026-11-20)
 - **Sim (security/stability):** `new_output_bias` isn't validated in
