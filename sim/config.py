@@ -292,6 +292,13 @@ class Config:
     # its own post while its shift is off takes this damage per tick (cause
     # "pain"), except on its way to or in the outhouse. 0 = off.
     post_pain: float = 0.0
+    # Unemployment wage (5zorro, 2026-11-21: newcomers fed "just enough to
+    # survive" until their first occupation tick): an NPC that hasn't yet had a
+    # tick of its first shift, within dole_margin of a starvation line (lowest
+    # nutrient vs starving_threshold, body vs min_body_mass), eats one bite
+    # (bite_size) from the soil as a meal, at the start of the tick.
+    unemployment_dole: bool = False
+    dole_margin: float = 0.05
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

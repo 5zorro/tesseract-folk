@@ -1,7 +1,8 @@
 """5zorro's zero-food world (docs/plan-occupations.md, 2026-11-21): the
 hand-built worker check over carry room x wage.
 
-No wild food (`food_growth_rate` 0, `initial_food_fraction` 0); a worker's own
+No wild food (`food_growth_rate` 0, `initial_food_fraction` 0); newcomers get
+the unemployment wage until their first shift tick (`--no-dole` to drop it); a worker's own
 post hurts it off shift (`post_pain`); carry room is a ratio of body weight
 (`carry_body_ratio`). Otherwise rung B's world: 2 posts, the pack wage in
 `--meal-breaks` payments, no forced part (walked in once, then free). Two arms
@@ -40,13 +41,13 @@ METRICS = (("fed", "fed"), ("births", "late_births"), ("top-ups", "late_spawns")
            ("wage share", "wage_share"), ("unpaid", "unpaid"), ("pack eats", "pack_eat_share"))
 
 
-def zero_food(ratio: float, pain: float, extra: dict) -> dict:
-    return {**ZERO_FOOD, "carry_body_ratio": ratio, "post_pain": pain, **extra}
+def zero_food(ratio: float, pain: float, extra: dict, dole: bool = True) -> dict:
+    return {**ZERO_FOOD, "carry_body_ratio": ratio, "post_pain": pain, "unemployment_dole": dole, **extra}
 
 
 def run_cell(task: tuple) -> list[dict]:
-    dims, arm, ratio, wage, seeds, ticks, posts, breaks, pain, extra, pack = task
-    rules = zero_food(ratio, pain, extra)
+    dims, arm, ratio, wage, seeds, ticks, posts, breaks, pain, extra, pack, dole = task
+    rules = zero_food(ratio, pain, extra, dole)
     rows = check((dims, arm, SOURCES[dims], seeds, ticks, 0.0, posts, wage, False, breaks, rules, pack))
     for r in rows:
         r.update(ratio=ratio, wage=wage, pack_eat_share=r["eats_pack"] / r["eats"] if r.get("eats") else np.nan)
@@ -79,6 +80,7 @@ def main() -> None:
                     "lowest nutrient (above 1 = whenever it carries food)")
     ap.add_argument("--no-mating", action="store_true", help="the worker doesn't signal mate on shift "
                     "(the first grid, 2026-11-21)")
+    ap.add_argument("--no-dole", action="store_true", help="no unemployment wage (the first grids, 2026-11-21)")
     ap.add_argument("--set", default="", help="extra rules, e.g. carry_capacity=2")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--ticks", type=int, default=10_000)
@@ -93,13 +95,13 @@ def main() -> None:
     seeds = list(range(a.seeds))
     extra = parse_overrides(a.set)
     pack = {"pack_hunger": a.pack_hunger, "on_shift": True, "leave": True, "mate": not a.no_mating}
-    tasks = [(d, arm, ratio, wage, seeds, a.ticks, a.posts, a.meal_breaks, a.pain, extra, pack)
+    tasks = [(d, arm, ratio, wage, seeds, a.ticks, a.posts, a.meal_breaks, a.pain, extra, pack, not a.no_dole)
              for d in a.dims for ratio in a.ratios for wage in a.wages for arm in a.arms]
     tasks.sort(key=lambda t: -t[0])
     print(f"zero-food check: {len(tasks)} cells x {a.seeds} seeds x {a.ticks} ticks", flush=True)
     with ProcessPoolExecutor(max_workers=a.jobs) as pool:
         rows = [r for cell in pool.map(run_cell, tasks) for r in cell]
-    settings = {"dims": a.dims, "ratios": a.ratios, "wages": a.wages, "pain": a.pain, "posts": a.posts,
+    settings = {"dole": not a.no_dole, "dims": a.dims, "ratios": a.ratios, "wages": a.wages, "pain": a.pain, "posts": a.posts,
                 "meal_breaks": a.meal_breaks, "pack_worker": pack, "set": extra, "sources": SOURCES,
                 "seeds": a.seeds, "ticks": a.ticks, "zero_food": ZERO_FOOD, "physics": physics_tag()}
     saved = {"settings": settings, "rows": rows}

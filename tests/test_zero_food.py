@@ -108,3 +108,42 @@ def test_bad_settings_are_refused():
         Simulation(Config(**WORK, post_pain=-0.1))
     with pytest.raises(ValueError, match="carry_body_ratio"):
         Simulation(Config(**WORK, carry_body_ratio=float("nan")))
+
+
+ZERO = dict(food_growth_rate=0.0, initial_food_fraction=0.0)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_newcomers_are_fed_just_enough_until_their_first_shift_tick(engine):
+    sim = engine(Config(**{**WORK, **ZERO, "adult_age": 10_000, "unemployment_dole": True}))   # never a post
+    sim.overrides = {n.id: Do("stay") for n in sim.npcs}
+    start = sim.total_mass()
+    sim.run(600)                                  # six bodies' worth of time with no food at all
+    cfg = sim.cfg
+    for n in sim.npcs:
+        assert not n.employed and n.collapses == 0
+        assert n.body >= cfg.min_body_mass and n.nutrients.min() >= cfg.starving_threshold
+        assert n.body < cfg.min_body_mass + cfg.dole_margin + cfg.bite_size + 1e-9    # just enough
+    assert counted(sim, "work_dole") > 0
+    assert sim.total_mass() == pytest.approx(start, rel=1e-12)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_dole_ends_at_the_first_shift_tick(engine):
+    sim = engine(Config(**{**WORK, **ZERO, "unemployment_dole": True}))
+    sim.overrides = {n.id: Do("stay") for n in sim.npcs}
+    sim.run(1)
+    worker = first(sim)
+    assert worker.post == 0 and worker.employed          # post 0's shift starts at tick 0
+    assert not any(n.employed for n in sim.npcs if n.post < 0)
+    sim.run(300)
+    assert first(sim).collapses > 0                      # employed, unpaid at no wage: starves
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_without_the_dole_newcomers_starve(engine):
+    sim = engine(Config(**{**WORK, **ZERO, "adult_age": 10_000}))
+    sim.overrides = {n.id: Do("stay") for n in sim.npcs}
+    sim.run(300)
+    assert all(n.collapses > 0 for n in sim.npcs)
+    assert counted(sim, "work_dole") == 0

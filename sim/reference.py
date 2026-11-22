@@ -974,6 +974,9 @@ class ReferenceSimulation:
         for npc in alive:
             if npc.post >= 0:
                 work.tend(self, npc, self.posts)
+        if cfg.unemployment_dole:
+            for npc in alive:
+                work.dole(self, npc)
 
     # ============================================================== helpers
     def _spatial_index(self) -> dict:

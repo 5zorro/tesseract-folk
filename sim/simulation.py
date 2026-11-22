@@ -843,6 +843,9 @@ class Batch:
                 work.assign(s, counts, [NPCView(P, slot) for slot in adults.tolist()])
             for slot in live[P.post[live] >= 0].tolist():
                 work.tend(s, NPCView(P, slot), s.posts)
+            if s.cfg.unemployment_dole:
+                for slot in live[~P.employed[live]].tolist():
+                    work.dole(s, NPCView(P, slot))
 
     # Cells per pass of the world step: about one 4D map (10,000 cells) at a time
     # stays in the CPU's cache even with 16 processes sharing it. Measured

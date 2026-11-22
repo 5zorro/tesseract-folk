@@ -2406,6 +2406,31 @@ body by wage 2.5 / 4 / 6:
   the zero-food world works where a body's reserve (1 / metabolism) covers
   the gaps between wages, and the carry ratio stops mattering once it does.
 
+**Unemployment wage (5zorro, 2026-11-21):** "wait, so we have been starving
+all the newcomers/babies because they don't have an occupation until they
+come of age? boo. lets make them be fed 'just enough to survive' via
+'unemployment wages' up until their first occupation tick." (Only the
+zero-food world starved them: elsewhere newcomers forage wild food until
+they get a post.)
+- **Rule (`unemployment_dole`, off by default; both engines):** an NPC is
+  employed from the first tick of its first shift (`employed`, set by
+  `work.tend`; newborns and top-ups start unemployed, a collapse doesn't
+  undo it). At the start of each tick, after the workers are tended, every
+  unemployed NPC (id order) whose lowest nutrient is below
+  `starving_threshold` + `dole_margin` (0.05) or whose body is below
+  `min_body_mass` + `dole_margin` is fed one bite (`bite_size`) from the
+  soil, eaten as a meal (the food that best fixes its deficits, into the
+  body). Just enough to survive: it hovers a bite above the starvation
+  lines. Counter `work_dole` (mass).
+- **Prediction (AI-LLM, before the rerun; mating worker, the same grid):**
+  newcomers no longer starve before their first shift, so 2D's churn falls:
+  2D worker births rise from 0-3 to 20-60 per 5k ticks at ratio 3, with
+  top-ups still above births (an employed 2D body still has a 100-tick
+  reserve against a 200-tick off shift), and in 2D the carry ratio now
+  matters (ratio 3 beats 0.5 clearly). 4D births rise ~20%, top-ups fall
+  by half. Naive brains: fewer collapses (newcomers fed), births still ~0
+  (adults still can't feed themselves).
+
 ## O2: next and open (2026-11-20/21, third compaction; superseded above)
 - **Pack check read (2026-11-20):** results, the probe and what they mean
   are above ("Pack check results", "Probe results"). Short version: old

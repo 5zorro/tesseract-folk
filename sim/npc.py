@@ -210,6 +210,7 @@ class NPC:
     shift_clean: bool = False
     shift_ticks: int = 0
     to_outhouse: bool = False      # being walked to the outhouse (Config.outhouses)
+    employed: bool = False         # had a tick of its first shift (Config.unemployment_dole)
 
     def __post_init__(self):
         if self.eaten is None:

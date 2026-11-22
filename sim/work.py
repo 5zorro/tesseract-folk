@@ -30,7 +30,7 @@ from .world import wrapped_delta
 
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
                  "work_paid", "work_shift_ticks", "work_post_ticks", "work_outhouse_poops",
-                 "work_outhouse_walk_ticks", "work_unpaid", "work_pain_ticks")
+                 "work_outhouse_walk_ticks", "work_unpaid", "work_pain_ticks", "work_dole")
 WAGE_RULES = ("clean", "meal", "pack")
 POST_LAYOUTS = ("random", "ring")
 
@@ -91,6 +91,8 @@ def check_work_settings(cfg) -> None:
         raise ValueError("post_layout 'ring' needs at least 2 dimensions")
     if not 1 <= cfg.meal_breaks <= cfg.shift_length:
         raise ValueError(f"meal_breaks must be within 1-{cfg.shift_length}, got {cfg.meal_breaks!r}")
+    if not (np.isfinite(cfg.dole_margin) and cfg.dole_margin >= 0):
+        raise ValueError(f"dole_margin must be a number >= 0, got {cfg.dole_margin!r}")
     if cfg.outhouse_margin < 0:
         raise ValueError(f"outhouse_margin must be >= 0, got {cfg.outhouse_margin!r}")
     if cfg.wage_rule == "meal" and cfg.wage > MAX_MEAL_BITES * cfg.bite_size:
@@ -268,6 +270,7 @@ def tend(sim, npc, posts) -> None:
         npc.walking = False
     if not on:
         return
+    npc.employed = True                  # its first occupation tick ends the unemployment wage
     sim.stats.count("work_shift_ticks")
     if cfg.wage_rule in ("meal", "pack") and cfg.meal_breaks > 1 and offset in meal_offsets(cfg):
         if npc.shift_ticks and cfg.wage > 0:          # a meal break: pay the ticks so far
@@ -291,7 +294,19 @@ def tend(sim, npc, posts) -> None:
             npc.frazzled = cfg.frazzled_ticks
 
 
-def meal(sim, npc, amount: float) -> None:
+def dole(sim, npc) -> None:
+    """The unemployment wage (5zorro, 2026-11-21): an NPC not yet employed,
+    within dole_margin of starving (nutrient or body), eats one bite from the
+    soil as a meal. Just enough to survive."""
+    cfg = sim.cfg
+    if npc.employed:
+        return
+    if (float(np.min(npc.nutrients)) < cfg.starving_threshold + cfg.dole_margin
+            or float(npc.body) < cfg.min_body_mass + cfg.dole_margin):
+        sim.stats.count("work_dole", meal(sim, npc, cfg.bite_size, counter=None))   # mass, not a count
+
+
+def meal(sim, npc, amount: float, counter: str | None = "work_paid") -> float:
     """O2's wage, eaten at the end of the shift (5zorro: "eaten as a meal"):
     taken from the soil, then eaten bite by bite, each bite the food that best
     fixes the worker's deficits (eat's "need" rule, from any food type). The
@@ -299,7 +314,7 @@ def meal(sim, npc, amount: float) -> None:
     cfg, w = sim.cfg, sim.world
     got = w.take_from_soil(amount)
     if got <= 0:
-        return
+        return 0.0
     profiles = np.asarray(w.profiles)
     left = got
     while left > 1e-12:
@@ -312,7 +327,9 @@ def meal(sim, npc, amount: float) -> None:
         npc.eaten[t] += frac * cfg.bite_size
         left -= frac * cfg.bite_size
     npc.body += got
-    sim.stats.count("work_paid")
+    if counter:
+        sim.stats.count(counter)
+    return got
 
 
 def pack(sim, npc, amount: float) -> None:

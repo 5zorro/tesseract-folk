@@ -533,3 +533,4 @@ def test_zero_food_rules_turn_off_wild_food_and_keep_rung_b():
     rules = zf.zero_food(3.0, 0.01, {"carry_capacity": 2})
     assert rules["initial_food_fraction"] == 0 and rules["forced_share"] == 0 and rules["wage_rule"] == "pack"
     assert rules["carry_body_ratio"] == 3.0 and rules["post_pain"] == 0.01 and rules["carry_capacity"] == 2
+    assert rules["unemployment_dole"] and not zf.zero_food(3.0, 0.01, {}, dole=False)["unemployment_dole"]
