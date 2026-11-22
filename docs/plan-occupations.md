@@ -2430,6 +2430,32 @@ they get a post.)
   matters (ratio 3 beats 0.5 clearly). 4D births rise ~20%, top-ups fall
   by half. Naive brains: fewer collapses (newcomers fed), births still ~0
   (adults still can't feed themselves).
+- **Results with the dole (`runs/o2-zero-food-check-dole.json`; 3 seeds x
+  10k, late half, births and top-ups over 5k ticks):**
+
+  | ratio | 2D worker births / top-ups | 2D naive births / top-ups | 4D worker births / top-ups (pop) | 4D naive births / top-ups |
+  |---|---|---|---|---|
+  | 0.5 | 24-31 / 188-206 | 0 / 239-251 | 226-256 / 0 (56-65) | 0 / 171-189 |
+  | 1 | 23-36 / 166-202 | 0-1 / 230-250 | 315-405 / 0 (67-86) | 0 / 144-182 |
+  | 3 | 31-35 / 172-190 | 0-2 / 227-248 | 333-391 / 0 (77-82) | 0 / 135-187 |
+
+  (ranges over wages 2.5 / 4 / 6). Worker fed to mate 2D 0.10-0.36, 4D
+  0.47-0.68; naive 2D 0.05-0.14, 4D 0.00-0.02. Collapses per life fell
+  (2D worker 12-15 -> 4.2-5.1, naive 13-15 -> 5.2-5.9); the worker's
+  collapses are now mostly stink (2D 48%, 4D 95%: up to 80 NPCs crowd 2
+  posts without outhouses), pain still ~0.
+- **Against the prediction:** 2D worker births 20-60 with top-ups above
+  them (right: 23-37); the carry ratio clearly matters in 2D (wrong: ratio
+  3 is only a little ahead of 0.5); 4D births +20% and top-ups halved
+  (wrong, far bigger: births ~3-6x, top-ups 0, and the population grows
+  past the top-up floor to 56-86); naive fewer collapses, births ~0
+  (right).
+- **Reading:** the unemployment wage was the missing piece in 4D: a worker
+  world now carries itself on births at every carry ratio and wage. 2D's
+  workers breed, but its bodies (100 ticks of reserve) still can't bridge
+  the off shift well enough to replace the dead. Naive brains still feed
+  ~0 in both, so a race loop here starts from brains with nearly nothing
+  to tell apart; whatever they learn is new (attending, eating the pack).
 
 ## O2: next and open (2026-11-20/21, third compaction; superseded above)
 - **Pack check read (2026-11-20):** results, the probe and what they mean
