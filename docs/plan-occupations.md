@@ -2457,6 +2457,32 @@ they get a post.)
   ~0 in both, so a race loop here starts from brains with nearly nothing
   to tell apart; whatever they learn is new (attending, eating the pack).
 
+**Zero-food race loop (5zorro, 2026-11-21: "Yes, both dims"):** carry room
+1 x body, wage 4, pain 0.01, the unemployment wage; otherwise as rung B
+(`o2_race_loop.py --food 0 --wage 4 --score fed+collapses --start
+snapshots/o2-rungB-start-{2d,4d} --set
+wage_rule=pack,eat_pack_action=true,forced_share=0,initial_food_fraction=0,carry_body_ratio=1,post_pain=0.01,unemployment_dole=true`,
+6 nurseries x 20k, 8 scenarios x 1,200 ticks, pool 20, 4 rounds,
+`snapshots/o2-loopZ-{2d,4d}`, `runs/o2-loopZ-{2d,4d}.json`). The loop's
+worlds have outhouses (the check's didn't). Then its best race against the
+start pool and rung B's best in rung B's world.
+
+**Prediction (AI-LLM, before the run):**
+- **Selection works here, where rung B's didn't:** in zero food every
+  bite is wage, so fed goes with attending and eating the pack. Brains
+  arm at round 3: fed to mate up from the start pool's ~0.01-0.1 (race
+  fed) by +0.05 or more in 4D and +0.02 in 2D; attendance up +0.1 or more
+  in 4D, +0.05 in 2D, over control; luck removed, attendance correlates
+  with fed positively (Spearman > +0.3) in both, unlike rung B.
+- **`eat_pack`:** stays a small share of bites (any eat eats the pack on
+  bare ground), so no learning signal there; what rises is eating at all.
+- **Pain:** stays a rare cause (brains don't camp), and leaving the post
+  isn't selected for.
+- **Back in rung B's world:** the zero-food brains attend more than the
+  rung B loop's best and the start pool (+0.05 or more in both dims), but
+  forage worse; fed to mate within 0.03 of rung B's best, collapses
+  higher in 2D.
+
 ## O2: next and open (2026-11-20/21, third compaction; superseded above)
 - **Pack check read (2026-11-20):** results, the probe and what they mean
   are above ("Pack check results", "Probe results"). Short version: old
