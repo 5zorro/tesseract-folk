@@ -151,6 +151,7 @@ def check(task: tuple) -> list[dict]:
         row["pain_share"] = causes["pain"] / n if n else float("nan")
         row["unpaid"] = sum(h.get("work_unpaid", 0) for h in late)
         row["pain_ticks"] = sum(h.get("work_pain_ticks", 0) for h in late)
+        row["dole"] = sum(h.get("work_dole", 0) for h in late)          # mass fed by the unemployment wage
         row["intake"] = i.per_tick()
         row["fed"] = i.fed_share()
         row["eats_pack"] = sum(h.get("eats_pack", 0) for h in late)

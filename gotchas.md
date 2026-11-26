@@ -16,6 +16,11 @@ Traps that already bit us, by area. Add to this when something surprises you.
   each tick (`cover_with`).
 - **One seed is an anecdote.** Collapse counts swing a lot between windows and
   seeds. Compare configs with `scripts/sweep.py` (5+ seeds).
+- **A step advances the tick first.** `step()` does `tick += 1` before the
+  work rules and metabolism run, so tick 0 never runs: with `day_length` 20
+  and `shift_length` 6, post 0's first-day shift is ticks 1-5 and tick 6 is
+  pay day. Tests that count shift ticks after `run(n)` must count from 1
+  (tests/test_zero_food.py guards it).
 - **Generation 0 is gone by the late window.** By halfway through a 10,000-tick
   run, every generation-0 NPC has died. So late-window comparisons start at g1–2,
   and a "-" in the g0 column there is expected, not a bug.

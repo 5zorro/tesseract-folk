@@ -38,7 +38,7 @@ SOURCES = {2: "snapshots/o2-rungB-start-2d", 4: "snapshots/o2-rungB-start-4d"}
 ZERO_FOOD = dict(initial_food_fraction=0.0, wage_rule="pack", eat_pack_action=True, forced_share=0.0)
 METRICS = (("fed", "fed"), ("births", "late_births"), ("top-ups", "late_spawns"), ("pop", "pop_mean"),
            ("collapses", "collapse_rate"), ("pain", "pain_share"), ("hunger", "hunger_share"),
-           ("wage share", "wage_share"), ("unpaid", "unpaid"), ("pack eats", "pack_eat_share"))
+           ("wage share", "wage_share"), ("unpaid", "unpaid"), ("dole", "dole"), ("pack eats", "pack_eat_share"))
 
 
 def zero_food(ratio: float, pain: float, extra: dict, dole: bool = True) -> dict:

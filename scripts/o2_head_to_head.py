@@ -50,6 +50,8 @@ def pairs(items: list[str]) -> dict:
         name, _, path = item.partition("=")
         if not path:
             raise SystemExit(f"expected NAME=PATH, got {item!r}")
+        if name in out:
+            raise SystemExit(f"{name!r} is named twice")
         out[name] = path
     return out
 
@@ -93,12 +95,15 @@ def report(saved: dict) -> None:
             cells = []
             for k in ("optional", "fed", "collapses"):
                 v = np.array([m[k] for m in b], float)
-                cells.append(f"{np.nanmean(v):7.3f} +-{np.nanstd(v) / np.sqrt(max(len(v), 1)):6.3f}")
+                v = v[np.isfinite(v)]
+                se = np.std(v, ddof=1) / np.sqrt(len(v)) if len(v) > 1 else float("nan")
+                cells.append(f"{np.mean(v) if len(v) else float('nan'):7.3f} +-{se:6.3f}")
             print(f"{pool:18s} {len(b):3d} " + " ".join(f"{c:>15s}" for c in cells)
                   + f" {np.nanmean([m['eat_pack'] for m in b]):9.4f}")
-        att = [m["optional"] for m in here]
-        print(f"does attending pay here? Spearman attendance vs fed {spearman(att, [m['fed'] for m in here]):+.2f}"
-              f" / vs collapses {spearman(att, [m['collapses'] for m in here]):+.2f} ({len(here)} brains)")
+        ok = [m for m in here if all(np.isfinite(m[k]) for k in ("optional", "fed", "collapses"))]
+        att = [m["optional"] for m in ok]
+        print(f"does attending pay here? Spearman attendance vs fed {spearman(att, [m['fed'] for m in ok]):+.2f}"
+              f" / vs collapses {spearman(att, [m['collapses'] for m in ok]):+.2f} ({len(ok)} of {len(here)} brains)")
 
 
 def main() -> None:

@@ -108,6 +108,10 @@ def test_bad_settings_are_refused():
         Simulation(Config(**WORK, post_pain=-0.1))
     with pytest.raises(ValueError, match="carry_body_ratio"):
         Simulation(Config(**WORK, carry_body_ratio=float("nan")))
+    plain = dict(size=8, initial_npcs=2)                       # no posts: still checked
+    for bad in (dict(post_pain=-1.0), dict(dole_margin=float("nan")), dict(unemployment_dole=True)):
+        with pytest.raises(ValueError):
+            Simulation(Config(**plain, **bad))
 
 
 ZERO = dict(food_growth_rate=0.0, initial_food_fraction=0.0)

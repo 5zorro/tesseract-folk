@@ -28,6 +28,7 @@ import numpy as np
 from . import keyed
 from .world import wrapped_delta
 
+# Counts, except work_unpaid and work_dole, which add up mass.
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
                  "work_paid", "work_shift_ticks", "work_post_ticks", "work_outhouse_poops",
                  "work_outhouse_walk_ticks", "work_unpaid", "work_pain_ticks", "work_dole")
@@ -63,6 +64,12 @@ def in_pain(cfg, tick: int, npc, posts, relieved) -> bool:
 def check_work_settings(cfg) -> None:
     if not (np.isfinite(cfg.carry_body_ratio) and cfg.carry_body_ratio >= 0):
         raise ValueError(f"carry_body_ratio must be a number >= 0, got {cfg.carry_body_ratio!r}")
+    for name in ("post_pain", "dole_margin"):
+        value = getattr(cfg, name)
+        if not (np.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be a number >= 0, got {value!r}")
+    if cfg.unemployment_dole and not cfg.n_posts:
+        raise ValueError("unemployment_dole needs n_posts (it lasts until a worker's first shift tick)")
     if cfg.n_posts < 0:
         raise ValueError(f"n_posts must be >= 0, got {cfg.n_posts!r}")
     if not cfg.n_posts:
@@ -73,7 +80,7 @@ def check_work_settings(cfg) -> None:
         raise ValueError(f"shift_length must be within 1-{cfg.day_length - 1}, got {cfg.shift_length!r}")
     if cfg.frazzled_ticks < 0:
         raise ValueError(f"frazzled_ticks must be >= 0, got {cfg.frazzled_ticks!r}")
-    for name, low in (("frazzled_hunger_multiplier", 0.0), ("wage", 0.0), ("post_pain", 0.0)):
+    for name, low in (("frazzled_hunger_multiplier", 0.0), ("wage", 0.0)):
         value = getattr(cfg, name)
         if not (np.isfinite(value) and value >= low):
             raise ValueError(f"{name} must be a number >= {low:g}, got {value!r}")
@@ -91,8 +98,6 @@ def check_work_settings(cfg) -> None:
         raise ValueError("post_layout 'ring' needs at least 2 dimensions")
     if not 1 <= cfg.meal_breaks <= cfg.shift_length:
         raise ValueError(f"meal_breaks must be within 1-{cfg.shift_length}, got {cfg.meal_breaks!r}")
-    if not (np.isfinite(cfg.dole_margin) and cfg.dole_margin >= 0):
-        raise ValueError(f"dole_margin must be a number >= 0, got {cfg.dole_margin!r}")
     if cfg.outhouse_margin < 0:
         raise ValueError(f"outhouse_margin must be >= 0, got {cfg.outhouse_margin!r}")
     if cfg.wage_rule == "meal" and cfg.wage > MAX_MEAL_BITES * cfg.bite_size:
@@ -367,7 +372,10 @@ def pay(sim, npc) -> None:
     rich = np.asarray(sim.world.rich)
     wanted = np.flatnonzero(rich == int(np.argmin(npc.nutrients)))
     t = int(wanted[0]) if wanted.size else 0
-    amount = min(cfg.wage, carry_room(cfg, npc.body) - float(npc.inventory.sum()))
+    room = carry_room(cfg, npc.body) - float(npc.inventory.sum())
+    if cfg.wage > room:
+        sim.stats.count("work_unpaid", cfg.wage - max(room, 0.0))      # mass, not a count
+    amount = min(cfg.wage, room)
     if amount <= 1e-12:
         return
     got = sim.world.take_from_soil(amount)

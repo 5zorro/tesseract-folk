@@ -2218,7 +2218,86 @@ factor (4 brains, the first to breed wins) stays a separate design; clonal
 races avoid the mismatched-mate question, since every founder is the same
 brain.
 
-## O2: next and open (updated 2026-11-21, fourth compaction)
+## O2: next and open (updated 2026-11-26, fifth compaction)
+- **Where O2 stands:** 5zorro's zero-food world (section "5zorro's zero-food
+  world", built and read 2026-11-21/22) is the first world where attending
+  pays (luck removed, Spearman with fed +0.84 to +1.00). Its race loop
+  raised attendance (4D 0.10 -> 0.57, 2D 0.22 -> 0.37), and its best brains,
+  raced in rung B's world (food and occupations), attend 3-7x as much as
+  rung B's own best at the same fed (2D collapses 3.2 vs 1.9).
+- **Rules added (both engines, off by default, fingerprints unchanged):**
+  `post_pain` (own post off shift hurts; cause "pain"), `carry_body_ratio`
+  (carry room = ratio x body), `unemployment_dole` + `dole_margin`
+  (newcomers fed a bite when within the margin of starving, until their
+  first shift tick; NPC field `employed`); counters `work_unpaid`,
+  `work_pain_ticks`, `work_dole` (mass).
+- **Scripts:** `o2_zero_food.py` (hand-built worker check over carry ratio x
+  wage; `--no-dole`, `--no-mating` reproduce the first grids),
+  `o2_head_to_head.py` (fixed pools raced in chosen worlds), `o2_check.py`'s
+  `StayAtWork(leave=, mate=)`.
+- **First, for 5zorro:** the dole overfeeds newcomers when all their
+  nutrients are low together (fifth review; "The dole overfeeds" in the
+  zero-food section): fix it and rerun the check (and 2D's loop if it
+  moves)?
+- **Open for 5zorro (asked 2026-11-22, not answered):** what next for the
+  attending brains: rung C from them (no walk-in), rung B again from them
+  (does selection where attending costs wear it off?), 2D's reserve.
+- **Long term (5zorro):** a week of body reserve in play worlds (below);
+  carry room as slots (food types, ranged, melee, maybe a potion) with a
+  gear reserve once gear exists.
+- **Snapshots (~1.2 GB of O2 folders, 5zorro's call):** new
+  `o2-loopZ-{2d,4d}` 112 + 142 MB (nurseries, rebuildable); small pools
+  worth keeping: `o2-loopZ-best-{2d,4d}`, `o2-loopZ-control-{2d,4d}`,
+  `o2-loopB-best-{2d,4d}` (~0.8 MB each), `o2-rungB-start-{2d,4d}`; older
+  folders as listed in the fourth-compaction section below.
+- **Still open from before:** the hand-built worker check in rung B's world
+  (superseded in spirit by the zero-food result, not run); carry room 6
+  (superseded by weight-based carry); head-to-head breeding race with the
+  similarity factor; heal threshold 0.4 hard-coded; idle hunger; the
+  outhouse trigger; why 4D n101-n103 never breed.
+
+## Known gaps (fifth pre-compaction review, 2026-11-26)
+Since the fourth compaction: 7 commits plus this review's fixes; rules in
+both engines (`post_pain`, `carry_body_ratio`, `unemployment_dole`), 519
+tests, fingerprints unchanged. A fresh reviewer read the diff (no reasons
+given); findings sorted here.
+- **The dole overfeeds (real, open for 5zorro):** see "The dole overfeeds"
+  in the zero-food section; its nutrient trigger isn't tested (the test
+  starts with high nutrients, so only the body trigger fires).
+- **Fixed in this review:** `post_pain`, `dole_margin` checked without
+  posts too, and `unemployment_dole` without posts refused (it was silently
+  ignored); `pay` (the clean wage) counts `work_unpaid` too;
+  `WORK_COUNTERS` says which counters are mass; the check rows carry `dole`
+  mass (`o2_zero_food.py` reports it); `o2_head_to_head.py` drops NaN
+  brains from its Spearman and standard error and refuses a name given
+  twice.
+- **Performance (real, logged):** the array engine calls `work.dole` per
+  unemployed NPC per tick in Python (children included); the reviewer
+  measured 1.53 s -> 2.72 s per 5k ticks with 20 unemployed NPCs. Fix with
+  an array prefilter on the trigger (keep `work.dole` the authority, with a
+  slack so float32 can't drop an NPC the reference feeds); do it with the
+  dole fix.
+- **Untested (logged):** the dole when soil can't cover a bite, for an
+  adult left without a post by `workers_per_post`, for children; old
+  snapshots without `employed` (workers get the dole until their next
+  shift tick); the pain exemption for `to_outhouse` / relieved (only the
+  engine-parity world covers it); `give` with weight-based room; `pack` when
+  a shrunk body's room is below what it carries.
+- **Deliberate, now written down:** the inventory sense stays
+  inventory / `carry_capacity` under weight-based room (so a brain's input
+  means mass in both worlds; noted in config); `carry_capacity` must then
+  stay > 0 (not checked, as before). The hand-built worker signals mate at
+  the post (`StayAtWork(mate=True)`, documented in the plan): the "world
+  can hold on births" verdict rests on that policy, which naive brains
+  don't have. `StayAtWork.able` restates `reference._can_mate` and would
+  drift if mating rules change; `away()` swaps "+" / "-" in move names.
+- **Measurement gaps:** races don't count pain, so whether the loop taught
+  leaving the post is unmeasured; 4D race fed in rung B's world sits near
+  its ceiling (~0.93), so "as fed" there is weak evidence.
+- **Disk:** O2 snapshots now ~1.2 GB (5zorro's call; small pools listed in
+  "O2: next and open").
+
+## O2: next and open (updated 2026-11-21, fourth compaction; superseded above)
 - **Where O2 stands (2026-11-21):**
   - Rung A trained in the meal and backpack worlds selected no average
     attendance; races find rare jumpers; the race loop (selection by races
@@ -2266,7 +2345,7 @@ brain.
     multiplier in O2 worlds; the outhouse trigger; why 4D pools n101-n103
     never breed.
 
-### 5zorro's zero-food world (2026-11-21, not built)
+### 5zorro's zero-food world (2026-11-21/22, built and read)
 5zorro: "how about there is zero foraging food to be had, but the
 occupation spaces become 'pain' spaces when not on shift. then see if the
 brains are able to feed and breed from the inventories."
@@ -2545,6 +2624,22 @@ Luck removed, attending pays in the zero-food world (Spearman with fed
     +0.05 or more (right, far more: +0.50 to +0.59); forage worse (wrong:
     as fed); fed within 0.03 of rung B's best (right: within 0.01);
     collapses higher in 2D (right: 3.2 vs 1.9).
+- **The dole overfeeds (found in the fifth review, 2026-11-26; measured):**
+  when the nutrient trigger fires with all three nutrients low together (as
+  in a top-up, whose nutrients decay in step), each dole bite fills
+  satiation (+0.35 a bite, -0.01 a tick) faster than it lifts nutrients, so
+  the trigger stays on and the dole feeds a bite most ticks: body mass climbs
+  while the NPC still starves (reviewer, reference engine, 1 NPC from
+  nutrients 0.1: body 1.0 -> 7.7 in 100 ticks). In the check world (worker,
+  ratio 1, wage 4, 1 seed x 4k ticks): 2D dole 485 mass against 1,147 wage
+  payments (each <= 0.8; so the dole is a large share of 2D's food),
+  unemployed bodies mean 0.71, max 2.06; 4D dole 153 mass against 4,117
+  payments (a small share), unemployed bodies mean 0.48, max 1.3. So the 4D
+  results with the dole mostly stand; 2D's dole-era births (check 23-37,
+  the loop's 2D) are partly dole-fed. Fix proposed (5zorro's call): count a
+  dole bite only where it helps (skip the nutrient trigger when the best
+  food's satiation is high, or one bite per N ticks), then rerun the check
+  (~6 min) and, if 2D moves, the 2D loop (~1 h) and head to head.
 - **Open (for 5zorro):** what next with brains that attend:
   - rung B again from the zero-food best (does a world where attending
     costs wear it off under selection?);
