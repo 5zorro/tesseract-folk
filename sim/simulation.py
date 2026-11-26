@@ -844,7 +844,12 @@ class Batch:
             for slot in live[P.post[live] >= 0].tolist():
                 work.tend(s, NPCView(P, slot), s.posts)
             if s.cfg.unemployment_dole:
-                for slot in live[~P.employed[live]].tolist():
+                # Prefilter in arrays (a superset: the slack keeps float32 from
+                # dropping an NPC the reference feeds); work.dole decides.
+                c, slack = s.cfg, 1e-6
+                near = ((P.body[live] < c.min_body_mass + c.dole_margin + slack)
+                        | (P.nutrients[live].min(axis=1) < c.starving_threshold + c.dole_margin + slack))
+                for slot in live[~P.employed[live] & near].tolist():
                     work.dole(s, NPCView(P, slot))
 
     # Cells per pass of the world step: about one 4D map (10,000 cells) at a time

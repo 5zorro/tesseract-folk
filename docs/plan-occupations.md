@@ -2235,10 +2235,10 @@ brain.
   wage; `--no-dole`, `--no-mating` reproduce the first grids),
   `o2_head_to_head.py` (fixed pools raced in chosen worlds), `o2_check.py`'s
   `StayAtWork(leave=, mate=)`.
-- **First, for 5zorro:** the dole overfeeds newcomers when all their
-  nutrients are low together (fifth review; "The dole overfeeds" in the
-  zero-food section): fix it and rerun the check (and 2D's loop if it
-  moves)?
+- **Dole fixed (2026-11-26):** the nutrient trigger waits for an empty
+  stomach (`dole_satiation`); the check rerun moved nothing (4D identical,
+  2D births within +-15%), so the zero-food results stand ("The dole fix"
+  and "Rerun results" in the zero-food section).
 - **Open for 5zorro (asked 2026-11-22, not answered):** what next for the
   attending brains: rung C from them (no walk-in), rung B again from them
   (does selection where attending costs wear it off?), 2D's reserve.
@@ -2261,9 +2261,10 @@ Since the fourth compaction: 7 commits plus this review's fixes; rules in
 both engines (`post_pain`, `carry_body_ratio`, `unemployment_dole`), 519
 tests, fingerprints unchanged. A fresh reviewer read the diff (no reasons
 given); findings sorted here.
-- **The dole overfeeds (real, open for 5zorro):** see "The dole overfeeds"
-  in the zero-food section; its nutrient trigger isn't tested (the test
-  starts with high nutrients, so only the body trigger fires).
+- **The dole overfeeds (real; fixed 2026-11-26):** see "The dole fix" in
+  the zero-food section; the nutrient trigger is now tested, and the old
+  "just enough" test (which passed vacuously) checks all its NPCs live.
+  The array prefilter closes the performance gap below.
 - **Fixed in this review:** `post_pain`, `dole_margin` checked without
   posts too, and `unemployment_dole` without posts refused (it was silently
   ignored); `pay` (the clean wage) counts `work_unpaid` too;
@@ -2640,6 +2641,67 @@ Luck removed, attending pays in the zero-food world (Spearman with fed
   dole bite only where it helps (skip the nutrient trigger when the best
   food's satiation is high, or one bite per N ticks), then rerun the check
   (~6 min) and, if 2D moves, the 2D loop (~1 h) and head to head.
+- **The dole fix (5zorro: "can you fix the unemployment wage and rerun?",
+  2026-11-26; built):** the nutrient trigger feeds only when the food the
+  bite would pick has satiation <= `dole_satiation` (default 0, an empty
+  stomach for it); the body trigger isn't gated. `dole_satiation` 1.0 is
+  the old rule exactly. The satiation itself is the timer: no new NPC
+  state. The array engine prefilters the trigger in arrays (the logged
+  performance gap). Probe (reference engine, 3 newcomers standing still,
+  1,500 ticks, measured): 2D old rule body mean 4.0 / max 8.4, dole 66
+  mass, all dead; gated body mean 1.1 / max 1.6, dole 20, all dead; 4D
+  identical under both (all live).
+- **Why an idle 2D newcomer dies whatever the dole does (model-generated,
+  consistent with the probe):** satiation caps how fast any eater can
+  refill a nutrient: one bite per food type per satiation_gain /
+  satiation_decay = 35 ticks at empty, so per nutrient at most
+  nutrition_per_bite x (0.9 + 0.1 + 0.1) / 35 = 0.0047 a tick. 2D's
+  nutrient decay is 0.003, but 0.0075 standing still (idle x2.5): over
+  the cap. 4D's is 0.00108 / 0.0027: under it. With idle hunger off, the
+  gated dole holds 2D nutrients >= 0.15 (deaths there were stink from
+  standing in their own poop). And nutrients come with mass: holding them
+  costs ~0.011 mass a tick, a body near 1.1 at metabolism 0.01 (2D) and
+  the same in 4D (both scale by 0.36), so "just enough" is a body near
+  1.1, not 0.35. The old test of it passed vacuously (dead NPCs left
+  `sim.npcs`); it now runs with idle hunger off and checks all three live.
+- **Prediction for the rerun (written before it, 2026-11-26):** same grid
+  as the dole grid (3 seeds x 10k ticks, ratios 0.5/1/3 x wages 2.5/4/6).
+  Predict 2D worker births fall by at least a third at wage >= 4 (old
+  30.7-36), and the dole column is smaller than the probe's 485, because
+  the old rule's extra bites built the body that breeding draws on. 4D
+  worker births within +-10% of the old (226-405), because the 4D probe
+  was identical under both rules. Belief from: measured (probe),
+  model-generated (the cap). Wrong if: 2D births within +-15% of the old,
+  or 4D moves more than 10%.
+- **Rerun results (measured, `runs/o2-zero-food-check-dole2.json`; old
+  rule rerun `runs/o2-zero-food-check-dole-old2d.json`, 2D worker,
+  `--set dole_satiation=1.0`):** 4D: every cell identical to the old grid
+  (HIT: the gate never fired there). 2D worker births at wage >= 4: 27.7 /
+  36 / 29 / 34.3 / 35.3 / 30.7 against the old 30.7 / 36 / 28 / 29.7 /
+  34.7 / 34.7: within +-15% (MISS). The old rule rerun matches the old grid
+  exactly (HIT: 1.0 is the old rule) and its dole mass (late half, mean
+  over seeds) is 404-493 against the gated 401-500, no higher (second
+  MISS: I had predicted >= 10% higher). Two MISSes on one question, so no
+  further quick test; the account instead:
+  - Assumptions: (a) the reviewer's runaway (one idle NPC, all nutrients
+    set to 0.1) happens in the check world; (b) the fifth review's high
+    unemployed bodies (mean 0.71, max 2.06) came from that runaway.
+  - Both MISSes contradict (a): the gate barely changes how much the dole
+    feeds, so the ratchet is rare there. Against (b): holding three
+    nutrients costs a body near 1.1 (above), so 0.71 mean is under the
+    nutrient-balanced body, not overfed.
+  - Scale: a local case (one NPC, nutrients bottomed out together,
+    standing still) that vanishes at population scale, where newcomers
+    mostly don't start from that state.
+  - What the evidence proves: the gate stops the runaway where it happens
+    (probe, tests) and changes nothing measurable in the check. What it
+    doesn't: that the review's "2D partly dole-fed" was overfeeding. The
+    dole is a large share of 2D's food (~400-500 mass per late half vs
+    2D's wage) because it is what keeps 2D newcomers alive, as 5zorro
+    asked; that is the design, not a leak.
+  - So 2D didn't move: the 2D loop and head to head stand and weren't
+    rerun. The gate stays as the default (it costs nothing measured and
+    removes a real failure mode).
 - **Open (for 5zorro):** what next with brains that attend:
   - rung B again from the zero-food best (does a world where attending
     costs wear it off under selection?);

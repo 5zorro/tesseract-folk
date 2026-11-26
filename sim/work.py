@@ -64,7 +64,7 @@ def in_pain(cfg, tick: int, npc, posts, relieved) -> bool:
 def check_work_settings(cfg) -> None:
     if not (np.isfinite(cfg.carry_body_ratio) and cfg.carry_body_ratio >= 0):
         raise ValueError(f"carry_body_ratio must be a number >= 0, got {cfg.carry_body_ratio!r}")
-    for name in ("post_pain", "dole_margin"):
+    for name in ("post_pain", "dole_margin", "dole_satiation"):
         value = getattr(cfg, name)
         if not (np.isfinite(value) and value >= 0):
             raise ValueError(f"{name} must be a number >= 0, got {value!r}")
@@ -299,16 +299,31 @@ def tend(sim, npc, posts) -> None:
             npc.frazzled = cfg.frazzled_ticks
 
 
-def dole(sim, npc) -> None:
-    """The unemployment wage (5zorro, 2026-11-21): an NPC not yet employed,
-    within dole_margin of starving (nutrient or body), eats one bite from the
-    soil as a meal. Just enough to survive."""
+def dole_due(sim, npc) -> bool:
+    """Whether the unemployment wage feeds this NPC now (see dole)."""
     cfg = sim.cfg
     if npc.employed:
-        return
-    if (float(np.min(npc.nutrients)) < cfg.starving_threshold + cfg.dole_margin
-            or float(npc.body) < cfg.min_body_mass + cfg.dole_margin):
-        sim.stats.count("work_dole", meal(sim, npc, cfg.bite_size, counter=None))   # mass, not a count
+        return False
+    if float(npc.body) < cfg.min_body_mass + cfg.dole_margin:
+        return True
+    if float(np.min(npc.nutrients)) < cfg.starving_threshold + cfg.dole_margin:
+        return float(npc.satiation[best_food(np.asarray(sim.world.profiles), npc)]) <= cfg.dole_satiation
+    return False
+
+
+def dole(sim, npc) -> None:
+    """The unemployment wage (5zorro, 2026-11-21): an NPC not yet employed,
+    within dole_margin of starving (body; or nutrient, when the bite would land
+    on a stomach empty of that food, dole_satiation), eats one bite from the
+    soil as a meal. Just enough to survive."""
+    if dole_due(sim, npc):
+        sim.stats.count("work_dole", meal(sim, npc, sim.cfg.bite_size, counter=None))   # mass, not a count
+
+
+def best_food(profiles: np.ndarray, npc) -> int:
+    """The food a bite of a meal picks: the one that best fixes the eater's
+    deficits, discounted by satiation (eat's "need" rule)."""
+    return int(np.argmax((profiles @ (1.0 - npc.nutrients)) * (1.0 - npc.satiation)))
 
 
 def meal(sim, npc, amount: float, counter: str | None = "work_paid") -> float:
@@ -324,8 +339,7 @@ def meal(sim, npc, amount: float, counter: str | None = "work_paid") -> float:
     left = got
     while left > 1e-12:
         frac = min(cfg.bite_size, left) / cfg.bite_size
-        value = (profiles @ (1.0 - npc.nutrients)) * (1.0 - npc.satiation)
-        t = int(np.argmax(value))
+        t = best_food(profiles, npc)
         npc.nutrients = np.clip(
             npc.nutrients + frac * cfg.nutrition_per_bite * profiles[t] * (1.0 - npc.satiation[t]), 0.0, 1.0)
         npc.satiation[t] = min(1.0, npc.satiation[t] + cfg.satiation_gain * frac)

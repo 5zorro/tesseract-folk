@@ -88,10 +88,11 @@ pays (Spearman +0.84 to +1.00), 4D attendance 0.10 -> 0.57. Head to head
 rung B's best and are as fed. Pools: `snapshots/o2-loopZ-{best,control}-{2d,4d}`,
 `snapshots/o2-loopB-best-{2d,4d}`. Open for 5zorro: rung B again from them,
 rung C, 2D's reserve (week-of-reserve idea).
-Fifth review (2026-11-26): the dole overfeeds newcomers whose nutrients are
-all low together (2D's dole-era births partly dole-fed; 4D mostly stands);
-fix + rerun is 5zorro's call, first in plan-occupations "O2: next and open
-(updated 2026-11-26)"; gaps in "Known gaps (fifth pre-compaction review)".
+Fifth review (2026-11-26) found the dole could overfeed (satiation ratchet);
+fixed the same day (`dole_satiation`, empty stomach on the nutrient
+trigger). The check rerun moved nothing (4D identical, 2D within +-15%), so
+the zero-food results stand; plan-occupations "The dole fix" / "Rerun
+results". Gaps in "Known gaps (fifth pre-compaction review)".
 
 **Before that (2026-11-21, fourth compaction): 5zorro's zero-food world.**
 5zorro's newest idea: no wild food at all, and the workplaces become

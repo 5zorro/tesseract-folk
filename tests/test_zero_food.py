@@ -119,17 +119,44 @@ ZERO = dict(food_growth_rate=0.0, initial_food_fraction=0.0)
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_newcomers_are_fed_just_enough_until_their_first_shift_tick(engine):
-    sim = engine(Config(**{**WORK, **ZERO, "adult_age": 10_000, "unemployment_dole": True}))   # never a post
+    # Idle hunger off: standing still in 2D burns nutrients (0.0075 a tick)
+    # faster than satiation lets any eater refill them (~0.0047), dole or not.
+    sim = engine(Config(**{**WORK, **ZERO, "adult_age": 10_000, "unemployment_dole": True,   # never a post
+                           "idle_hunger_multiplier": 1.0}))
     sim.overrides = {n.id: Do("stay") for n in sim.npcs}
     start = sim.total_mass()
-    sim.run(600)                                  # six bodies' worth of time with no food at all
-    cfg = sim.cfg
-    for n in sim.npcs:
-        assert not n.employed and n.collapses == 0
-        assert n.body >= cfg.min_body_mass and n.nutrients.min() >= cfg.starving_threshold
-        assert n.body < cfg.min_body_mass + cfg.dole_margin + cfg.bite_size + 1e-9    # just enough
+    cfg, top = sim.cfg, 0.0
+    for _ in range(600):                          # six bodies' worth of time with no food at all
+        sim.step()
+        assert len(sim.npcs) == 3                 # nobody dropped out of the checks below
+        for n in sim.npcs:
+            assert not n.employed and n.collapses == 0
+            assert n.body >= cfg.min_body_mass and n.nutrients.min() >= cfg.starving_threshold
+            top = max(top, n.body)
+    # Just enough: the nutrients need ~0.011 mass a tick (3 x 0.003 / (0.15 x 1.1) bites of 0.2),
+    # which holds a body near 1.1 at metabolism 0.01; no climb past that.
+    assert top < 1.5
     assert counted(sim, "work_dole") > 0
     assert sim.total_mass() == pytest.approx(start, rel=1e-12)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_dole_waits_for_an_empty_stomach_on_the_nutrient_trigger(engine):
+    """All nutrients low together (fifth review): ungated, the dole fed a bite
+    most ticks, satiation ratcheted to 1 and the body ballooned while starving."""
+    def run(gate):
+        sim = engine(Config(**{**WORK, **ZERO, "adult_age": 10_000, "unemployment_dole": True,
+                               "initial_npcs": 1, "dole_satiation": gate}))
+        sim.overrides = {n.id: Do("stay") for n in sim.npcs}
+        n = first(sim)
+        n.nutrients[:] = 0.1
+        top = 0.0
+        for _ in range(100):
+            sim.step()
+            top = max(top, n.body)
+        return top
+    assert run(1.0) > 4.0                         # the old rule (any satiation passes)
+    assert run(0.0) < 2.0                         # the default: empty stomach for the picked food
 
 
 @pytest.mark.parametrize("engine", ENGINES)

@@ -297,8 +297,14 @@ class Config:
     # tick of its first shift, within dole_margin of a starvation line (lowest
     # nutrient vs starving_threshold, body vs min_body_mass), eats one bite
     # (bite_size) from the soil as a meal, at the start of the tick.
+    # The nutrient trigger feeds only when the food the bite would pick has
+    # satiation at most dole_satiation (0 = an empty stomach for it): without
+    # this gate, low nutrients kept it feeding a bite most ticks, satiation
+    # ratcheted to 1, and the bites built body while nutrients starved (fifth
+    # review, 2026-11-26). The body trigger isn't gated.
     unemployment_dole: bool = False
     dole_margin: float = 0.05
+    dole_satiation: float = 0.0
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over
