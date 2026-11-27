@@ -27,6 +27,7 @@ from .clock import SimClock
 from .config import Config
 from . import keyed
 from . import work
+from . import compost
 from .deity import Deity
 from .npc import (NPC, build_actions, check_memory_settings, check_queue, checked_action, clear_slot,
                   memory_net_shape, queue_fill, random_memory_net, slot_inputs, write_slot)
@@ -35,10 +36,11 @@ from .world import World, wrapped_delta
 
 
 # Rule 2's phases, in the order they resolve. "stay" and anything unlisted go last.
-N_PHASES = 4
+N_PHASES = 5
 SOCIAL_PHASE = 2
+DIG_PHASE = 4               # after every poop of the tick (sim/compost.py)
 _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
-           "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE}
+           "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE}
 
 
 def action_phase(name: str) -> int:
@@ -56,7 +58,8 @@ class ReferenceSimulation:
         self.clock = SimClock()
         self.stats = Stats(log_every)
         self.actions = build_actions(self.cfg.dims, self.cfg.two_eat_actions, self.cfg.actions_off,
-                                     self.cfg.extra_stay_actions, self.cfg.eat_pack_action)
+                                     self.cfg.extra_stay_actions, self.cfg.eat_pack_action,
+                                     self.cfg.compost_holes)
         self.n_actions = len(self.actions)
         self._phase = [action_phase(a) for a in self.actions]
         self._stay = queue_fill(self.actions, self.cfg.reaction_queue)
@@ -64,6 +67,8 @@ class ReferenceSimulation:
         work.check_work_settings(self.cfg)
         self.posts = work.place_posts(self.cfg, self.world, self.keys) if self.cfg.n_posts else []
         self.world.quiet = work.quiet_mask(self.cfg, self.posts)
+        compost.check_settings(self.cfg)
+        self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
         self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
         self._act_index = {name: i for i, name in enumerate(self.actions)}
         self.n_inputs = self.sensor_size()
@@ -115,6 +120,8 @@ class ReferenceSimulation:
         self.deity.step(self.tick, self.world, self.keys, self.stats)
         if cfg.n_posts:
             self._work()
+        if cfg.compost_holes:
+            compost.prune(self)
 
         order = self._priority_order()
         chosen = self.queued(order, self.decide_all(order, self._spatial_index()))
@@ -425,12 +432,15 @@ class ReferenceSimulation:
             did = self._give(npc, index)
         elif name == "poop":
             if npc.bowel > 1e-9:
-                self.world.poop[npc.pos] += npc.bowel
+                if not (self.holes and compost.bury(self, npc.pos, npc.bowel)):
+                    self.world.poop[npc.pos] += npc.bowel
                 npc.bowel = 0.0
                 self.stats.count("poops")
                 did = True
         elif name == "mate":
             did = self._mate(npc, index, births)
+        elif name == "dig":
+            did = compost.dig(self, npc.pos)
         elif name == "pray":
             result = self.deity.pray(npc, self.tick)
             self.stats.count({"answered": "prayers_answered", "silent": "prayers_silent",

@@ -19,6 +19,24 @@ from .brain import Brain
 from .npc import NPC, random_memory_net, slot_inputs
 from .work import work_inputs
 
+# Outputs added after the base actions, newest last (eat_pack 2026-11-20, dig
+# 2026-11-26): a brain from before them gains each missing one as a row with
+# zero weights and the low new_output_bias.
+TRAILING_ACTIONS = ("eat_pack", "dig")
+
+
+def add_new_outputs(brain: Brain, sim) -> Brain:
+    """`brain` with the trailing outputs this world has and it lacks."""
+    trailing = 0
+    while trailing < len(sim.actions) and sim.actions[-1 - trailing] in TRAILING_ACTIONS:
+        trailing += 1
+    missing = sim.brain_spec()[2] - brain.n_out
+    if not 0 < missing <= trailing:
+        return brain
+    for k in range(missing):
+        brain = brain.add_output(sim.cfg.new_output_bias, at=sim.n_actions - missing + k)
+    return brain
+
 
 # Track-record fields of a hall-of-fame entry (plan-m2 slice R5) and their values
 # for entries saved before they existed: one life of unknown merit, no copies.
@@ -84,12 +102,9 @@ def seed_brains(sim, pool: list[dict]) -> None:
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]
-    # A brain from before eat_pack (5zorro, 2026-11-20) lacks its output, the last
-    # action: it gains one row with zero weights and a low bias.
-    if sim.cfg.eat_pack_action and sim.actions[-1] == "eat_pack":
-        n_out = sim.brain_spec()[2]
-        pool = [{**e, "brain": e["brain"].add_output(sim.cfg.new_output_bias, at=sim.n_actions - 1)}
-                if e["brain"].n_out == n_out - 1 else e for e in pool]
+    # A brain from before eat_pack (5zorro, 2026-11-20) or dig (2026-11-26) lacks
+    # those outputs, the last actions: it gains a row each (add_new_outputs).
+    pool = [{**e, "brain": add_new_outputs(e["brain"], sim)} for e in pool]
     if sim.cfg.memory_slots:
         pool = [{**e, "brain": e["brain"].with_memory(
                     random_memory_net(sim.cfg, sim.n_inputs, sim.keys.stream(0, i, keyed.MEMORY_NET)))}

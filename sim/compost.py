@@ -1,0 +1,69 @@
+"""Compost holes (5zorro, 2026-11-26: "can there be an action to 'dig compost
+hole' that protects stink the same way an outhouse does, but can only be done
+outside of city limits?"; "a tiny hole can be dug in a single tick that takes up
+only one poop"; "fills up and only lasts n ticks, whatever comes first").
+
+With `compost_holes` on, brains get one more output, `dig` (the last action, after
+`eat_pack`), and no new senses. `dig` makes the NPC's cell a hole for
+`compost_hole_ticks`, refused within `compost_city_radius` of any post (the city;
+a world without posts has none) or where a hole is already open. The next `poop`
+action on that cell goes straight into its soil (buried: no poop pool, so no
+stink) and closes the hole. Accidents and the dead still drop poop as before.
+
+Holes live per world in `sim.holes` ({cell: tick it closes}), shared by both
+engines through these helpers. `dig` resolves in its own phase after every other
+action, so a poop never lands in a hole dug the same tick.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from .world import wrapped_delta
+
+COMPOST_COUNTERS = ("holes_dug", "holes_refused", "holes_expired", "hole_poops")
+
+
+def check_settings(cfg) -> None:
+    if not (math.isfinite(cfg.compost_city_radius) and cfg.compost_city_radius >= 0):
+        raise ValueError(f"compost_city_radius must be a number >= 0, got {cfg.compost_city_radius!r}")
+    if int(cfg.compost_hole_ticks) != cfg.compost_hole_ticks or cfg.compost_hole_ticks < 1:
+        raise ValueError(f"compost_hole_ticks must be a whole number >= 1, got {cfg.compost_hole_ticks!r}")
+
+
+def in_city(cfg, posts, cell) -> bool:
+    """Within compost_city_radius (wrapped distance) of any post's cell."""
+    r2 = cfg.compost_city_radius ** 2
+    return any(float(np.sum(wrapped_delta(cell, p[0], cfg.size) ** 2)) <= r2 for p in posts)
+
+
+def prune(sim) -> None:
+    """At the start of a tick: close holes whose time is up."""
+    done = [cell for cell, end in sim.holes.items() if end <= sim.tick]
+    for cell in done:
+        del sim.holes[cell]
+    if done:
+        sim.stats.count("holes_expired", len(done))
+
+
+def dig(sim, pos) -> bool:
+    cell = tuple(int(v) for v in pos)
+    if cell in sim.holes or in_city(sim.cfg, sim.posts, cell):
+        sim.stats.count("holes_refused")
+        return False
+    sim.holes[cell] = sim.tick + int(sim.cfg.compost_hole_ticks)
+    sim.stats.count("holes_dug")
+    return True
+
+
+def bury(sim, pos, mass: float) -> bool:
+    """A poop onto an open hole: into the cell's soil, and the hole closes.
+    False (nothing done) where there is no open hole."""
+    cell = tuple(int(v) for v in pos)
+    if cell not in sim.holes:
+        return False
+    sim.world.soil[cell] += mass
+    del sim.holes[cell]
+    sim.stats.count("hole_poops")
+    return True

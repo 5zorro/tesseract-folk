@@ -45,20 +45,22 @@ from .config import Config
 from .deity import Deity
 from .npc import (NPC, build_actions, check_memory_settings, check_queue, checked_action, clear_slot,
                   memory_net_shape, queue_fill, random_memory_net, slot_inputs, write_slot)
+from . import compost
 from .population import NPCView, Population
 from .stats import Stats
 from .world import World, diffuse_mass, wrapped_delta
 
 # Rule 2's phases, in the order they resolve. "stay" and anything unlisted go last.
-N_PHASES = 4
+N_PHASES = 5
 SOCIAL_PHASE = 2
+DIG_PHASE = 4               # after every poop of the tick (sim/compost.py)
 _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
-           "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE}
+           "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE}
 
 # Settings that shape arrays, actions or senses: equal within a batch.
 STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts",
               "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision",
-              "eat_pack_action")
+              "eat_pack_action", "compost_holes")
 PRECISIONS = {"float64": np.float64, "float32": np.float32}
 # World arrays stacked by a batch (each World keeps a view of its row).
 WORLD_ARRAYS = ("soil", "food", "poop", "stink", "scent", "capacity", "zones", "need_distance", "profiles",
@@ -82,7 +84,8 @@ class Simulation:
         self.clock = SimClock()
         self.stats = Stats(log_every)
         self.actions = build_actions(self.cfg.dims, self.cfg.two_eat_actions, self.cfg.actions_off,
-                                     self.cfg.extra_stay_actions, self.cfg.eat_pack_action)
+                                     self.cfg.extra_stay_actions, self.cfg.eat_pack_action,
+                                     self.cfg.compost_holes)
         self.n_actions = len(self.actions)
         self._stay = queue_fill(self.actions, self.cfg.reaction_queue)
         check_memory_settings(self.cfg)
@@ -90,6 +93,8 @@ class Simulation:
         self.posts = work.place_posts(self.cfg, self.world, self.keys) if self.cfg.n_posts else []
         self.world.quiet = work.quiet_mask(self.cfg, self.posts)
         self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
+        compost.check_settings(self.cfg)
+        self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
         self.n_inputs = self.sensor_size()
         self.n_outputs = self.n_actions + self.cfg.memory_units
         c = self.cfg
@@ -808,6 +813,9 @@ class Batch:
             s.deity.step(self.tick, s.world, s.keys, s.stats)
         if self.n_posts:
             self._work()
+        for s in self.sims:
+            if s.cfg.compost_holes:
+                compost.prune(s)
 
         order = self._priority_order()
         self.present = order
@@ -1234,6 +1242,10 @@ class Batch:
         rest = phase == 3
         if rest.any():
             did[rest] = self._rest(order[rest], actions[rest])
+        dig = phase == DIG_PHASE
+        if dig.any():                 # rare: one NPC at a time, in priority order
+            P = self.pop
+            did[dig] = [compost.dig(self.sims[int(P.world[slot])], P.pos[slot]) for slot in order[dig].tolist()]
         P.moved_last[order] = moved
         busy = moved | (did & self._p("busy_resets_idle", P.world[order]))
         P.idle_streak[order] = np.where(busy, 0, P.idle_streak[order] + 1)
@@ -1531,8 +1543,14 @@ class Batch:
         did = np.zeros(slots.size, dtype=bool)
         poop = (actions == self._act_index.get("poop", -1)) & (P.bowel[slots] > 1e-9)
         if poop.any():
+            into = poop.copy()                       # the poops that land in the poop pool
+            if any(sim.holes for sim in self.sims):  # an open hole takes its poop first, in priority order
+                for i in np.flatnonzero(poop).tolist():
+                    sim = self.sims[int(wn[i])]
+                    if sim.holes and compost.bury(sim, P.pos[slots[i]], float(P.bowel[slots[i]])):
+                        into[i] = False
+            np.add.at(self.poop.reshape(-1), wn[into] * self.cells + flat[into], P.bowel[slots[into]])  # priority order
             s = slots[poop]
-            np.add.at(self.poop.reshape(-1), wn[poop] * self.cells + flat[poop], P.bowel[s])  # priority order
             P.bowel[s] = 0.0
             self._count("poops", wn[poop])
             did[poop] = True

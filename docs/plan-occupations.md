@@ -3172,3 +3172,28 @@ conservation for wages (rule 1), N-dimensional posts and walks (rule 2), no
 outside I/O (rule 8: the LLM pawn stays a controller outside `sim/`), and no
 fitness rewards for emergent behavior (rule 6: wages and frazzled are world
 rules for the job).
+
+## Compost holes (5zorro, 2026-11-26; built on branch `compost-hole`, off by default)
+5zorro: "can there be an action to 'dig compost hole' that protects stink the same
+way an outhouse does, but can only be done outside of city limits?" Design answers:
+city limits are a radius around any post; "a tiny hole can be dug in a single tick
+that takes up only one poop"; it "fills up and only lasts n ticks, whatever comes
+first"; "one additional output, and no additional inputs" (the "occupation area"
+senses 5zorro first proposed are deferred).
+- **Built (both engines, `sim/compost.py`):** `compost_holes` adds a `dig` output
+  (last, after `eat_pack`; old brains gain a row, `nursery.add_new_outputs`).
+  `dig` opens a hole on the NPC's cell for `compost_hole_ticks` (default 300),
+  refused within `compost_city_radius` (default 4) of any post or where a hole is
+  open. The next `poop` action there goes straight into that cell's soil (no poop
+  pool, so no stink) and closes the hole. Accidents and the dead drop poop as
+  before. `dig` resolves in its own phase after every poop of the tick. Counters
+  `holes_dug`, `holes_refused`, `holes_expired`, `hole_poops`. Open holes are
+  saved in snapshots.
+- **Choices to confirm (the AI-LLM's):** buried poop skips the poop-to-soil delay
+  (it is soil at once, so it fertilizes there sooner than an outhouse's would);
+  only the `poop` action uses a hole, not an accident; the defaults 300 / 4.
+- **Tests:** `tests/test_compost.py`; two engine-parity worlds (2D with posts and
+  `eat_pack`, 4D without posts).
+- **Not yet measured:** whether brains learn to dig and use holes (no sense tells
+  them a hole is there; they would have to dig, then poop on the spot), and
+  whether holes lift the stink ceiling the density ladders measure.

@@ -38,6 +38,7 @@ LEGACY = {
     "hall_of_fame_track_record": False,   # 2026-11-04
     "two_eat_actions": False,             # 2026-11-05; old brains have one eat output
     "eat_pack_action": False,             # 2026-11-20; off by default too
+    "compost_holes": False,               # 2026-11-26; off by default too
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06
     "hall_of_fame_birth_weight": 0.0,     # 2026-11-06
@@ -74,6 +75,7 @@ def save_snapshot(sim: Simulation, path: str | Path) -> Path:
         "format": FORMAT,
         "config": sim.cfg.to_dict(),
         "tick": sim.tick,
+        "holes": [[*cell, end] for cell, end in sorted(getattr(sim, "holes", {}).items())],
         "next_id": sim.next_id,
         "shrines": [list(s) for s in sim.world.shrines],
         "clock": sim.clock.to_dict(),
@@ -120,6 +122,7 @@ def load_snapshot(path: str | Path, log_every: int = 100) -> Simulation:
     sim.world.shrines = [tuple(s) for s in state["shrines"]]
     sim.world_changed()
     sim.tick = state["tick"]
+    sim.holes = {tuple(h[:-1]): h[-1] for h in state.get("holes", [])}   # open compost holes
     sim.next_id = state["next_id"]
     sim.clock = SimClock.from_dict(state["clock"])
     sim.deity.load_dict(state["deity"])
