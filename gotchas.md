@@ -16,6 +16,18 @@ Traps that already bit us, by area. Add to this when something surprises you.
   each tick (`cover_with`).
 - **One seed is an anecdote.** Collapse counts swing a lot between windows and
   seeds. Compare configs with `scripts/sweep.py` (5+ seeds).
+- **Negative soil makes food growth explode (found 2026-11-26; open).** When a
+  world's soil runs to ~0 (here a 1D density world whose population died out
+  and whose fast food, growth 0.08, soaked up nearly all mass), float32 rounding
+  in growth's exact transfer leaves cells slightly negative. Growth then uses
+  soil / (soil + 0.5) < 0, and `scale = min(1, soil / max(total, 1e-12))`
+  divides by the 1e-12 clamp: negative x huge negative = huge positive growth,
+  soil plunges (-14 in one tick) and the mass plug raises. Fix (not made yet,
+  the queues import `sim/`): clamp soil at 0 in the growth formula in both
+  engines (`sim/world.py` World.step, `sim/simulation.py` world step), then
+  check fingerprints. Status: open. Guarded by: nothing yet (the mass plug
+  catches it, after the fact). Found in: `predictions.md`, 2026-11-26,
+  "density ladder queue: the growth ladder's crash".
 - **A step advances the tick first.** `step()` does `tick += 1` before the
   work rules and metabolism run, so tick 0 never runs: with `day_length` 20
   and `shift_length` 6, post 0's first-day shift is ticks 1-5 and tick 6 is
