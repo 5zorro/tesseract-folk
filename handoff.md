@@ -77,9 +77,23 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-26): an unattended queue of density lever ladders is running**
+**Pick up here (2026-11-27): both queues finished; results read, not yet written up**
+- Density queue done 22:40, O2 queue done 05:28 (`runs/queue-*/status.json`). Both
+  stink ladders exit 1: 18 of 480 tasks hit an open mass-plug crash (gotchas, "No soil
+  cell can absorb the rounding entry"); their rows are saved, report them with
+  `density_ladder.py --report-only --csv runs/queue-density/stink.json` and
+  `runs/queue-o2/stink-decay.json`.
+- Results and HIT/MISS are in the private predictions log (lever ladders MISS with slow
+  thinking written out; stink decay the strongest lever; 4D: more food, fewer NPCs;
+  idle hunger no effect; rung B again MISS, rung C HIT). Next, waiting on 5zorro: which
+  of slow thinking's two tests to run, the gotcha fix, then the write-up into
+  `docs/research-tuning.md` and the plans, and the compost merge.
+
+**Before that (2026-11-26): an unattended queue of density lever ladders was running**
 - What: `scripts/run_queue.py runs/queue-density/queue.json`, started detached
-  2026-11-26 19:15 (PowerShell Start-Process, hidden). Four ladders of
+  2026-11-26 19:15, stopped ~20:25 after the growth ladder crashed on the
+  negative-soil bug (gotchas; fixed f4fcbf1), relaunched 20:29 (python pid 8944,
+  hidden). About 45 min per ladder (growth: 71/240 tasks at 13 min). Ladders now save per task to `<name>.partial.jsonl` and resume. Four ladders of
   `scripts/density_ladder.py --lever` (food growth, stink damage, patches per
   type, soil per cell; each at 5 values, 1D-4D, 6 tile sides, 3 seeds x 20k,
   floor 30). 5zorro's question: the stable population when food grows only in
@@ -90,21 +104,52 @@ decides whether lateness should cost more.
   ladder alone: `python scripts/density_ladder.py --report-only --csv
   runs/queue-density/<name>.json`. If the queue died, re-run the same command:
   it skips ladders already done.
-- Then, chained (a hidden pwsh waits for the density queue's python, pid 27052,
-  to exit): `scripts/run_queue.py runs/queue-o2/queue.json`, four
+- Then, chained (a hidden pwsh waits for the density queue's python, pid 8944 since the
+  relaunch; chain pwsh pid 9204, to exit): `scripts/run_queue.py runs/queue-o2/queue.json`, four
   `o2_race_loop.py` loops from `snapshots/o2-loopZ-best-{2d,4d}`: rung B again
   (`o2-loopBZ-*`) and rung C (`o2-loopC-*`, `walk_to_shift=false`), 2D first;
-  ~1 h per 2D loop, ~2.3 h per 4D loop. Status in `runs/queue-o2/status.json`,
+  ~1 h per 2D loop, ~2.3 h per 4D loop. Then two more lever ladders, added
+  2026-11-26 at 5zorro's request (survival-mechanics expert: games and physiology
+  charge less hunger at rest): `idle-hunger` (`idle_hunger_multiplier` 0.5-4.0)
+  and `stink-decay` (`stink_decay` 0.0125-0.2), rows in `runs/queue-o2/<name>.json`.
+  Whole chain ~11-12 h from the relaunch. Status in `runs/queue-o2/status.json`,
   reports in `runs/queue-o2/summary.txt`. If the chain died, run that command
-  (it resumes). Predictions: `predictions.md`, "rung B again and rung C".
+  (it resumes). Predictions: `predictions.md`, "rung B again and rung C" and
+  "idle-hunger and stink-decay ladders".
 - Predictions (written before): `predictions.md`, "density lever ladders".
   Mark HIT/MISS there, then write the relationships into
   `docs/research-tuning.md` and a plan section.
 - While they run: don't edit `scripts/density_ladder.py`, `scripts/o2_race_loop.py`, `scripts/o2_race.py`, `scripts/m3_ladder.py`,
   `scripts/ladder.py`, `scripts/sweep.py` or `sim/` (the queue imports them).
+- Compost holes are built but not merged: branch `compost-hole` in the git
+  worktree `../tesseract-folk-compost` (merge after both queues finish, since
+  they read `sim/` here; plan-occupations "Compost holes" on that branch). Run
+  its tests there with this checkout's `.venv` Python.
+- Disk: ~100 GB free on C: (5zorro, 2026-11-26): no need to be stingy with
+  snapshots yet; deleting them is not urgent.
+- Two experts exist (private): `.claude/agents/{neuroevolution,survival-mechanics}-expert.md`
+  with notes in `experts/` (README there).
+- Fix after the queues (fresh review 2026-11-26; the queues import these files,
+  so not touched now):
+  - `run_queue.py`: no lock or child PID, so a restart after a kill can run a
+    command twice beside an orphan; entries checked only by name (check `args`
+    are string lists and `name` is a safe file name up front); `status.json`
+    replace can fail on Windows if the file is open (retry); no timeouts;
+    default cp1252 encodings (pass utf-8); a finished run is skipped by name
+    even if its args changed.
+  - `density_ladder.py` (per-task saving and progress lines done, f4fcbf1):
+    `--values` are floats, so integer levers other than patches fail (cast to
+    the Config type); `food_capacity` builds a float64 Config without
+    RESEARCH_DEFAULTS; report nits (floor share exactly 0.05, all-NaN causes print 0%, the header
+    prints `--patches` when patches is the lever).
+  - `sim/snapshot.py` on main: old dole snapshots resume with the new gate
+    (`dole_satiation` 0); the compost branch adds LEGACY 1.0 (resume as saved).
+- Known limit (compost branch): `nursery.add_new_outputs` maps missing output
+  rows by count, so a brain trained with `dig` but without `eat_pack`, put in a
+  world with both, would be mis-mapped silently.
 - The first density ladder (floor 4) sat mostly on the floor: a MISS, logged in
   `predictions.md`; the compost-hole design (5zorro's answers) is in
-  `openitems.md` "Compost hole", not built.
+  `openitems.md` "Compost hole" (built on the branch above).
 
 **Pick up here (2026-11-22): the zero-food world is built and read**
 (plan-occupations "5zorro's zero-food world"). Rules (both engines, off by

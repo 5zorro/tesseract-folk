@@ -2906,6 +2906,11 @@ Luck removed, attending pays in the zero-food world (Spearman with fed
     would be how we train the manager net". Only standing at the post on
     shift is exempt (backward compatible). Offered, not decided: setting
     `idle_hunger_multiplier` 1 in O2's worlds (a setting, no rule change).
+    New evidence (2026-11-26): satiation caps nutrient refill at ~0.0047 a
+    tick per nutrient (research-tuning), so standing still in 2D (0.0075)
+    starves an NPC however it is fed; and the survival-mechanics expert's
+    sources (`experts/survival-mechanics/notes.md`) find games and physiology
+    charge less hunger at rest, not more.
   - Outhouse trigger: built as "just in time" (ticks to overflow <= way +
     2), not the proposed fixed 80%; 5zorro hasn't confirmed.
   - 4D: 3 of 4 pools (n101-n103) never breed in any arm, even fed and

@@ -884,10 +884,14 @@ class Batch:
 
         # Food grows toward its capacity, pulling mass out of the soil.
         room = np.clip(self.capacity[part] - food, 0.0, None)
-        soil_factor = soil / (soil + sp("soil_half_saturation"))
+        # Soil clamped at 0 here: float32 rounding in the exact transfer below can leave a
+        # cell a hair negative, and a negative soil turned factor and scale into a huge
+        # positive growth (gotchas, 2026-11-26: soil -14 in one tick).
+        avail = np.maximum(soil, 0.0)
+        soil_factor = avail / (avail + sp("soil_half_saturation"))
         growth = tp("food_growth_rate") * room * soil_factor[:, None]
         total = growth.sum(axis=1)
-        scale = np.minimum(1.0, soil / np.maximum(total, 1e-12))
+        scale = np.minimum(1.0, avail / np.maximum(total, 1e-12))
         growth *= scale[:, None]
         # Exact transfers, as in World.step: the giver loses what the receiver gained.
         before = food.copy()
