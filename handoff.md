@@ -77,6 +77,28 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
+**Pick up here (2026-11-26): an unattended queue of density lever ladders is running**
+- What: `scripts/run_queue.py runs/queue-density/queue.json`, started detached
+  2026-11-26 19:15 (PowerShell Start-Process, hidden). Four ladders of
+  `scripts/density_ladder.py --lever` (food growth, stink damage, patches per
+  type, soil per cell; each at 5 values, 1D-4D, 6 tile sides, 3 seeds x 20k,
+  floor 30). 5zorro's question: the stable population when food grows only in
+  patches D apart, and how it scales by dimension ("I want to see the
+  relationships here").
+- Check: `runs/queue-density/status.json` (state, minutes, exit per ladder);
+  when all are done, `runs/queue-density/summary.txt` holds every report. A
+  ladder alone: `python scripts/density_ladder.py --report-only --csv
+  runs/queue-density/<name>.json`. If the queue died, re-run the same command:
+  it skips ladders already done.
+- Predictions (written before): `predictions.md`, "density lever ladders".
+  Mark HIT/MISS there, then write the relationships into
+  `docs/research-tuning.md` and a plan section.
+- While it runs: don't edit `scripts/density_ladder.py`, `scripts/m3_ladder.py`,
+  `scripts/ladder.py`, `scripts/sweep.py` or `sim/` (the queue imports them).
+- The first density ladder (floor 4) sat mostly on the floor: a MISS, logged in
+  `predictions.md`; the compost-hole design (5zorro's answers) is in
+  `openitems.md` "Compost hole", not built.
+
 **Pick up here (2026-11-22): the zero-food world is built and read**
 (plan-occupations "5zorro's zero-food world"). Rules (both engines, off by
 default): `post_pain`, `carry_body_ratio`, `unemployment_dole` (newcomers fed
