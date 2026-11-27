@@ -90,10 +90,17 @@ decides whether lateness should cost more.
   ladder alone: `python scripts/density_ladder.py --report-only --csv
   runs/queue-density/<name>.json`. If the queue died, re-run the same command:
   it skips ladders already done.
+- Then, chained (a hidden pwsh waits for the density queue's python, pid 27052,
+  to exit): `scripts/run_queue.py runs/queue-o2/queue.json`, four
+  `o2_race_loop.py` loops from `snapshots/o2-loopZ-best-{2d,4d}`: rung B again
+  (`o2-loopBZ-*`) and rung C (`o2-loopC-*`, `walk_to_shift=false`), 2D first;
+  ~1 h per 2D loop, ~2.3 h per 4D loop. Status in `runs/queue-o2/status.json`,
+  reports in `runs/queue-o2/summary.txt`. If the chain died, run that command
+  (it resumes). Predictions: `predictions.md`, "rung B again and rung C".
 - Predictions (written before): `predictions.md`, "density lever ladders".
   Mark HIT/MISS there, then write the relationships into
   `docs/research-tuning.md` and a plan section.
-- While it runs: don't edit `scripts/density_ladder.py`, `scripts/m3_ladder.py`,
+- While they run: don't edit `scripts/density_ladder.py`, `scripts/o2_race_loop.py`, `scripts/o2_race.py`, `scripts/m3_ladder.py`,
   `scripts/ladder.py`, `scripts/sweep.py` or `sim/` (the queue imports them).
 - The first density ladder (floor 4) sat mostly on the floor: a MISS, logged in
   `predictions.md`; the compost-hole design (5zorro's answers) is in
