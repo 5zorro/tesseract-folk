@@ -26,13 +26,25 @@ TRAILING_ACTIONS = ("eat_pack", "dig")
 
 
 def add_new_outputs(brain: Brain, sim) -> Brain:
-    """`brain` with the trailing outputs this world has and it lacks."""
+    """`brain` with the trailing outputs this world has and it lacks.
+
+    With a reaction queue, each action is also an input: the queue sense is one
+    block of n_actions one-hots per queued slot. So a brain lacking `missing`
+    trailing actions also lacks `missing` inputs at the end of each block, and
+    gains them there with zero weights (it senses its queue as before). Found
+    2026-11-27: rung B's brains (99 inputs) didn't fit the compost world's 102
+    (queue 3 x one new action)."""
     trailing = 0
     while trailing < len(sim.actions) and sim.actions[-1 - trailing] in TRAILING_ACTIONS:
         trailing += 1
     missing = sim.brain_spec()[2] - brain.n_out
     if not 0 < missing <= trailing:
         return brain
+    q = sim.cfg.reaction_queue
+    if q and brain.n_in == sim.n_inputs - q * missing:
+        a_old = sim.n_actions - missing
+        start = sim.n_inputs - q * sim.n_actions - slot_inputs(sim.cfg) - work_inputs(sim.cfg)
+        brain = brain.insert_inputs([start + (i + 1) * a_old for i in range(q) for _ in range(missing)])
     for k in range(missing):
         brain = brain.add_output(sim.cfg.new_output_bias, at=sim.n_actions - missing + k)
     return brain

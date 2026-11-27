@@ -95,6 +95,19 @@ class Brain:
         return Brain(w1, self.b1.copy(), w2, self.b2.copy(),
                      self.memory.widen(n_in) if self.memory else None)
 
+    def insert_inputs(self, at: list[int]) -> "Brain":
+        """The same brain with zero-weight inputs inserted before the old input
+        indices `at` (numpy.insert's rule; repeat an index to insert several
+        there). Like `widen`, it behaves exactly as before; a memory net (same
+        inputs) gains them too."""
+        if self.n_hidden:
+            w1, w2 = np.insert(self.w1, at, 0.0, axis=1), self.w2.copy()
+        else:                                   # linear: w2 reads the inputs directly
+            w1 = self.w1.reshape(0, self.n_in + len(at))
+            w2 = np.insert(self.w2, at, 0.0, axis=1)
+        return Brain(w1, self.b1.copy(), w2, self.b2.copy(),
+                     self.memory.insert_inputs(at) if self.memory else None)
+
     def add_output(self, bias: float, at: int | None = None) -> "Brain":
         """The same brain with one more output row at index `at` (default: last):
         zero weights and `bias`, so it changes the other outputs' odds only

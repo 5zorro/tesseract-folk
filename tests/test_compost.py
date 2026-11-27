@@ -140,3 +140,25 @@ def test_open_holes_survive_a_snapshot(tmp_path):
     save_snapshot(sim, tmp_path / "s")
     back = load_snapshot(tmp_path / "s")
     assert back.holes == sim.holes and back.cfg.compost_holes
+
+
+@pytest.mark.parametrize("hidden", [16, 0])
+def test_old_brains_in_a_queue_world_sense_their_queue_as_before(hidden):
+    """With a reaction queue each new action is one more one-hot per queued slot:
+    an old brain gains zero-weight inputs at the end of each slot's block, so on
+    any queue without `dig` it acts exactly as before (2026-11-27: 99 vs 102)."""
+    sim = Simulation(Config(size=8, initial_npcs=1, eat_pack_action=True, compost_holes=True, reaction_queue=3,
+                            hidden_units=hidden))
+    q, a_new = 3, sim.n_actions
+    a_old = a_new - 1
+    n_in, n_hid, n_out = sim.brain_spec()[:3]
+    rng = np.random.default_rng(1)
+    w1 = rng.normal(size=(n_hid, n_in - q)) if hidden else np.zeros((0, n_in - q))
+    old = Brain(w1, np.zeros(n_hid), rng.normal(size=(n_out - 1, hidden or n_in - q)), np.zeros(n_out - 1))
+    new = add_new_outputs(old, sim)
+    new.check(*sim.brain_spec())
+    start = sim.n_inputs - q * a_new          # no memory slots or posts here
+    dig_cols = [start + i * a_new + a_old for i in range(q)]
+    x = rng.normal(size=n_in)
+    x[dig_cols] = 0.0                          # a queue with no dig in it
+    assert np.allclose(new.forward(x)[:a_old], old.forward(np.delete(x, dig_cols))[:a_old])
