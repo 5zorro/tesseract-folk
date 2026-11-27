@@ -149,13 +149,16 @@ def lever_report(saved: dict) -> None:
 
 
 DENSITY_BINS = 10 ** np.arange(-3.5, 1.01, 0.25)      # NPCs per cell, log-spaced
+MIN_BIN_NPC_TICKS = 5_000      # a bin with fewer NPC-ticks is printed but marked sparse (~) and not used for K
 
 
 def growth_report(saved: dict) -> None:
     """Natural growth (births - deaths, per 1,000 NPC-ticks) against density: every
     logged window of every world, binned by its density at the start. Top-ups are
-    not births, so the floor doesn't enter; windows at the cap are excluded (births
-    are blocked there). K = the density where growth turns from positive to negative."""
+    not counted as births (with floor > 0 they still raise a window's NPC-ticks, so
+    run curves with --floor 0); windows at the cap are excluded (births are blocked
+    there). K = where growth turns from positive to negative between two
+    neighbouring well-sampled bins (>= MIN_BIN_NPC_TICKS), reported as that range."""
     s, rows = saved["settings"], saved["rows"]
     print(f"growth rate against density: {s['seeds']} seeds x {s['ticks']} ticks, floor {s['floor']}, cap {s['cap']}, "
           f"lever {s.get('lever') or '-'} {s.get('values') or ''}, overrides {s['extra']}")
@@ -172,7 +175,7 @@ def growth_report(saved: dict) -> None:
             print(f"\n=== {dims}D side {side} ({cells} cells, {len(obs)} windows) ===")
             print(f"{'density':>15} {'windows':>7} {'births':>7} {'deaths':>7} {'growth':>7}")
             idx = np.digitize([o[0] for o in obs], DENSITY_BINS)
-            prev, k = None, math.nan
+            prev, k = None, None
             for i in sorted(set(idx)):
                 sel = [o for o, j in zip(obs, idx) if j == i]
                 nt = sum(o[1] for o in sel)
@@ -181,13 +184,14 @@ def growth_report(saved: dict) -> None:
                 b, d = 1000 * sum(o[2] for o in sel) / nt, 1000 * sum(o[3] for o in sel) / nt
                 lo = DENSITY_BINS[i - 1] if i > 0 else 0.0
                 hi = DENSITY_BINS[i] if i < len(DENSITY_BINS) else math.inf
-                mid = math.sqrt(lo * hi) if lo > 0 and math.isfinite(hi) else (hi if lo == 0 else lo)
-                if prev is not None and prev[1] > 0 >= b - d and math.isnan(k):
-                    k = prev[0]
-                prev = (mid, b - d)
-                print(f"{lo:7.4f}-{hi:<7.4f} {len(sel):7d} {b:7.2f} {d:7.2f} {b - d:+7.2f}")
-            print(f"K (growth turns negative) ~ {k:.4f} NPCs per cell" if not math.isnan(k)
-                  else "K: growth never turns from positive to negative here")
+                sparse = nt < MIN_BIN_NPC_TICKS
+                if not sparse:
+                    if prev is not None and prev[1] > 0 >= b - d and k is None:
+                        k = (prev[0], hi)              # from the last growing bin's start to this bin's end
+                    prev = (lo, b - d)
+                print(f"{lo:7.4f}-{hi:<7.4f} {len(sel):7d} {b:7.2f} {d:7.2f} {b - d:+7.2f}{' ~' if sparse else ''}")
+            print(f"K (growth turns negative) between {k[0]:.4f} and {k[1]:.4f} NPCs per cell" if k
+                  else "K: growth never turns from positive to negative in well-sampled bins here")
 
 
 def report(saved: dict) -> None:

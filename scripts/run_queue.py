@@ -153,6 +153,8 @@ def main() -> None:
             status_path.replace(status_path.with_name(f"status.stale-{time.strftime('%Y%m%d-%H%M%S')}.json"))
         status = run_all(runs, out, resume=a.resume)
     summarize(runs, out, status)
+    if not a.summary_only and any(status.get(r["name"], {}).get("exit") != 0 for r in runs):
+        raise SystemExit(1)      # a failed run shows in the end-of-run notice, not only in status.json
 
 
 if __name__ == "__main__":

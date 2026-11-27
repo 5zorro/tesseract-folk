@@ -195,8 +195,10 @@ class Run:
         out["population"] = len(sim.npcs)
         out["stable"] = float(sim.is_stable())
         out["mass_plugged"] = stats.mass_plugged / sim.total_mass()   # rounding posted to soil, net
+        # Share of food capacity filled at the end (food beyond a cell's capacity, e.g.
+        # dropped, doesn't count: it read 1.07 when it did).
         cap = float(sim.world.capacity.sum())
-        out["food_fill"] = float(sim.world.food.sum()) / cap if cap else math.nan   # at the end
+        out["food_fill"] = float(np.minimum(sim.world.food, sim.world.capacity).sum()) / cap if cap else math.nan
         if self.series:      # per logged window: [tick, population at its end, births, deaths]
             out["series"] = [[h["tick"], h["population"], h.get("births", 0), h.get("deaths", 0)]
                              for h in stats.history]

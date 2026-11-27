@@ -17,8 +17,14 @@ task ends, so a kill loses only the tasks still running.
 "Same code" is `code_hash()`: every Python file under the project root loaded in
 this process (sim/, the script, the scripts it imports). A change to any of them
 between the first start and the resume makes the old rows a different
-experiment, so they are not mixed in. Recorded tasks that failed are kept as
-done: the runs are deterministic, so the same code fails the same way again.
+experiment, so they are not mixed in. Limits: data files (e.g. the nursery
+snapshots a ladder loads) are not hashed, so don't retrain a nursery in place
+between a start and its resume; and the hash is of the bytes, so a git
+line-ending rewrite of an unchanged file also counts as a change (safe: the log
+is moved aside, the work is redone).
+
+Tasks recorded as failed are retried on resume (a kill or a broken worker pool
+fails tasks that would pass), and the log keeps only the finished ones.
 """
 from __future__ import annotations
 
@@ -62,17 +68,30 @@ class TaskLog:
         if self.path.exists():
             reason = self._load() if resume else "starting fresh (no --resume)"
             if reason:
-                stale = self.path.with_name(f"{self.path.stem}.stale-{time.strftime('%Y%m%d-%H%M%S')}"
-                                            f"{self.path.suffix}")
+                stale = self._stale_name()
                 self.path.replace(stale)
                 self.entries = []
                 self.note = f"moved the old {self.path.name} aside to {stale.name}: {reason}"
             else:
-                self.note = f"resuming: {len(self.entries)} finished task(s) from {self.path.name}"
+                retried = sum("error" in e for e in self.entries)
+                self.entries = [e for e in self.entries if "error" not in e]
+                self.note = (f"resuming: {len(self.entries)} finished task(s) from {self.path.name}"
+                             + (f"; retrying {retried} that failed" if retried else ""))
         # (Re)write the file clean: header plus the entries kept (drops a torn last line).
+        # Through a temp file, so a kill mid-write can't empty the log.
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text("".join(json.dumps(x) + "\n" for x in [self.header, *self.entries]),
-                             encoding="utf-8")
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text("".join(json.dumps(x) + "\n" for x in [self.header, *self.entries]), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def _stale_name(self) -> Path:
+        """A name for the old log that no other stale log has (kept, never overwritten)."""
+        base = f"{self.path.stem}.stale-{time.strftime('%Y%m%d-%H%M%S')}"
+        n, stale = 1, self.path.with_name(base + self.path.suffix)
+        while stale.exists():
+            n += 1
+            stale = self.path.with_name(f"{base}-{n}{self.path.suffix}")
+        return stale
 
     def _load(self) -> str:
         """Read the old log; return why it is contaminated, or "" if it is clean."""

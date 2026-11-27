@@ -61,6 +61,22 @@ def test_a_torn_last_line_is_dropped_and_the_log_rewritten(tmp_path):
     assert [json.loads(x)["key"][3] for x in p.read_text().splitlines()[1:]] == [0, 1, 9]
 
 
+def test_failed_tasks_are_retried_on_resume(tmp_path):
+    p = tmp_path / "x.partial.jsonl"
+    log = log_with(p, 2)
+    log.append({"key": [2, 12, "src", 7], "error": "BrokenProcessPool"})
+    back = TaskLog(p, SETTINGS, resume=True, code="abc")
+    assert (2, 12, "src", 7) not in back.done() and len(back.entries) == 2 and "retrying 1" in back.note
+
+
+def test_stale_logs_never_overwrite_each_other(tmp_path):
+    p = tmp_path / "x.partial.jsonl"
+    for _ in range(3):
+        log_with(p, 1)
+        TaskLog(p, SETTINGS, resume=False, code="abc")
+    assert len(stale(p)) >= 3
+
+
 def test_a_bad_line_in_the_middle_is_contamination(tmp_path):
     p = tmp_path / "x.partial.jsonl"
     log_with(p, 1)
@@ -104,11 +120,11 @@ def marks(tmp_path, name):
 
 def test_queue_resume_skips_done_runs_and_resumes_the_rest(tmp_path):
     q = queue(tmp_path, ("a", []), ("b", ["--fail"]))
-    assert run_queue(q).returncode == 0
+    assert run_queue(q).returncode == 1                        # a run failed: the queue says so
     assert marks(tmp_path, "a") == ["run"] and marks(tmp_path, "b") == ["run"]
     refused = run_queue(q)                                     # a status exists: no silent overwrite
     assert refused.returncode != 0 and "--resume" in refused.stderr
-    assert run_queue(q, "--resume").returncode == 0
+    assert run_queue(q, "--resume").returncode == 1            # b fails again
     assert marks(tmp_path, "a") == ["run"]                     # done: skipped
     assert marks(tmp_path, "b") == ["run", "resume"]           # failed: rerun with --resume passed on
     status = json.loads((q.parent / "status.json").read_text())
