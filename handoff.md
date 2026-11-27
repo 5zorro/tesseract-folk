@@ -77,13 +77,18 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-27, evening): physics and potty queues both done; nothing running**
+**Pick up here (2026-11-27, evening): physics queue done; potty queue rerunning (background shell)**
 - Results are in the private predictions log ("physics queue", "potty training"): stink sets
-  the density ceiling (K ~0.1-0.2 NPCs a cell with stink, ~1-2 without and food refilled),
-  an Allee threshold near 0.005-0.01 a cell, big tiles reach-limited; worker brains don't
-  learn to dig in 4 rounds (buried share at chance, <= 0.0036).
+  the density ceiling (K 0.03-0.3 NPCs a cell with stink, 0.2-3+ without; ranges from
+  well-sampled bins), an Allee threshold near 0.005-0.01 a cell, big tiles reach-limited.
+- Potty training, provisional: run 1 said worker brains don't learn to dig (buried share at
+  chance, <= 0.0036), but its round-0 race read shifted inputs (`o2_race.fit` widened before
+  adding dig's queue inputs; fixed d9e26bd, gotchas "A new action is new inputs too"). Rerun
+  started 2026-11-27 evening in the worktree (`runs/queue-potty/`, run 1 kept as `run1-*`);
+  if the session died: `python scripts/run_queue.py runs/queue-potty/queue.json --resume`
+  from the worktree with this checkout's `.venv` Python. Compare with the rerun prediction.
 - Next, for 5zorro: write the relationships into `docs/research-tuning.md` and the plans;
-  merge `compost-hole` (05aba61..47c12b6 in the worktree) into main; the open gotcha (stink
+  merge `compost-hole` (tip d9e26bd) into main after the rerun; the open gotcha (stink
   extremes' mass-plug crash).
 - `runs/queue-physics/` (main checkout): six `density_ladder.py` runs, 4D's non-breeding
   n101 skipped: `baseline-causes`, `nostink-growth`, and growth-vs-density curves in a 2x2
@@ -153,17 +158,12 @@ decides whether lateness should cost more.
   snapshots yet; deleting them is not urgent.
 - Two experts exist (private): `.claude/agents/{neuroevolution,survival-mechanics}-expert.md`
   with notes in `experts/` (README there).
-- Fix after the queues (fresh review 2026-11-26; the queues import these files,
-  so not touched now):
-  - `run_queue.py`: no lock or child PID, so a restart after a kill can run a
-    command twice beside an orphan; entries checked only by name (check `args`
-    are string lists and `name` is a safe file name up front); `status.json`
-    replace can fail on Windows if the file is open (retry); no timeouts;
-    default cp1252 encodings (pass utf-8); a finished run is skipped by name
-    even if its args changed.
-  - `density_ladder.py` (per-task saving and progress lines done, f4fcbf1):
-    `--values` are floats, so integer levers other than patches fail (cast to
-    the Config type); `food_capacity` builds a float64 Config without
+- Fix after the queues (fresh review 2026-11-26; done 2026-11-27: entry checks, utf-8, the
+  Windows replace retry, PIDs in the status, args-changed reruns, `--resume`/`--fresh`, exit 1
+  on a failed run, int levers):
+  - `run_queue.py`: still no lock and no timeouts (PIDs are recorded, not checked), so
+    `--resume` while an old runner or child is alive runs a ladder twice (openitems).
+  - `density_ladder.py`: `food_capacity` builds a float64 Config without
     RESEARCH_DEFAULTS; report nits (floor share exactly 0.05, all-NaN causes print 0%, the header
     prints `--patches` when patches is the lever).
   - `sim/snapshot.py` on main: old dole snapshots resume with the new gate
