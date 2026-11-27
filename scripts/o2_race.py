@@ -125,7 +125,10 @@ def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], 
                          "founders_left": len(first), "fed": i.fed_share(),
                          "eats": sum(h.get("eats", 0) for h in sim.stats.history) + sim.stats.window.get("eats", 0),
                          "eats_pack": sum(h.get("eats_pack", 0) for h in sim.stats.history)
-                         + sim.stats.window.get("eats_pack", 0)})
+                         + sim.stats.window.get("eats_pack", 0),
+                         # compost holes (measured, never scored: rule 6): poop actions, and those buried
+                         **{k: sum(h.get(k, 0) for h in sim.stats.history) + sim.stats.window.get(k, 0)
+                            for k in ("poops", "hole_poops", "holes_dug")}})
     return rows
 
 
