@@ -79,9 +79,9 @@ costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
 **Pick up here (2026-11-26): an unattended queue of density lever ladders is running**
 - What: `scripts/run_queue.py runs/queue-density/queue.json`, started detached
-  2026-11-26 19:15, stopped ~21:25 after the growth ladder crashed on the
-  negative-soil bug (gotchas; fixed f4fcbf1), relaunched ~21:30 (python pid 8944,
-  hidden). Ladders now save per task to `<name>.partial.jsonl` and resume. Four ladders of
+  2026-11-26 19:15, stopped ~20:25 after the growth ladder crashed on the
+  negative-soil bug (gotchas; fixed f4fcbf1), relaunched 20:29 (python pid 8944,
+  hidden). About 45 min per ladder (growth: 71/240 tasks at 13 min). Ladders now save per task to `<name>.partial.jsonl` and resume. Four ladders of
   `scripts/density_ladder.py --lever` (food growth, stink damage, patches per
   type, soil per cell; each at 5 values, 1D-4D, 6 tile sides, 3 seeds x 20k,
   floor 30). 5zorro's question: the stable population when food grows only in
@@ -96,9 +96,14 @@ decides whether lateness should cost more.
   relaunch; chain pwsh pid 9204, to exit): `scripts/run_queue.py runs/queue-o2/queue.json`, four
   `o2_race_loop.py` loops from `snapshots/o2-loopZ-best-{2d,4d}`: rung B again
   (`o2-loopBZ-*`) and rung C (`o2-loopC-*`, `walk_to_shift=false`), 2D first;
-  ~1 h per 2D loop, ~2.3 h per 4D loop. Status in `runs/queue-o2/status.json`,
+  ~1 h per 2D loop, ~2.3 h per 4D loop. Then two more lever ladders, added
+  2026-11-26 at 5zorro's request (survival-mechanics expert: games and physiology
+  charge less hunger at rest): `idle-hunger` (`idle_hunger_multiplier` 0.5-4.0)
+  and `stink-decay` (`stink_decay` 0.0125-0.2), rows in `runs/queue-o2/<name>.json`.
+  Whole chain ~11-12 h from the relaunch. Status in `runs/queue-o2/status.json`,
   reports in `runs/queue-o2/summary.txt`. If the chain died, run that command
-  (it resumes). Predictions: `predictions.md`, "rung B again and rung C".
+  (it resumes). Predictions: `predictions.md`, "rung B again and rung C" and
+  "idle-hunger and stink-decay ladders".
 - Predictions (written before): `predictions.md`, "density lever ladders".
   Mark HIT/MISS there, then write the relationships into
   `docs/research-tuning.md` and a plan section.
@@ -108,6 +113,8 @@ decides whether lateness should cost more.
   worktree `../tesseract-folk-compost` (merge after both queues finish, since
   they read `sim/` here; plan-occupations "Compost holes" on that branch). Run
   its tests there with this checkout's `.venv` Python.
+- Disk: ~100 GB free on C: (5zorro, 2026-11-26): no need to be stingy with
+  snapshots yet; deleting them is not urgent.
 - Two experts exist (private): `.claude/agents/{neuroevolution,survival-mechanics}-expert.md`
   with notes in `experts/` (README there).
 - Fix after the queues (fresh review 2026-11-26; the queues import these files,
@@ -118,11 +125,10 @@ decides whether lateness should cost more.
     replace can fail on Windows if the file is open (retry); no timeouts;
     default cp1252 encodings (pass utf-8); a finished run is skipped by name
     even if its args changed.
-  - `density_ladder.py`: rows are written only at the end (a kill or one
-    failed task loses hours: write per task); `--values` are floats, so integer
-    levers other than patches fail (cast to the Config type); `food_capacity`
-    builds a float64 Config without RESEARCH_DEFAULTS; no progress lines;
-    report nits (floor share exactly 0.05, all-NaN causes print 0%, the header
+  - `density_ladder.py` (per-task saving and progress lines done, f4fcbf1):
+    `--values` are floats, so integer levers other than patches fail (cast to
+    the Config type); `food_capacity` builds a float64 Config without
+    RESEARCH_DEFAULTS; report nits (floor share exactly 0.05, all-NaN causes print 0%, the header
     prints `--patches` when patches is the lever).
   - `sim/snapshot.py` on main: old dole snapshots resume with the new gate
     (`dole_satiation` 0); the compost branch adds LEGACY 1.0 (resume as saved).
@@ -131,7 +137,7 @@ decides whether lateness should cost more.
   world with both, would be mis-mapped silently.
 - The first density ladder (floor 4) sat mostly on the floor: a MISS, logged in
   `predictions.md`; the compost-hole design (5zorro's answers) is in
-  `openitems.md` "Compost hole", not built.
+  `openitems.md` "Compost hole" (built on the branch above).
 
 **Pick up here (2026-11-22): the zero-food world is built and read**
 (plan-occupations "5zorro's zero-food world"). Rules (both engines, off by
