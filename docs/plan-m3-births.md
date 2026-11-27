@@ -665,3 +665,35 @@ Candidates, each measured before it's adopted:
    soil-rule test needs them and they take ~3 hours to rebuild.
 6. **The soil rule:** answered (5zorro, 2026-11-08): soil diffusion at 0.1
    is the default (re-baseline in S3b, fingerprints recorded there).
+
+## Density against food-patch spacing (2026-11-26, after M3; in progress)
+5zorro: "if there is an infinitely sized map, and there is x food that grows only
+in x patches x distance apart, what is the stable population size ... What is the
+population density in each of the dimensions 1d through 4d?" and "I want to see the
+relationships here."
+- **The model being tested (the AI-LLM's arithmetic, model-generated):** on an
+  infinite map only density is finite. One tile (one patch of each food type, side
+  L = the spacing) holds the lowest of three ceilings, if NPCs can reach the foods
+  and find mates (two floors: reach, the Allee edge): food (regrowth at most
+  0.02 x (2 - food) x soil/(soil + 0.5) per cell, ~0.027 at empty; demand ~0.011
+  mass a tick per NPC in 2D, ~0.0039 in 4D at 0.36x); stink (measured 0.04-0.19
+  NPCs per cell, S3c); mass (one unit of soil per cell, ~1.1 per body: <= ~0.9 per
+  cell). A wrapped world of side D+1 is one tile, so its density is the infinite
+  map's. With today's defaults stink binds before food in every dimension where
+  the tile is mostly patch. Patch cells grow like r^d at a fixed radius (radius 4:
+  9 / 50 / 268 / 1,263 cells in 1D-4D), but patches reach far past their radius
+  (2D radius 4: ~700 cells hold a bite) and overlap themselves across the wrap in
+  small tiles.
+- **First ladder (`scripts/density_ladder.py`, floor 4; measured,
+  `runs/density-ladder.log`):** most worlds sat on the floor: 1D and 2D at every
+  tile, 3D except L=10 (64 NPCs), 4D small tiles at 5-15 NPCs; 4D held best at the
+  largest tiles (L=7: 237, L=8: 308 NPCs, ~1,800 births). A MISS against the
+  prediction (`predictions.md`); the floor of 4 with 30 founders likely let
+  populations crash before breeding (S3c used 30). The 1D brains are a new
+  20k-tick nursery (`snapshots/density-1d`) that misses M2's diet goal (0.56);
+  by the snapshot rule it should go once the queue is done (5zorro's call).
+- **Lever ladders (queued 2026-11-26, `runs/queue-density/`):** floor 30, each of
+  food growth, stink damage, patches per type and soil per cell at 5 values
+  (1/4x-4x), 1D-4D x 6 tiles; reports population per tile x value, the cells
+  exponent b and the elasticity per tile. Predictions in `predictions.md`; pick-up
+  in `handoff.md`.

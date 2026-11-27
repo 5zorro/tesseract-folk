@@ -102,6 +102,14 @@ decides whether lateness should cost more.
   `docs/research-tuning.md` and a plan section.
 - While they run: don't edit `scripts/density_ladder.py`, `scripts/o2_race_loop.py`, `scripts/o2_race.py`, `scripts/m3_ladder.py`,
   `scripts/ladder.py`, `scripts/sweep.py` or `sim/` (the queue imports them).
+- Compost holes are built but not merged: branch `compost-hole` in the git
+  worktree `../tesseract-folk-compost` (merge after both queues finish, since
+  they read `sim/` here; plan-occupations "Compost holes" on that branch). Run
+  its tests there with this checkout's `.venv` Python.
+- Two experts exist (private): `.claude/agents/{neuroevolution,survival-mechanics}-expert.md`
+  with notes in `experts/` (README there).
+- Small follow-up: `density_ladder.py` prints nothing until a ladder ends;
+  add a progress line per finished task (after the queues).
 - The first density ladder (floor 4) sat mostly on the floor: a MISS, logged in
   `predictions.md`; the compost-hole design (5zorro's answers) is in
   `openitems.md` "Compost hole", not built.
