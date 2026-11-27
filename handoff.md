@@ -77,12 +77,14 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-27, later): two queues running as background shells of the session**
+**Pick up here (2026-11-27, later): physics queue done (results in the predictions log); potty queue running**
 - `runs/queue-physics/` (main checkout): six `density_ladder.py` runs, 4D's non-breeding
   n101 skipped: `baseline-causes`, `nostink-growth`, and growth-vs-density curves in a 2x2
   (stink on/off x food depleting / refilled). Results in `runs/queue-physics/summary.txt`.
 - Then `runs/queue-potty/` in the compost worktree (`../tesseract-folk-compost`, main merged
-  in, 05aba61): rung B's race loop with `compost_holes=true`, 2D and 4D; the report's
+  in, 05aba61; 349e288 fixes the warm start: in a reaction-queue world a new action is also
+  one input per queue slot, so old brains now gain those at zero weight; relaunched 13:2x with
+  `--fresh`): rung B's race loop with `compost_holes=true`, 2D and 4D; the report's
   "buried" column is the share of poops into holes (measured, never scored).
 - Predictions: the private predictions log, "physics queue" and "potty training".
 - If the session died, resume each with `python scripts/run_queue.py <queue.json> --resume`
