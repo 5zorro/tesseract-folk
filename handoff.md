@@ -108,8 +108,25 @@ decides whether lateness should cost more.
   its tests there with this checkout's `.venv` Python.
 - Two experts exist (private): `.claude/agents/{neuroevolution,survival-mechanics}-expert.md`
   with notes in `experts/` (README there).
-- Small follow-up: `density_ladder.py` prints nothing until a ladder ends;
-  add a progress line per finished task (after the queues).
+- Fix after the queues (fresh review 2026-11-26; the queues import these files,
+  so not touched now):
+  - `run_queue.py`: no lock or child PID, so a restart after a kill can run a
+    command twice beside an orphan; entries checked only by name (check `args`
+    are string lists and `name` is a safe file name up front); `status.json`
+    replace can fail on Windows if the file is open (retry); no timeouts;
+    default cp1252 encodings (pass utf-8); a finished run is skipped by name
+    even if its args changed.
+  - `density_ladder.py`: rows are written only at the end (a kill or one
+    failed task loses hours: write per task); `--values` are floats, so integer
+    levers other than patches fail (cast to the Config type); `food_capacity`
+    builds a float64 Config without RESEARCH_DEFAULTS; no progress lines;
+    report nits (floor share exactly 0.05, all-NaN causes print 0%, the header
+    prints `--patches` when patches is the lever).
+  - `sim/snapshot.py` on main: old dole snapshots resume with the new gate
+    (`dole_satiation` 0); the compost branch adds LEGACY 1.0 (resume as saved).
+- Known limit (compost branch): `nursery.add_new_outputs` maps missing output
+  rows by count, so a brain trained with `dig` but without `eat_pack`, put in a
+  world with both, would be mis-mapped silently.
 - The first density ladder (floor 4) sat mostly on the floor: a MISS, logged in
   `predictions.md`; the compost-hole design (5zorro's answers) is in
   `openitems.md` "Compost hole", not built.
