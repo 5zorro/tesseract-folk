@@ -79,7 +79,9 @@ costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
 **Pick up here (2026-11-26): an unattended queue of density lever ladders is running**
 - What: `scripts/run_queue.py runs/queue-density/queue.json`, started detached
-  2026-11-26 19:15 (PowerShell Start-Process, hidden). Four ladders of
+  2026-11-26 19:15, stopped ~21:25 after the growth ladder crashed on the
+  negative-soil bug (gotchas; fixed f4fcbf1), relaunched ~21:30 (python pid 8944,
+  hidden). Ladders now save per task to `<name>.partial.jsonl` and resume. Four ladders of
   `scripts/density_ladder.py --lever` (food growth, stink damage, patches per
   type, soil per cell; each at 5 values, 1D-4D, 6 tile sides, 3 seeds x 20k,
   floor 30). 5zorro's question: the stable population when food grows only in
@@ -90,8 +92,8 @@ decides whether lateness should cost more.
   ladder alone: `python scripts/density_ladder.py --report-only --csv
   runs/queue-density/<name>.json`. If the queue died, re-run the same command:
   it skips ladders already done.
-- Then, chained (a hidden pwsh waits for the density queue's python, pid 27052,
-  to exit): `scripts/run_queue.py runs/queue-o2/queue.json`, four
+- Then, chained (a hidden pwsh waits for the density queue's python, pid 8944 since the
+  relaunch; chain pwsh pid 9204, to exit): `scripts/run_queue.py runs/queue-o2/queue.json`, four
   `o2_race_loop.py` loops from `snapshots/o2-loopZ-best-{2d,4d}`: rung B again
   (`o2-loopBZ-*`) and rung C (`o2-loopC-*`, `walk_to_shift=false`), 2D first;
   ~1 h per 2D loop, ~2.3 h per 4D loop. Status in `runs/queue-o2/status.json`,
