@@ -113,8 +113,10 @@ class Run:
     """One seed's run, measured while it steps (possibly inside a batch of
     others: `run_batch`). Results are plain numbers."""
 
-    def __init__(self, overrides: dict, seed: int, ticks: int, late_from: float, log_every: int):
+    def __init__(self, overrides: dict, seed: int, ticks: int, late_from: float, log_every: int,
+                 series: bool = False):
         overrides = dict(overrides)
+        self.series = series
         controller = overrides.pop("controller", "brain")
         brains_from = overrides.pop("brains_from", None)
         self.seed, self.ticks, self.log_every = seed, ticks, log_every
@@ -193,6 +195,11 @@ class Run:
         out["population"] = len(sim.npcs)
         out["stable"] = float(sim.is_stable())
         out["mass_plugged"] = stats.mass_plugged / sim.total_mass()   # rounding posted to soil, net
+        cap = float(sim.world.capacity.sum())
+        out["food_fill"] = float(sim.world.food.sum()) / cap if cap else math.nan   # at the end
+        if self.series:      # per logged window: [tick, population at its end, births, deaths]
+            out["series"] = [[h["tick"], h["population"], h.get("births", 0), h.get("deaths", 0)]
+                             for h in stats.history]
         return out
 
 
@@ -213,11 +220,12 @@ def late_population(history: list[dict], since_tick: int, cfg) -> dict:
             "at_cap": float(np.mean(pops >= cfg.max_population))}
 
 
-def run_batch(jobs: list) -> list[dict]:
+def run_batch(jobs: list, series: bool = False) -> list[dict]:
     """Run several jobs (overrides, seed, ticks, late_from, log_every) as one batch
     of worlds (sim.simulation.Batch): the same results as one at a time, faster.
-    They must share ticks, late_from, log_every and the array-shaping settings."""
-    runs = [Run(*job) for job in jobs]
+    They must share ticks, late_from, log_every and the array-shaping settings.
+    `series` adds each world's logged windows (tick, population, births, deaths)."""
+    runs = [Run(*job, series=series) for job in jobs]
     if len({(r.ticks, r.late_start, r.log_every) for r in runs}) > 1:
         raise ValueError("a batch's runs must share ticks, late_from and log_every")
     batch = Batch([r.sim for r in runs])
