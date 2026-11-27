@@ -310,7 +310,7 @@ class Config:
     # refused within compost_city_radius of any post ("only outside of city
     # limits"; no posts = anywhere) or where one is open. A hole takes one poop
     # (the poop action), straight into the cell's soil (no stink), then closes;
-    # unused, it closes after compost_hole_ticks.
+    # unused, it closes after compost_hole_ticks (counted from the tick after the dig).
     compost_holes: bool = False
     compost_city_radius: float = 4.0
     compost_hole_ticks: int = 300

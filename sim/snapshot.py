@@ -39,6 +39,7 @@ LEGACY = {
     "two_eat_actions": False,             # 2026-11-05; old brains have one eat output
     "eat_pack_action": False,             # 2026-11-20; off by default too
     "compost_holes": False,               # 2026-11-26; off by default too
+    "dole_satiation": 1.0,                # 2026-11-26: saved before the gate, the old rule
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06
     "hall_of_fame_birth_weight": 0.0,     # 2026-11-06
@@ -75,7 +76,7 @@ def save_snapshot(sim: Simulation, path: str | Path) -> Path:
         "format": FORMAT,
         "config": sim.cfg.to_dict(),
         "tick": sim.tick,
-        "holes": [[*cell, end] for cell, end in sorted(getattr(sim, "holes", {}).items())],
+        "holes": [[*cell, end] for cell, end in sorted(sim.holes.items())],
         "next_id": sim.next_id,
         "shrines": [list(s) for s in sim.world.shrines],
         "clock": sim.clock.to_dict(),

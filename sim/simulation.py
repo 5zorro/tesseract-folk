@@ -50,7 +50,8 @@ from .population import NPCView, Population
 from .stats import Stats
 from .world import World, diffuse_mass, wrapped_delta
 
-# Rule 2's phases, in the order they resolve. "stay" and anything unlisted go last.
+# Rule 2's phases, in the order they resolve. "stay" and anything unlisted go in
+# phase 3; dig (DIG_PHASE) after it.
 N_PHASES = 5
 SOCIAL_PHASE = 2
 DIG_PHASE = 4               # after every poop of the tick (sim/compost.py)
@@ -183,6 +184,7 @@ class Simulation:
         setattr(self.cfg, name, value)
         try:
             work.check_work_settings(self.cfg)
+            compost.check_settings(self.cfg)
         except ValueError:
             setattr(self.cfg, name, current)
             raise
@@ -1243,8 +1245,7 @@ class Batch:
         if rest.any():
             did[rest] = self._rest(order[rest], actions[rest])
         dig = phase == DIG_PHASE
-        if dig.any():                 # rare: one NPC at a time, in priority order
-            P = self.pop
+        if dig.any():                 # one NPC at a time, in priority order
             did[dig] = [compost.dig(self.sims[int(P.world[slot])], P.pos[slot]) for slot in order[dig].tolist()]
         P.moved_last[order] = moved
         busy = moved | (did & self._p("busy_resets_idle", P.world[order]))
@@ -1547,11 +1548,13 @@ class Batch:
             if any(sim.holes for sim in self.sims):  # an open hole takes its poop first, in priority order
                 for i in np.flatnonzero(poop).tolist():
                     sim = self.sims[int(wn[i])]
-                    if sim.holes and compost.bury(sim, P.pos[slots[i]], float(P.bowel[slots[i]])):
+                    buried = compost.bury(sim, P.pos[slots[i]], float(P.bowel[slots[i]])) if sim.holes else None
+                    if buried is not None:
                         into[i] = False
+                        P.bowel[slots[i]] -= buried   # exact transfer: what the soil gained
             np.add.at(self.poop.reshape(-1), wn[into] * self.cells + flat[into], P.bowel[slots[into]])  # priority order
             s = slots[poop]
-            P.bowel[s] = 0.0
+            P.bowel[slots[into]] = 0.0
             self._count("poops", wn[poop])
             did[poop] = True
         names = {"answered": "prayers_answered", "silent": "prayers_silent",

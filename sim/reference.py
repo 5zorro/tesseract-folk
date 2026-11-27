@@ -35,7 +35,8 @@ from .stats import Stats
 from .world import World, wrapped_delta
 
 
-# Rule 2's phases, in the order they resolve. "stay" and anything unlisted go last.
+# Rule 2's phases, in the order they resolve. "stay" and anything unlisted go in
+# phase 3; dig (DIG_PHASE) after it.
 N_PHASES = 5
 SOCIAL_PHASE = 2
 DIG_PHASE = 4               # after every poop of the tick (sim/compost.py)
@@ -432,9 +433,12 @@ class ReferenceSimulation:
             did = self._give(npc, index)
         elif name == "poop":
             if npc.bowel > 1e-9:
-                if not (self.holes and compost.bury(self, npc.pos, npc.bowel)):
+                buried = compost.bury(self, npc.pos, npc.bowel) if self.holes else None
+                if buried is None:
                     self.world.poop[npc.pos] += npc.bowel
-                npc.bowel = 0.0
+                    npc.bowel = 0.0
+                else:
+                    npc.bowel -= buried               # exact transfer: what the soil gained
                 self.stats.count("poops")
                 did = True
         elif name == "mate":

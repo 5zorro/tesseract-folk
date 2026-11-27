@@ -90,10 +90,28 @@ def test_an_unused_hole_closes_after_its_ticks(engine):
     act(sim, npc, "dig")                     # one open hole per cell
     assert counted(sim, "holes_refused") == 1
     sim.overrides = {npc.id: Do("stay")}
-    sim.run(sim.cfg.compost_hole_ticks - 2)
+    sim.run(sim.cfg.compost_hole_ticks - 1)            # usable on the N ticks after the dig
     assert len(sim.holes) == 1
     sim.run(1)
     assert not sim.holes and counted(sim, "holes_expired") == 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_one_tick_hole_takes_the_next_ticks_poop(engine):
+    sim, npc = setup(engine, compost_hole_ticks=1)
+    act(sim, npc, "dig")
+    npc.bowel = 0.2
+    act(sim, npc, "poop")
+    assert counted(sim, "hole_poops") == 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_compost_settings_are_checked_mid_run(engine):
+    sim = Simulation(Config(**BASE))
+    for name, bad in (("compost_city_radius", -1.0), ("compost_hole_ticks", 0)):
+        with pytest.raises(ValueError):
+            sim.set_rule(name, bad)
+        assert getattr(sim.cfg, name) == BASE[name]
 
 
 @pytest.mark.parametrize("bad", [dict(compost_city_radius=-1.0), dict(compost_city_radius=float("nan")),

@@ -5,7 +5,8 @@ only one poop"; "fills up and only lasts n ticks, whatever comes first").
 
 With `compost_holes` on, brains get one more output, `dig` (the last action, after
 `eat_pack`), and no new senses. `dig` makes the NPC's cell a hole for
-`compost_hole_ticks`, refused within `compost_city_radius` of any post (the city;
+`compost_hole_ticks` ticks (from the next tick: dig resolves after the
+tick's poops), refused within `compost_city_radius` of any post (the city;
 a world without posts has none) or where a hole is already open. The next `poop`
 action on that cell goes straight into its soil (buried: no poop pool, so no
 stink) and closes the hole. Accidents and the dead still drop poop as before.
@@ -33,14 +34,17 @@ def check_settings(cfg) -> None:
 
 
 def in_city(cfg, posts, cell) -> bool:
-    """Within compost_city_radius (wrapped distance) of any post's cell."""
-    r2 = cfg.compost_city_radius ** 2
-    return any(float(np.sum(wrapped_delta(cell, p[0], cfg.size) ** 2)) <= r2 for p in posts)
+    """Within compost_city_radius (wrapped distance) of any post's cell (one
+    array test over the posts: review 5b measured 46 us a call per-post in 4D)."""
+    if not posts:
+        return False
+    d = wrapped_delta(np.asarray(cell), np.array([p[0] for p in posts]), cfg.size)
+    return bool(np.any(np.sum(d.astype(float) ** 2, axis=-1) <= cfg.compost_city_radius ** 2))
 
 
 def prune(sim) -> None:
-    """At the start of a tick: close holes whose time is up."""
-    done = [cell for cell, end in sim.holes.items() if end <= sim.tick]
+    """At the start of a tick: close holes whose last tick has passed."""
+    done = [cell for cell, end in sim.holes.items() if end < sim.tick]
     for cell in done:
         del sim.holes[cell]
     if done:
@@ -57,13 +61,15 @@ def dig(sim, pos) -> bool:
     return True
 
 
-def bury(sim, pos, mass: float) -> bool:
+def bury(sim, pos, mass: float) -> float | None:
     """A poop onto an open hole: into the cell's soil, and the hole closes.
-    False (nothing done) where there is no open hole."""
+    Returns the mass the soil actually gained (exact transfer, rule 1: the
+    caller takes that from the bowel), or None where there is no open hole."""
     cell = tuple(int(v) for v in pos)
     if cell not in sim.holes:
-        return False
+        return None
+    before = sim.world.soil[cell]
     sim.world.soil[cell] += mass
     del sim.holes[cell]
     sim.stats.count("hole_poops")
-    return True
+    return float(sim.world.soil[cell] - before)

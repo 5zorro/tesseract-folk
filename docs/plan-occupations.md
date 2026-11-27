@@ -3182,7 +3182,8 @@ first"; "one additional output, and no additional inputs" (the "occupation area"
 senses 5zorro first proposed are deferred).
 - **Built (both engines, `sim/compost.py`):** `compost_holes` adds a `dig` output
   (last, after `eat_pack`; old brains gain a row, `nursery.add_new_outputs`).
-  `dig` opens a hole on the NPC's cell for `compost_hole_ticks` (default 300),
+  `dig` opens a hole on the NPC's cell for `compost_hole_ticks` (default 300,
+  counted from the next tick),
   refused within `compost_city_radius` (default 4) of any post or where a hole is
   open. The next `poop` action there goes straight into that cell's soil (no poop
   pool, so no stink) and closes the hole. Accidents and the dead drop poop as
@@ -3194,6 +3195,15 @@ senses 5zorro first proposed are deferred).
   only the `poop` action uses a hole, not an accident; the defaults 300 / 4.
 - **Tests:** `tests/test_compost.py`; two engine-parity worlds (2D with posts and
   `eat_pack`, 4D without posts).
+- **Fresh review (2026-11-26) fixes:** a hole was open one tick short; burying
+  is an exact transfer (the bowel keeps any rounding residue); mid-run
+  `set_rule` checks the compost settings; the city check is one array test;
+  the parity test compares open holes; old snapshots with the dole resume
+  `dole_satiation` 1.0 (the rule they were saved under).
+- **Known limit (logged):** `nursery.add_new_outputs` maps missing rows by
+  count, so a brain trained with `dig` but without `eat_pack`, put in a world
+  with both, would be mis-mapped silently (no such brains exist yet; a
+  name-based map needs the brain's action list in the pool).
 - **Not yet measured:** whether brains learn to dig and use holes (no sense tells
   them a hole is there; they would have to dig, then poop on the spot), and
   whether holes lift the stink ceiling the density ladders measure.
