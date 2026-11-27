@@ -27,6 +27,15 @@ Traps that already bit us, by area. Add to this when something surprises you.
   engine's world step); fingerprints unchanged. Status: fixed. Guarded by:
   `tests/test_soil_clamp.py` (fails on the old code). Found in: `predictions.md`, 2026-11-26,
   "density ladder queue: the growth ladder's crash".
+- **No soil cell can absorb the rounding entry (found 2026-11-27, open).** In the
+  stink lever ladders, 18 of 480 tasks raised "RuntimeError: world N, tick T: no soil cell
+  can absorb the rounding entry" (+3e-6 to +1e-5, once -2.4e-5), all at extreme stink
+  (`stink_damage` 0.04-0.08 or `stink_decay` 0.0125-0.025) in the smallest tiles of 1D-4D.
+  The mass plug found no soil cell that could take a few-millionths entry exactly; cause
+  not traced (candidates: soil driven to ~0 everywhere, or every cell large enough that
+  float32 swallows the entry). Status: open; the ladder records the task as failed and
+  goes on. Guarded by: nothing yet. Found in: `predictions.md`, 2026-11-26,
+  "idle-hunger and stink-decay ladders" (results, 2026-11-27).
 - **A step advances the tick first.** `step()` does `tick += 1` before the
   work rules and metabolism run, so tick 0 never runs: with `day_length` 20
   and `shift_length` 6, post 0's first-day shift is ticks 1-5 and tick 6 is

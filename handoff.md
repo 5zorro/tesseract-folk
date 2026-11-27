@@ -77,7 +77,19 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-26): an unattended queue of density lever ladders is running**
+**Pick up here (2026-11-27): both queues finished; results read, not yet written up**
+- Density queue done 22:40, O2 queue done 05:28 (`runs/queue-*/status.json`). Both
+  stink ladders exit 1: 18 of 480 tasks hit an open mass-plug crash (gotchas, "No soil
+  cell can absorb the rounding entry"); their rows are saved, report them with
+  `density_ladder.py --report-only --csv runs/queue-density/stink.json` and
+  `runs/queue-o2/stink-decay.json`.
+- Results and HIT/MISS are in the private predictions log (lever ladders MISS with slow
+  thinking written out; stink decay the strongest lever; 4D: more food, fewer NPCs;
+  idle hunger no effect; rung B again MISS, rung C HIT). Next, waiting on 5zorro: which
+  of slow thinking's two tests to run, the gotcha fix, then the write-up into
+  `docs/research-tuning.md` and the plans, and the compost merge.
+
+**Before that (2026-11-26): an unattended queue of density lever ladders was running**
 - What: `scripts/run_queue.py runs/queue-density/queue.json`, started detached
   2026-11-26 19:15, stopped ~20:25 after the growth ladder crashed on the
   negative-soil bug (gotchas; fixed f4fcbf1), relaunched 20:29 (python pid 8944,
