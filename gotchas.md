@@ -333,6 +333,15 @@ Traps that already bit us, by area. Add to this when something surprises you.
   (`seed_brains`) widen old brains by appending zero-weight inputs, which only
   works because these groups are at the end. A future sense group that old
   brains should keep using must go after them.
+- **A new action is new inputs too (found and fixed 2026-11-27).** With a reaction queue, the
+  queue sense is one block of n_actions one-hots per slot, so a new action (`dig`) adds one
+  input per slot in the middle of the sense vector, not at the end: rung B's brains had 99
+  inputs, the compost world 102. `nursery.add_new_outputs` inserts those columns at zero
+  weight and must run before `Brain.widen` (widening first shifted every later input; the
+  first potty run's round-0 race went through that path in `o2_race.fit`). Status: fixed.
+  Guarded by: `tests/test_compost.py` (every warm-start path, with posts and memory slots).
+  Found in: `predictions.md`, 2026-11-27, "potty training" (first launch) and the fresh
+  review the same day.
 - **Memory "follow" needs a blind baseline.** Remembered food cells are food
   patches NPCs walk to by scent anyway; untrained memory already "follows"
   above chance in 4D (+0.03). Compare against the same brains with slot

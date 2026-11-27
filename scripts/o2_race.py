@@ -65,11 +65,14 @@ def world_of(path: Path, extra: dict | None = None) -> dict:
 
 
 def fit(brain, sim):
-    """An old brain made to fit this world as seed_brains would: work senses at
-    zero weight, and the eat_pack and dig outputs (if this world has them) with the low bias."""
+    """An old brain made to fit this world as seed_brains would: the eat_pack and
+    dig outputs (if this world has them) with the low bias and their queue inputs,
+    then work senses at zero weight. In that order: widening first shifted every
+    input after the queue (fresh review 2026-11-27; the first potty run's round 0)."""
+    brain = add_new_outputs(brain, sim)
     if brain.n_in < sim.n_inputs:
         brain = brain.widen(sim.n_inputs)
-    return add_new_outputs(brain, sim)
+    return brain
 
 
 def hall(path: Path) -> list[dict]:

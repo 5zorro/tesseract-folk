@@ -88,12 +88,7 @@ class Brain:
         extra = n_in - self.n_in
         if extra < 0:
             raise ValueError(f"can't widen a brain of {self.n_in} inputs to {n_in}")
-        if self.n_hidden:
-            w1, w2 = np.pad(self.w1, ((0, 0), (0, extra))), self.w2.copy()
-        else:                                   # linear: w2 reads the inputs directly
-            w1, w2 = self.w1.reshape(0, n_in), np.pad(self.w2, ((0, 0), (0, extra)))
-        return Brain(w1, self.b1.copy(), w2, self.b2.copy(),
-                     self.memory.widen(n_in) if self.memory else None)
+        return self.insert_inputs([self.n_in] * extra)
 
     def insert_inputs(self, at: list[int]) -> "Brain":
         """The same brain with zero-weight inputs inserted before the old input

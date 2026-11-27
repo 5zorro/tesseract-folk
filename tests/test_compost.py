@@ -162,3 +162,36 @@ def test_old_brains_in_a_queue_world_sense_their_queue_as_before(hidden):
     x = rng.normal(size=n_in)
     x[dig_cols] = 0.0                          # a queue with no dig in it
     assert np.allclose(new.forward(x)[:a_old], old.forward(np.delete(x, dig_cols))[:a_old])
+
+
+@pytest.mark.parametrize("posts,slots", [(0, 0), (2, 0), (0, 2), (2, 2)])
+@pytest.mark.parametrize("path", ["seed", "race"])
+def test_every_warm_start_path_keeps_an_old_brains_inputs_in_place(posts, slots, path):
+    """seed_brains and o2_race.fit (the race loop's path) both give an old brain
+    the dig output and its queue inputs at zero weight, with every old weight still
+    on its own input (fresh review 2026-11-27: fit widened first and shifted them),
+    in worlds with work senses and memory slots (memory net too)."""
+    import scripts.o2_race as o2_race
+    from sim.nursery import queue_start, seed_brains
+    sim = Simulation(Config(size=8, initial_npcs=2, eat_pack_action=True, compost_holes=True, reaction_queue=3,
+                            n_posts=posts, memory_slots=slots))
+    assert queue_start(sim) == sim.sense_layout()["queue"].start
+    q, a_new = 3, sim.n_actions
+    dig_in = [sim.sense_layout()["queue"].start + i * a_new + a_new - 1 for i in range(q)]
+    new = sim.npcs[0].brain
+    def drop(b, rows=False):
+        return Brain(np.delete(b.w1, dig_in, axis=1), b.b1.copy(),
+                     np.delete(b.w2, a_new - 1, axis=0) if rows else b.w2.copy(),
+                     np.delete(b.b2, a_new - 1) if rows else b.b2.copy())
+    old = drop(new, rows=True).with_memory(drop(new.memory) if new.memory else None)
+    if path == "seed":
+        seed_brains(sim, [{"fitness": 1.0, "generation": 0, "rate": 0.0, "lineage": 0.0, "brain": old}])
+        fitted = sim.npcs[0].brain
+    else:
+        fitted = o2_race.fit(old, sim)
+    fitted.check(*sim.brain_spec())
+    for got, was in ((fitted, old), (fitted.memory, old.memory)):
+        if was is None:
+            continue
+        assert np.array_equal(np.delete(got.w1, dig_in, axis=1), was.w1) and not got.w1[:, dig_in].any()
+    assert np.array_equal(np.delete(fitted.w2, a_new - 1, axis=0), old.w2)
