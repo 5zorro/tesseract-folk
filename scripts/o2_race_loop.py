@@ -305,7 +305,7 @@ def summary(brains: list[dict]) -> dict:
 
 def report(saved: dict) -> None:
     print(f"settings: {saved['settings']}")
-    print(f"{'round':>5} {'arm':8s} {'halls: opt':>10s} {'fed':>6s} {'coll':>6s} {'eat_pack':>8s} {'buried':>6s} "
+    print(f"{'round':>5} {'arm':8s} {'halls: opt':>10s} {'fed':>6s} {'coll':>6s} {'eat_pack':>8s} {'buried':>7s} "
           f"{'best hall opt':>13s} | {'kept: opt':>9s} {'fed':>6s} | cross (child - parents fed, distance, n)")
     for rec in saved["rounds"]:
         arms = ["shared"] if rec["round"] == 0 else list(ARMS)
@@ -330,7 +330,7 @@ def report(saved: dict) -> None:
                     d = np.mean([c["child"]["fed"] - c["parents"]["fed"] for c in rows])
                     cross.append(f"{kind} {d:+.3f} {np.mean([c['distance'] for c in rows]):.2f} {len(rows)}")
             print(f"{rec['round']:>5} {arm:8s} {s['optional']:10.3f} {s['fed']:6.3f} {s['collapses']:6.3f} "
-                  f"{s['eat_pack']:8.4f} {s['buried']:6.3f} {best:13.3f} | {kept_txt} | {'; '.join(cross)}")
+                  f"{s['eat_pack']:8.4f} {s['buried']:7.5f} {best:13.3f} | {kept_txt} | {'; '.join(cross)}")
         if rec["round"] == 0:
             for arm in ARMS:
                 keys = {(n, e) for n, e, _ in rec["kept"][arm]}
