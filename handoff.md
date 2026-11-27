@@ -77,7 +77,14 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-27, later): physics queue done (results in the predictions log); potty queue running**
+**Pick up here (2026-11-27, evening): physics and potty queues both done; nothing running**
+- Results are in the private predictions log ("physics queue", "potty training"): stink sets
+  the density ceiling (K ~0.1-0.2 NPCs a cell with stink, ~1-2 without and food refilled),
+  an Allee threshold near 0.005-0.01 a cell, big tiles reach-limited; worker brains don't
+  learn to dig in 4 rounds (buried share at chance, <= 0.0036).
+- Next, for 5zorro: write the relationships into `docs/research-tuning.md` and the plans;
+  merge `compost-hole` (05aba61..47c12b6 in the worktree) into main; the open gotcha (stink
+  extremes' mass-plug crash).
 - `runs/queue-physics/` (main checkout): six `density_ladder.py` runs, 4D's non-breeding
   n101 skipped: `baseline-causes`, `nostink-growth`, and growth-vs-density curves in a 2x2
   (stink on/off x food depleting / refilled). Results in `runs/queue-physics/summary.txt`.
