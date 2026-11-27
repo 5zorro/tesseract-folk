@@ -77,7 +77,22 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-27): both queues finished; results read, not yet written up**
+**Pick up here (2026-11-27, later): two queues running as background shells of the session**
+- `runs/queue-physics/` (main checkout): six `density_ladder.py` runs, 4D's non-breeding
+  n101 skipped: `baseline-causes`, `nostink-growth`, and growth-vs-density curves in a 2x2
+  (stink on/off x food depleting / refilled). Results in `runs/queue-physics/summary.txt`.
+- Then `runs/queue-potty/` in the compost worktree (`../tesseract-folk-compost`, main merged
+  in, 05aba61): rung B's race loop with `compost_holes=true`, 2D and 4D; the report's
+  "buried" column is the share of poops into holes (measured, never scored).
+- Predictions: the private predictions log, "physics queue" and "potty training".
+- If the session died, resume each with `python scripts/run_queue.py <queue.json> --resume`
+  (the potty one from the worktree with this checkout's `.venv` Python). Queues now refuse to
+  overwrite an old status without `--resume` or `--fresh`; ladders resume only a clean
+  partial (same settings, same code: `scripts/task_log.py`).
+- Don't edit `sim/` or `scripts/` here while the physics queue runs (code hash, and new
+  worker pools import the current files); merge the compost branch after both finish.
+
+**Before that (2026-11-27): both overnight queues finished; results read, not yet written up**
 - Density queue done 22:40, O2 queue done 05:28 (`runs/queue-*/status.json`). Both
   stink ladders exit 1: 18 of 480 tasks hit an open mass-plug crash (gotchas, "No soil
   cell can absorb the rounding entry"); their rows are saved, report them with
