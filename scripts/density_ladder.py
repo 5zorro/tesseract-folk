@@ -33,7 +33,8 @@ import json
 import math
 import os
 import sys
-from concurrent.futures import ProcessPoolExecutor
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -194,15 +195,50 @@ def main() -> None:
     tasks = [(d, side, src, seeds, a.ticks, opts, a.lever, v)
              for v in values for d in a.dims for side in LADDER[d][0] for src in LADDER[d][3]]
     tasks.sort(key=lambda t: -(t[1] ** t[0]))          # biggest tiles first, so the last wave is short
-    print(f"density ladder: {len(tasks)} tasks x {a.seeds} seeds", flush=True)
-    with ProcessPoolExecutor(max_workers=a.jobs) as pool:
-        rows = [r for part in pool.map(job, tasks) for r in part]
-    saved = {"settings": {"dims": a.dims, "seeds": a.seeds, "ticks": a.ticks, **opts,
-                          "lever": a.lever, "values": a.values,
-                          "ladder": {str(d): LADDER[d][0] for d in a.dims}}, "rows": rows}
+    settings = {"dims": a.dims, "seeds": a.seeds, "ticks": a.ticks, **opts, "lever": a.lever, "values": a.values,
+                "ladder": {str(d): LADDER[d][0] for d in a.dims}}
+    # Each finished task is appended to <csv>.partial.jsonl at once (a kill or one
+    # failed task no longer loses the rest; fresh review 2026-11-26), and a rerun
+    # with the same settings resumes from it. A failed task is recorded, not fatal.
     path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".partial.jsonl")
+    done, rows, failed = set(), [], []
+    if partial.exists():
+        lines = [json.loads(x) for x in partial.read_text(encoding="utf-8").splitlines() if x.strip()]
+        if lines and lines[0].get("settings") == json.loads(json.dumps(settings, default=float)):
+            for x in lines[1:]:
+                done.add(tuple(x["key"]))
+                (rows.extend(x["rows"]) if "rows" in x else failed.append(x))
+        else:
+            partial.unlink()
+    if not partial.exists():
+        partial.write_text(json.dumps({"settings": settings}, default=float) + "\n", encoding="utf-8")
+    key = lambda t: [t[0], t[1], t[2], t[7]]                          # noqa: E731 (dims, side, source, value)
+    todo = [t for t in tasks if tuple(key(t)) not in done]
+    print(f"density ladder: {len(tasks)} tasks x {a.seeds} seeds ({len(tasks) - len(todo)} already done)", flush=True)
+    start = time.time()
+    with ProcessPoolExecutor(max_workers=a.jobs) as pool, partial.open("a", encoding="utf-8") as out:
+        futures = {pool.submit(job, t): t for t in todo}
+        for i, f in enumerate(as_completed(futures), 1):
+            t = futures[f]
+            try:
+                part = {"key": key(t), "rows": f.result()}
+                rows.extend(part["rows"])
+            except Exception as e:                              # noqa: BLE001 (recorded, reported, not fatal)
+                part = {"key": key(t), "error": f"{type(e).__name__}: {e}"}
+                failed.append(part)
+            out.write(json.dumps(part, default=float) + "\n")
+            out.flush()
+            print(f"  {i}/{len(todo)} done ({(time.time() - start) / 60:.1f} min){' FAILED ' + str(key(t)) if 'error' in part else ''}",
+                  flush=True)
+    saved = {"settings": settings, "rows": rows, "failed": failed}
     path.write_text(json.dumps(saved, default=float))
     report(saved)
+    if failed:
+        print(f"\n{len(failed)} task(s) failed:")
+        for x in failed:
+            print(f"  {x['key']}: {x['error'][:200]}")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
