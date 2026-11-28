@@ -194,7 +194,8 @@ class Run:
         out["max_generation"] = max((n.generation for n in sim.npcs), default=0)
         out["population"] = len(sim.npcs)
         out["stable"] = float(sim.is_stable())
-        out["mass_plugged"] = stats.mass_plugged / sim.total_mass()   # rounding posted to soil, net
+        out["mass_plugged"] = stats.mass_plugged / sim.total_mass()   # rounding posted, net
+        out["mass_plugs_poop"] = stats.mass_plugs_poop    # > 0: the soil ran out (gotchas, "No soil cell")
         # Share of food capacity filled at the end (food beyond a cell's capacity, e.g.
         # dropped, doesn't count: it read 1.07 when it did).
         cap = float(sim.world.capacity.sum())

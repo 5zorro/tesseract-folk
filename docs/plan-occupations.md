@@ -2237,9 +2237,11 @@ arms brains / halls / control), round 0 from `snapshots/o2-loopZ-best-{2d,4d}`. 
   while control falls to 0.214; 2D's brains arm holds near 0.48 (control 0.39). Coming
   back on their own for the shift is partly learnable in 4D within 4 rounds.
 - Crossover children lose more fed the further apart their parents' weights are (2D rung
-  C: 57% lose > 0.1 above distance 0.8; 4D barely, under 0.6).
+  C: 57% lose > 0.1 above distance 0.8). 4D rung C pairs barely lose (6% at 0.4-0.6, none
+  of 5 pairs at 0.6-0.8) because few are that far apart: no test of 4D's threshold beyond
+  1.0 (research-tuning, "A crossover child breaks").
 
-## O2: next and open (updated 2026-11-26, fifth compaction)
+## O2: next and open (updated 2026-11-26, fifth compaction; run status 2026-11-28)
 - **Where O2 stands:** 5zorro's zero-food world (section "5zorro's zero-food
   world", built and read 2026-11-21/22) is the first world where attending
   pays (luck removed, Spearman with fed +0.84 to +1.00). Its race loop
@@ -3198,7 +3200,7 @@ outside I/O (rule 8: the LLM pawn stays a controller outside `sim/`), and no
 fitness rewards for emergent behavior (rule 6: wages and frazzled are world
 rules for the job).
 
-## Compost holes (5zorro, 2026-11-26; built on branch `compost-hole`, off by default)
+## Compost holes (5zorro, 2026-11-26; merged into main 2026-11-28, off by default)
 5zorro: "can there be an action to 'dig compost hole' that protects stink the same
 way an outhouse does, but can only be done outside of city limits?" Design answers:
 city limits are a radius around any post; "a tiny hole can be dug in a single tick
@@ -3239,8 +3241,9 @@ senses 5zorro first proposed are deferred).
   - Prediction (the AI-LLM, before results): buried under 0.02 everywhere and no
     arm ahead by round 3, because the dig output starts silent and a hole's payoff
     (less stink) goes to everyone nearby, not the digger.
-  - **Result (measured, `runs/queue-potty/summary.txt`): they don't learn it.**
-    Buried share 0.0001-0.0005 (max 0.0036) in every arm and round, 2D and 4D: the
+  - **Result (measured, `runs/queue-potty/summary.txt`; the per-brain max from the
+    rows in `runs/queue-potty/potty-{2d,4d}.json`): they don't learn it.** Buried share
+    0.0001-0.0005 per arm (one brain at most 0.0036) in every arm and round, 2D and 4D: the
     dig output fires by chance and a poop sometimes lands in the hole. No arm pulls
     ahead (round 3, 2D brains 0.0002 vs control 0.0004; 4D 0.0005 vs 0.0002).
   - A rerun after the warm-start fix (d9e26bd) was bit-identical: the race loop

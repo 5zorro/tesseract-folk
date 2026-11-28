@@ -93,9 +93,9 @@ def test_the_plug_never_makes_soil_negative():
 
 @pytest.mark.parametrize("sign", [1, -1])
 def test_with_no_soil_left_the_plug_posts_to_the_poop(sign):
-    """At extreme stink the top-up floor pumps the soil into poop (2026-11-28:
-    1D side 128, stink damage 0.08: soil 0.003, poop 440 of ~470), so no soil
-    cell can take a rounding entry; the poop pool takes it instead."""
+    """With the soil ~0 everywhere (gotchas, "No soil cell can absorb the rounding
+    entry"), the poop pool takes the entry and the plug says so. Tolerance: a
+    float32 poop cell near 1 keeps ~1.4e-8 of a 1e-5 entry (measured), 35x inside it."""
     sim = Simulation(Config(**SMALL, precision="float32", mass_plug_every=10), log_every=50)
     sim.run(5)
     w = sim.world
@@ -105,14 +105,16 @@ def test_with_no_soil_left_the_plug_posts_to_the_poop(sign):
     sim.batch.mass_target[sim.index] = target
     sim.plug_mass()
     assert w.soil.max() == 0.0 and w.poop.min() >= 0.0
-    assert abs(sim.total_mass() - target) < 1e-9 * target and sim.stats.mass_plugs == 1
+    assert abs(sim.total_mass() - target) < 1e-9 * target
+    assert sim.stats.mass_plugs == 1 and sim.stats.mass_plugs_poop == 1
 
 
-def test_with_no_soil_or_poop_the_plug_still_raises():
+@pytest.mark.parametrize("sign", [1, -1])
+def test_with_no_soil_or_poop_the_plug_still_raises(sign):
     sim = Simulation(Config(**SMALL, precision="float32", mass_plug_every=10), log_every=50)
     sim.run(5)
     sim.world.soil[...] = 0.0
     sim.world.poop[...] = 0.0
-    sim.batch.mass_target[sim.index] = sim.total_mass() + 1e-5
+    sim.batch.mass_target[sim.index] = sim.total_mass() + sign * 1e-5
     with pytest.raises(RuntimeError, match="no soil or poop cell"):
         sim.plug_mass()

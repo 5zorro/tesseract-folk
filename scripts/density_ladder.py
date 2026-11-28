@@ -102,7 +102,7 @@ def job(task: tuple) -> list[dict]:
                     **food,
                     **{k: r[k] for k in ("pop_mean", "pop_cv", "at_floor", "at_cap", "late_births", "late_spawns",
                                          "births", "spawns", "population", "max_generation", "food_fill",
-                                         "mass_plugged", "collapse_rate", "diet_diversity", "zone_types_per_life")},
+                                         "mass_plugged", "mass_plugs_poop", "collapse_rate", "diet_diversity", "zone_types_per_life")},
                     **{k: v for k, v in r.items() if k.startswith("cause_")},       # every collapse cause's share
                     **({"series": r["series"]} if "series" in r else {}),
                     **{name: float(np.nansum([r.get(k, math.nan) for k in keys])) for name, keys in CAUSE_KEYS.items()}})

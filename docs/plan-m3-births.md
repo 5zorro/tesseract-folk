@@ -705,21 +705,30 @@ relationships here."
     against growth: 310 at 0.01, 116 at 0.08; L=8, 1 -> 6 patches per type: 375 -> 135),
     and collapses rise with food (L=8: 0.10 -> 1.36 a world).
   - Stink damage lowers 4D's middle tiles (L=7: 450 -> 127, e -0.47). The smallest tiles
-    sit on the floor whatever the lever: a floor of 30 is already above their stink
-    ceiling (0.21 NPCs a cell in 2D L=12, 0.37 in 4D L=3), so the top-ups overcrowd them.
+    sit on the floor whatever the lever: the floor of 30 alone is 0.21 NPCs a cell in 2D
+    L=12 and 0.37 in 4D L=3, above the stink-on K measured below (0.03-0.32), so the
+    top-ups overcrowd them.
   - 4D pool `persist-n101-r35` never breeds (0 births in every cell), so every 4D mean
     here is about (n100 + 30) / 2. Later runs skip it (`--skip`).
 - **Stink decay and idle hunger (measured, `runs/queue-o2/summary.txt`, same design).**
-  Stink decay is the strongest lever measured: 0.0125 -> 0.2 lifts 2D L=16 30 -> 130,
-  3D L=8 44 -> 259 (e 1.51), 4D L=7 265 -> 460, and stink's share of collapses falls to
-  ~0. Damage's largest |e| was 0.47; reading: decay moves cells across stink's 0.5 hurt
+  Stink decay is the strongest lever measured: from 0.0125 to 0.2, 2D L=16 30 -> 130,
+  3D L=8 30 -> 259 (e 1.51), 3D L=10 30 -> 280, 4D L=6 35 -> 349, 4D L=7 52 -> 460
+  (flat from 0.1); 4D L=8 64 -> 479 at 0.1, then 331 at 0.2. Stink's share of collapses
+  falls to ~0 at 0.2 in the middle and large tiles, but the smallest tiles stay
+  stink-bound (2D L=12 91%, L=16 84%; 3D L=6 76%; 4D L=4 51%). Damage's largest |e| was 0.47; reading: decay moves cells across stink's 0.5 hurt
   threshold, damage only scales the hurt above it. Idle hunger (0.5x-4x) moves nothing
   (|e| <= 0.05 off the floor), so the satiation-cap arithmetic (research-tuning) doesn't
   bind these brains' populations. 18 of 480 tasks at extreme stink crashed (gotchas, "No
-  soil cell can absorb the rounding entry", open), so those cells are under-sampled.
+  soil cell can absorb the rounding entry"; fixed 2026-11-28, 78010bc), so those cells
+  are missing; rerunning them would only fill gaps. Caveat for every extreme-stink cell
+  (stink damage 0.04-0.08, decay 0.0125-0.025, the small tiles): there the top-up floor,
+  not the brains, sets the outcome (newcomers die of stink within ticks; the floor pumps
+  the soil into poop, same gotcha).
 - **What limits each world (tests from the saved rows, then `runs/queue-physics/`:
   `baseline-causes`, `nostink-growth`, and four growth-against-density curves).**
-  - Big tiles are reach-limited: 92-100% of collapses are starvation, lives last
+  - Big tiles are reach-limited (from 1D 1024, 2D 24 and 3D 13 up, `baseline-causes`:
+    starvation 96-100% of collapses, elders 0%, births 0-18): in the lever rows 92-100% of
+    collapses are starvation, lives last
     400-1,200 ticks (short of old age, 1,500) and shorten as tiles grow (2D L=32 1,200 ->
     L=64 600), births ~0. With stink off and food refilled every tick, 2D L=24 still
     stays at 30 with food 100% full. As tiles grow, starvation shifts from one missing
@@ -732,7 +741,9 @@ relationships here."
   - Growth against density (`density_ladder.py --series`: births - deaths per 1,000
     NPC-ticks, each logged window binned by its density at the start, windows at the cap
     left out; floor 0, founders 5-405). K, where growth turns negative between two
-    well-sampled bins (>= 5,000 NPC-ticks), in NPCs a cell:
+    well-sampled bins (>= 5,000 NPC-ticks), in NPCs a cell (`runs/queue-physics/
+    summary.txt`, regenerated 2026-11-28 with `run_queue.py --summary-only` after the
+    range fix; 4D's stink-off row is L=5, the stink-on rows L=7):
 
     | | food depleting | food refilled |
     |---|---|---|

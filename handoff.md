@@ -86,7 +86,9 @@ decides whether lateness should cost more.
   reach-limited; an Allee threshold near 0.005-0.01 a cell), plan-occupations "O2: rung B
   again and rung C" and the compost section's potty result (no digging learned in 4 rounds),
   rows in `docs/research-tuning.md`. Predictions and HIT/MISS: the private predictions log.
-- Now: the open gotcha "No soil cell can absorb the rounding entry" (extreme stink).
+- Fixed 2026-11-28 (78010bc): the extreme-stink crash (gotchas, "No soil cell can absorb
+  the rounding entry": the top-up floor pumps the soil into poop; the plug now falls back
+  to a poop cell, counted as `mass_plugs_poop`).
 - Next queue (one queue, from main): the open tests are listed in `openitems.md`, "Next
   queue candidates (2026-11-28)". Write each prediction before launching; launch in a
   background shell; resume with `python scripts/run_queue.py <queue.json> --resume`.

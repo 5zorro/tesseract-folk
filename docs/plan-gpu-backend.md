@@ -377,7 +377,8 @@ A batch can't mix them (`STRUCTURAL`). Tests: `tests/test_precision.py`.
 `Config.mass_plug_every` (0 = off, the default; sweeps and the ladder use 100
 via `RESEARCH_DEFAULTS`) and `mass_plug_max` (1e-5). Each world keeps its true
 total in `Batch.mass_target` (float64); every N ticks `Simulation.plug_mass`
-posts the difference to the median soil cell, counts it in
+posts the difference to the median soil cell (a poop cell when no soil cell can
+take it, 2026-11-28: gotchas, "No soil cell can absorb"), counts it in
 `stats.mass_plugged`/`mass_plugs` (and the sweep CSV's `mass_plugged`), and
 raises above `mass_plug_max`. Mass changed from outside a tick (`sim.npcs = ...`,
 a snapshot load, a spawn by hand) restarts the ledger; top-ups inside a tick

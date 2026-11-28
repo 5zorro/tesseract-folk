@@ -378,8 +378,8 @@ class Simulation:
 
     def plug_mass(self) -> None:
         """The rounding plug (Config.mass_plug_every): post the difference between
-        the true total and today's to the median soil cell, or raise if it's too
-        big to be rounding."""
+        the true total and today's to the median soil cell that can absorb it (a
+        poop cell when no soil cell can), or raise if it's too big to be rounding."""
         target = self.batch.mass_target[self.index]
         now = self.total_mass()
         if np.isnan(target):
@@ -392,28 +392,28 @@ class Simulation:
                 f"{diff:+.3g} ({diff / target:+.2e} of {target:.6g}); that's not rounding but a "
                 f"conservation bug (mass_plug_max {self.cfg.mass_plug_max:g})")
         if diff:
-            # The median of the cells that can absorb the entry. Not the median of
-            # all cells: once a boom has emptied most of the soil, that one holds
-            # ~0, a negative entry made it negative, and growth's soil / (soil +
-            # half_saturation) blew up and leaked 2.5e-5 of all mass in one tick
-            # (anneal nursery, 3D, tick 27,402; 2026-11-06).
-            # When no soil cell can, the poop pool takes it (world mass too). Found
-            # 2026-11-28 (gotchas, "No soil cell can absorb the rounding entry"): at
-            # extreme stink the top-up floor pumps soil into poop (each newcomer's
-            # body comes from the soil, dies of stink within ticks and lies as poop
-            # for ~1 / poop_decompose_rate ticks), so the soil is ~0 everywhere.
+            # The median of the cells that can absorb the entry (in either pool).
+            # Not the median of all cells: once a boom has emptied most of the soil,
+            # that one holds ~0, a negative entry made it negative, and growth's soil
+            # / (soil + half_saturation) blew up and leaked 2.5e-5 of all mass in one
+            # tick (anneal nursery, 3D, tick 27,402; 2026-11-06).
+            # When no soil cell can, a poop cell takes it (world mass too; a positive
+            # entry there also emits a sliver of stink): the soil can be ~0 everywhere
+            # (gotchas, "No soil cell can absorb the rounding entry"). Counted in
+            # stats.mass_plugs_poop, which flags such worlds.
             for pool in (self.world.soil, self.world.poop):
                 cells = pool.reshape(-1)
                 able = np.flatnonzero(cells > 10 * abs(diff))
                 if able.size:
                     break
             else:
-                raise RuntimeError(f"world {self.index}, tick {self.tick}: no soil or poop cell can "
-                                   f"absorb the rounding entry {diff:+.3g}")
+                raise RuntimeError(f"world {self.index} (seed {self.cfg.seed}), tick {self.tick}: no soil "
+                                   f"or poop cell can absorb the rounding entry {diff:+.3g}")
             cell = int(able[np.argsort(cells[able], kind="stable")[able.size // 2]])
             cells[cell] += diff
             self.stats.mass_plugged += diff
             self.stats.mass_plugs += 1
+            self.stats.mass_plugs_poop += pool is self.world.poop
 
     def population_collapse_rate(self) -> float:
         """Collapses per 1,000 ticks lived, over everyone alive (weighted by
