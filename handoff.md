@@ -86,9 +86,11 @@ decides whether lateness should cost more.
   to run 1: the race loop races nursery-trained brains, which `fit` never changes, so the fix
   matters only for racing raw old brains (`o2_race.py`). Both runs in the worktree's
   `runs/queue-potty/` (run 1 as `run1-*`).
-- Next, for 5zorro: write the relationships into `docs/research-tuning.md` and the plans;
-  merge `compost-hole` (tip d9e26bd) into main; the open gotcha (stink
-  extremes' mass-plug crash).
+- Written up (2026-11-28): plan-m3 "Lever ladder results" to "What limits each world",
+  plan-occupations "O2: rung B again and rung C", the compost section's potty result (on
+  the branch), and rows in `docs/research-tuning.md`.
+- Next, for 5zorro: merge `compost-hole` into main; the open gotcha (stink extremes'
+  mass-plug crash).
 - `runs/queue-physics/` (main checkout): six `density_ladder.py` runs, 4D's non-breeding
   n101 skipped: `baseline-causes`, `nostink-growth`, and growth-vs-density curves in a 2x2
   (stink on/off x food depleting / refilled). Results in `runs/queue-physics/summary.txt`.

@@ -2218,6 +2218,27 @@ factor (4 brains, the first to breed wins) stays a separate design; clonal
 races avoid the mismatched-mate question, since every founder is the same
 brain.
 
+## O2: rung B again and rung C from the zero-food best (2026-11-26/27)
+5zorro's open question (2026-11-22, below): what next for the attending brains. Both run as
+`o2_race_loop.py` with rung B's settings (2D food 0.0101 wage 2.52; 4D food 0.0022 wage
+3.49; pack wage, `eat_pack`, carry 2, `forced_share=0`; score fed + collapses; 4 rounds,
+arms brains / halls / control), round 0 from `snapshots/o2-loopZ-best-{2d,4d}`. Rung C adds
+`walk_to_shift=false`: no walk-in, they must find the post themselves. Queue
+`runs/queue-o2/`; attendance is the halls' "opt" column.
+- **Prediction (the AI-LLM, before results):** rung B again, the brains arm's attendance
+  ends at least 0.05 below control's at round 3 (attending doesn't pay in rung B once luck
+  is removed); rung C, round-0 attendance at least 0.1 below rung B again's.
+- **Rung B again: missed.** At round 3 the brains arm is above control, not below: 2D
+  0.670 vs 0.465, 4D 0.622 vs 0.580. Every arm drifts down (2D brains 0.738 -> 0.670),
+  control fastest. Attending paid in every round (Spearman with fed +0.14 to +0.92), so
+  the cost seen in rung B's own loop came from those brains, not from the world.
+- **Rung C: as predicted.** Without the walk-in, round 0 attends 2D 0.473 vs 0.649
+  (-0.18), 4D 0.316 vs 0.635 (-0.32). Selection then lifts 4D's brains arm 0.316 -> 0.515
+  while control falls to 0.214; 2D's brains arm holds near 0.48 (control 0.39). Coming
+  back on their own for the shift is partly learnable in 4D within 4 rounds.
+- Crossover children lose more fed the further apart their parents' weights are (2D rung
+  C: 57% lose > 0.1 above distance 0.8; 4D barely, under 0.6).
+
 ## O2: next and open (updated 2026-11-26, fifth compaction)
 - **Where O2 stands:** 5zorro's zero-food world (section "5zorro's zero-food
   world", built and read 2026-11-21/22) is the first world where attending
@@ -2239,9 +2260,8 @@ brain.
   stomach (`dole_satiation`); the check rerun moved nothing (4D identical,
   2D births within +-15%), so the zero-food results stand ("The dole fix"
   and "Rerun results" in the zero-food section).
-- **Open for 5zorro (asked 2026-11-22, not answered):** what next for the
-  attending brains: rung C from them (no walk-in), rung B again from them
-  (does selection where attending costs wear it off?), 2D's reserve.
+- **Run (2026-11-26/27):** rung C and rung B again from the attending brains;
+  results in "O2: rung B again and rung C" above. Still open: 2D's reserve.
 - **Long term (5zorro):** a week of body reserve in play worlds (below);
   carry room as slots (food types, ranged, melee, maybe a potion) with a
   gear reserve once gear exists.

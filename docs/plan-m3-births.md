@@ -697,3 +697,55 @@ relationships here."
   (1/4x-4x), 1D-4D x 6 tiles; reports population per tile x value, the cells
   exponent b and the elasticity per tile. Predictions in `predictions.md`; pick-up
   in `handoff.md`.
+- **Lever ladder results (measured, `runs/queue-density/summary.txt`; 2 nurseries x 3
+  seeds x 20k ticks per cell).** The steady-ceilings model (population sits at the lowest
+  of a food, a stink and a mass ceiling) missed:
+  - 1D, 2D and the largest 3D tiles stay on the floor under every lever.
+  - In 4D more food means fewer NPCs: growth, patches and soil all give a hump (L=7
+    against growth: 310 at 0.01, 116 at 0.08; L=8, 1 -> 6 patches per type: 375 -> 135),
+    and collapses rise with food (L=8: 0.10 -> 1.36 a world).
+  - Stink damage lowers 4D's middle tiles (L=7: 450 -> 127, e -0.47). The smallest tiles
+    sit on the floor whatever the lever: a floor of 30 is already above their stink
+    ceiling (0.21 NPCs a cell in 2D L=12, 0.37 in 4D L=3), so the top-ups overcrowd them.
+  - 4D pool `persist-n101-r35` never breeds (0 births in every cell), so every 4D mean
+    here is about (n100 + 30) / 2. Later runs skip it (`--skip`).
+- **Stink decay and idle hunger (measured, `runs/queue-o2/summary.txt`, same design).**
+  Stink decay is the strongest lever measured: 0.0125 -> 0.2 lifts 2D L=16 30 -> 130,
+  3D L=8 44 -> 259 (e 1.51), 4D L=7 265 -> 460, and stink's share of collapses falls to
+  ~0. Damage's largest |e| was 0.47; reading: decay moves cells across stink's 0.5 hurt
+  threshold, damage only scales the hurt above it. Idle hunger (0.5x-4x) moves nothing
+  (|e| <= 0.05 off the floor), so the satiation-cap arithmetic (research-tuning) doesn't
+  bind these brains' populations. 18 of 480 tasks at extreme stink crashed (gotchas, "No
+  soil cell can absorb the rounding entry", open), so those cells are under-sampled.
+- **What limits each world (tests from the saved rows, then `runs/queue-physics/`:
+  `baseline-causes`, `nostink-growth`, and four growth-against-density curves).**
+  - Big tiles are reach-limited: 92-100% of collapses are starvation, lives last
+    400-1,200 ticks (short of old age, 1,500) and shorten as tiles grow (2D L=32 1,200 ->
+    L=64 600), births ~0. With stink off and food refilled every tick, 2D L=24 still
+    stays at 30 with food 100% full. As tiles grow, starvation shifts from one missing
+    nutrient to no food at all (2D: nutrient 95% of collapses at L=24, body 54% at L=64):
+    first they can't gather every type, then they can't find any.
+  - 4D's hump is overshoot and crash (the paradox of enrichment), not a lower steady
+    ceiling: n100 alone at L=7 against growth reads 341 (cv 0.03), 589 (0.03), 499 (0.57),
+    281 (0.89), 202 (1.01). With stink off the hump goes (L=7 rises 345 -> 1,314), so the
+    delayed regulator is stink.
+  - Growth against density (`density_ladder.py --series`: births - deaths per 1,000
+    NPC-ticks, each logged window binned by its density at the start, windows at the cap
+    left out; floor 0, founders 5-405). K, where growth turns negative between two
+    well-sampled bins (>= 5,000 NPC-ticks), in NPCs a cell:
+
+    | | food depleting | food refilled |
+    |---|---|---|
+    | stink on, 3D L=10 | 0.056-0.18 | 0.032-0.10 |
+    | stink on, 4D L=7 | 0.10-0.32 | 0.056-0.18 |
+    | stink off, 3D L=10 | 0.18-0.56 | 1.0-3.2 |
+    | stink off, 4D L=5 | 0.56-1.8 | 1.8-5.6 |
+
+    "Food refilled" is `food_growth_rate=1.0,initial_soil_per_cell=4`; crowded, it is
+    soil-limited (4D L=7 fill 0.36 with 2,000+ NPCs). With stink on, refilled food is
+    worse at high density (4D L=7: deaths 2.6 per 1,000 NPC-ticks at 0.1-0.18): more food,
+    more poop. Big 1D/2D tiles grow negative at every density in all four conditions.
+  - An Allee threshold in every condition: below ~0.005 NPCs a cell births are 0 and
+    growth is -0.2 to -3 per 1,000 NPC-ticks; it turns positive from ~0.01.
+  - Peak growth (stink off, food refilled): 4D 2.0, 3D 1.05-1.2, 2D 0.56-0.83 per 1,000
+    NPC-ticks (4D's hunger is 0.36x 2D's).
