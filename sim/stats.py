@@ -6,6 +6,7 @@ from collections import defaultdict
 import numpy as np
 
 from .npc import DAMAGE_CAUSES
+from .compost import COMPOST_COUNTERS
 from .work import WORK_COUNTERS
 
 # "unknown" covers health set to zero directly (tests, future mechanics).
@@ -19,6 +20,7 @@ COUNTERS = [
     "trial_admit", "trial_reject", "trial_expired", "child_credit_lost",
     "memory_writes", "memory_forgets",            # the memory net (plan-memory-reaction MR2)
     *WORK_COUNTERS,                               # occupations (plan-occupations O1)
+    *COMPOST_COUNTERS,                            # compost holes (sim/compost.py)
 ] + [f"collapse_{c}" for c in CAUSES] + [f"death_{c}" for c in CAUSES]
 
 

@@ -19,6 +19,46 @@ from .brain import Brain
 from .npc import NPC, random_memory_net, slot_inputs
 from .work import work_inputs
 
+# Outputs added after the base actions, newest last (eat_pack 2026-11-20, dig
+# 2026-11-26): a brain from before them gains each missing one as a row with
+# zero weights and the low new_output_bias.
+TRAILING_ACTIONS = ("eat_pack", "dig")
+
+
+def queue_start(sim) -> int:
+    """Where the reaction queue's one-hots start in the sense vector. The groups
+    after it are the memory slots, then the work senses (Simulation.sense_layout
+    is the reference; tests/test_compost.py checks the two agree)."""
+    return sim.n_inputs - sim.cfg.reaction_queue * sim.n_actions - slot_inputs(sim.cfg) - work_inputs(sim.cfg)
+
+
+def add_new_outputs(brain: Brain, sim) -> Brain:
+    """`brain` with the trailing outputs this world has and it lacks.
+
+    With a reaction queue, each action is also an input: the queue sense is one
+    block of n_actions one-hots per queued slot. So a brain lacking `missing`
+    trailing actions also lacks `missing` inputs at the end of each block, and
+    gains them there with zero weights (it senses its queue as before). Found
+    2026-11-27: rung B's brains (99 inputs) didn't fit the compost world's 102
+    (queue 3 x one new action); gotchas, "A new action is new inputs too".
+    Call it before `Brain.widen`: widening first would append the missing
+    columns at the end and shift every input after the queue."""
+    trailing = 0
+    while trailing < len(sim.actions) and sim.actions[-1 - trailing] in TRAILING_ACTIONS:
+        trailing += 1
+    missing = sim.brain_spec()[2] - brain.n_out
+    if not 0 < missing <= trailing:
+        return brain
+    q, a_old = sim.cfg.reaction_queue, sim.n_actions - missing
+    start = queue_start(sim)
+    # Only a brain that has the old queue block (it may still lack the slot and
+    # work senses after it, which widen appends later).
+    if q and start + q * a_old <= brain.n_in <= sim.n_inputs - q * missing:
+        brain = brain.insert_inputs([start + (i + 1) * a_old for i in range(q) for _ in range(missing)])
+    for k in range(missing):
+        brain = brain.add_output(sim.cfg.new_output_bias, at=sim.n_actions - missing + k)
+    return brain
+
 
 # Track-record fields of a hall-of-fame entry (plan-m2 slice R5) and their values
 # for entries saved before they existed: one life of unknown merit, no copies.
@@ -79,17 +119,15 @@ def seed_brains(sim, pool: list[dict]) -> None:
     # uses them. A brain may lack any trailing run of these groups. A brain
     # without a memory net gets a new one (keyed by its pool index) when this
     # world has slots.
+    # A brain from before eat_pack (5zorro, 2026-11-20) or dig (2026-11-26) lacks
+    # those outputs, the last actions: it gains a row each, and their queue inputs
+    # (add_new_outputs). That comes first: widening first would shift the inputs.
+    pool = [{**e, "brain": add_new_outputs(e["brain"], sim)} for e in pool]
     groups = [g for g in (sim.cfg.reaction_queue * sim.n_actions, slot_inputs(sim.cfg),
                           work_inputs(sim.cfg)) if g]
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]
-    # A brain from before eat_pack (5zorro, 2026-11-20) lacks its output, the last
-    # action: it gains one row with zero weights and a low bias.
-    if sim.cfg.eat_pack_action and sim.actions[-1] == "eat_pack":
-        n_out = sim.brain_spec()[2]
-        pool = [{**e, "brain": e["brain"].add_output(sim.cfg.new_output_bias, at=sim.n_actions - 1)}
-                if e["brain"].n_out == n_out - 1 else e for e in pool]
     if sim.cfg.memory_slots:
         pool = [{**e, "brain": e["brain"].with_memory(
                     random_memory_net(sim.cfg, sim.n_inputs, sim.keys.stream(0, i, keyed.MEMORY_NET)))}

@@ -305,6 +305,15 @@ class Config:
     unemployment_dole: bool = False
     dole_margin: float = 0.05
     dole_satiation: float = 0.0
+    # Compost holes (5zorro, 2026-11-26; sim/compost.py): one more output, `dig`
+    # (last, after eat_pack), no new senses. It makes the NPC's cell a hole,
+    # refused within compost_city_radius of any post ("only outside of city
+    # limits"; no posts = anywhere) or where one is open. A hole takes one poop
+    # (the poop action), straight into the cell's soil (no stink), then closes;
+    # unused, it closes after compost_hole_ticks (counted from the tick after the dig).
+    compost_holes: bool = False
+    compost_city_radius: float = 4.0
+    compost_hole_ticks: int = 300
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

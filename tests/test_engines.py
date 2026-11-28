@@ -72,6 +72,10 @@ CASES = {
                                         n_posts=2, workers_per_post=0, forced_share=0.0, wage_rule="pack",
                                         wage=2.0, meal_breaks=3, carry_body_ratio=1.5, post_pain=0.05,
                                         day_length=40, shift_length=15, frazzled_ticks=0, reaction_queue=2),
+    "compost holes, posts, eat_pack": dict(n_posts=1, compost_holes=True, compost_city_radius=3.0,
+                                           compost_hole_ticks=40, eat_pack_action=True, wage_rule="pack"),
+    "compost holes, 4d, no posts": dict(dims=4, size=5, food_growth_rate=0.005, old_age=120,   # deaths by age
+                                        compost_holes=True, compost_hole_ticks=25),
     "zero food, unemployment dole, 4d": dict(dims=4, size=5, old_age=250, food_growth_rate=0.0,
                                              initial_food_fraction=0.0, n_posts=2, workers_per_post=0,
                                              forced_share=0.0, wage_rule="pack", wage=2.0, meal_breaks=2,
@@ -97,6 +101,7 @@ def snapshot(sim) -> dict:
         "window": dict(sim.stats.window), "history": sim.stats.history, "lives": sim.stats.lives,
         "gen_lifetime": dict(sim.stats.generation_lifetime),
         "gen_collapses": dict(sim.stats.generation_collapses),
+        "holes": dict(sim.holes),
     }
 
 

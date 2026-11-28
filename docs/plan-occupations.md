@@ -3197,3 +3197,56 @@ conservation for wages (rule 1), N-dimensional posts and walks (rule 2), no
 outside I/O (rule 8: the LLM pawn stays a controller outside `sim/`), and no
 fitness rewards for emergent behavior (rule 6: wages and frazzled are world
 rules for the job).
+
+## Compost holes (5zorro, 2026-11-26; built on branch `compost-hole`, off by default)
+5zorro: "can there be an action to 'dig compost hole' that protects stink the same
+way an outhouse does, but can only be done outside of city limits?" Design answers:
+city limits are a radius around any post; "a tiny hole can be dug in a single tick
+that takes up only one poop"; it "fills up and only lasts n ticks, whatever comes
+first"; "one additional output, and no additional inputs" (the "occupation area"
+senses 5zorro first proposed are deferred).
+- **Built (both engines, `sim/compost.py`):** `compost_holes` adds a `dig` output
+  (last, after `eat_pack`; old brains gain a row, `nursery.add_new_outputs`).
+  `dig` opens a hole on the NPC's cell for `compost_hole_ticks` (default 300,
+  counted from the next tick),
+  refused within `compost_city_radius` (default 4) of any post or where a hole is
+  open. The next `poop` action there goes straight into that cell's soil (no poop
+  pool, so no stink) and closes the hole. Accidents and the dead drop poop as
+  before. `dig` resolves in its own phase after every poop of the tick. Counters
+  `holes_dug`, `holes_refused`, `holes_expired`, `hole_poops`. Open holes are
+  saved in snapshots.
+- **Choices to confirm (the AI-LLM's):** buried poop skips the poop-to-soil delay
+  (it is soil at once, so it fertilizes there sooner than an outhouse's would);
+  only the `poop` action uses a hole, not an accident; the defaults 300 / 4.
+- **Tests:** `tests/test_compost.py`; two engine-parity worlds (2D with posts and
+  `eat_pack`, 4D without posts).
+- **Fresh review (2026-11-26) fixes:** a hole was open one tick short; burying
+  is an exact transfer (the bowel keeps any rounding residue); mid-run
+  `set_rule` checks the compost settings; the city check is one array test;
+  the parity test compares open holes; old snapshots with the dole resume
+  `dole_satiation` 1.0 (the rule they were saved under).
+- **Known limit (logged):** `nursery.add_new_outputs` maps missing rows by
+  count, so a brain trained with `dig` but without `eat_pack`, put in a world
+  with both, would be mis-mapped silently (no such brains exist yet; a
+  name-based map needs the brain's action list in the pool).
+- **Potty training (5zorro, 2026-11-27: "have the occupation and off work (has food
+  in the pack, but no outhouse nearby) on whether they can be potty trained into
+  digging a hole"):** `o2_race_loop.py` with rung B's settings plus
+  `compost_holes=true` (these worlds have no outhouses; digging is refused within 4
+  of a post, so only off work, away from it), from rung B again's round-3 brains
+  (`snapshots/o2-loopBZ-best-{2d,4d}`), 4 rounds, score fed + collapses. "buried" =
+  poop actions into a hole / all poop actions, measured, never scored (rule 6).
+  - Prediction (the AI-LLM, before results): buried under 0.02 everywhere and no
+    arm ahead by round 3, because the dig output starts silent and a hole's payoff
+    (less stink) goes to everyone nearby, not the digger.
+  - **Result (measured, `runs/queue-potty/summary.txt`): they don't learn it.**
+    Buried share 0.0001-0.0005 (max 0.0036) in every arm and round, 2D and 4D: the
+    dig output fires by chance and a poop sometimes lands in the hole. No arm pulls
+    ahead (round 3, 2D brains 0.0002 vs control 0.0004; 4D 0.0005 vs 0.0002).
+  - A rerun after the warm-start fix (d9e26bd) was bit-identical: the race loop
+    races nursery-trained brains, which `o2_race.fit` never changes.
+  - Untested ways it might take hold: a payoff the digger keeps (its own stink
+    exposure), a sense for holes (the deferred occupation-area senses), many more
+    rounds.
+- **Not yet measured:** whether holes lift the stink ceiling the density ladders
+  measure (plan-m3 "What limits each world": stink sets K).

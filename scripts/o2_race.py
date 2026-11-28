@@ -46,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sim import Config, Simulation  # noqa: E402
 from sim.config import parse_overrides  # noqa: E402
 from sim.simulation import Batch  # noqa: E402
+from sim.nursery import add_new_outputs  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
 from arena import components, spearman, tests_for  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
@@ -64,12 +65,13 @@ def world_of(path: Path, extra: dict | None = None) -> dict:
 
 
 def fit(brain, sim):
-    """An old brain made to fit this world as seed_brains would: work senses at
-    zero weight, and the eat_pack output (if this world has it) with the low bias."""
+    """An old brain made to fit this world as seed_brains would: the eat_pack and
+    dig outputs (if this world has them) with the low bias and their queue inputs,
+    then work senses at zero weight. In that order: widening first shifted every
+    input after the queue (fresh review 2026-11-27; the first potty run's round 0)."""
+    brain = add_new_outputs(brain, sim)
     if brain.n_in < sim.n_inputs:
         brain = brain.widen(sim.n_inputs)
-    if sim.cfg.eat_pack_action and sim.actions[-1] == "eat_pack" and brain.n_out == sim.brain_spec()[2] - 1:
-        brain = brain.add_output(sim.cfg.new_output_bias, at=sim.n_actions - 1)
     return brain
 
 
@@ -126,7 +128,10 @@ def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], 
                          "founders_left": len(first), "fed": i.fed_share(),
                          "eats": sum(h.get("eats", 0) for h in sim.stats.history) + sim.stats.window.get("eats", 0),
                          "eats_pack": sum(h.get("eats_pack", 0) for h in sim.stats.history)
-                         + sim.stats.window.get("eats_pack", 0)})
+                         + sim.stats.window.get("eats_pack", 0),
+                         # compost holes (measured, never scored: rule 6): poop actions, and those buried
+                         **{k: sum(h.get(k, 0) for h in sim.stats.history) + sim.stats.window.get(k, 0)
+                            for k in ("poops", "hole_poops", "holes_dug")}})
     return rows
 
 

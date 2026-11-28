@@ -84,8 +84,11 @@ def brain_means(rows: list[dict]) -> list[dict]:
     for (nursery, entry), rs in sorted(cells.items()):
         mean = {k: float(np.nanmean([x[k] for x in rs])) for k in ("optional", "fed", "collapses")}
         eats = sum(x.get("eats", 0) for x in rs)
+        poops = sum(x.get("poops", 0) for x in rs)
         out.append({"nursery": nursery, "entry": entry, "merit": float(rs[0]["merit"]), **mean,
-                    "eat_pack": sum(x.get("eats_pack", 0) for x in rs) / eats if eats else float("nan")})
+                    "eat_pack": sum(x.get("eats_pack", 0) for x in rs) / eats if eats else float("nan"),
+                    # share of poop actions that went into a compost hole (measured, never scored)
+                    "buried": sum(x.get("hole_poops", 0) for x in rs) / poops if poops else float("nan")})
     return out
 
 
@@ -295,13 +298,14 @@ def next_pools(record: dict, a) -> dict:
 
 # ================================================================ report
 def summary(brains: list[dict]) -> dict:
-    keys = ("optional", "fed", "collapses", "eat_pack")
-    return {k: float(np.nanmean([b[k] for b in brains])) if brains else float("nan") for k in keys}
+    keys = ("optional", "fed", "collapses", "eat_pack", "buried")
+    return {k: float(np.nanmean([b.get(k, float("nan")) for b in brains])) if brains else float("nan")
+            for k in keys}
 
 
 def report(saved: dict) -> None:
     print(f"settings: {saved['settings']}")
-    print(f"{'round':>5} {'arm':8s} {'halls: opt':>10s} {'fed':>6s} {'coll':>6s} {'eat_pack':>8s} "
+    print(f"{'round':>5} {'arm':8s} {'halls: opt':>10s} {'fed':>6s} {'coll':>6s} {'eat_pack':>8s} {'buried':>7s} "
           f"{'best hall opt':>13s} | {'kept: opt':>9s} {'fed':>6s} | cross (child - parents fed, distance, n)")
     for rec in saved["rounds"]:
         arms = ["shared"] if rec["round"] == 0 else list(ARMS)
@@ -326,7 +330,7 @@ def report(saved: dict) -> None:
                     d = np.mean([c["child"]["fed"] - c["parents"]["fed"] for c in rows])
                     cross.append(f"{kind} {d:+.3f} {np.mean([c['distance'] for c in rows]):.2f} {len(rows)}")
             print(f"{rec['round']:>5} {arm:8s} {s['optional']:10.3f} {s['fed']:6.3f} {s['collapses']:6.3f} "
-                  f"{s['eat_pack']:8.4f} {best:13.3f} | {kept_txt} | {'; '.join(cross)}")
+                  f"{s['eat_pack']:8.4f} {s['buried']:7.5f} {best:13.3f} | {kept_txt} | {'; '.join(cross)}")
         if rec["round"] == 0:
             for arm in ARMS:
                 keys = {(n, e) for n, e, _ in rec["kept"][arm]}
