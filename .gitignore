@@ -12,6 +12,7 @@ snapshots/*
 # Private, kept local: brainstorming (see handoff.md) and per-tool agent files
 openitems.md
 CLAUDE.md
+relay/
 .claude/
 .cursor/
 .codex/
