@@ -189,7 +189,7 @@ gitignored). The plan tables are the record; to check one, rerun its script.
 | **Big tiles are reach-limited:** past a tile side (1D 1024, 2D 24, 3D 13) worlds starve before breeding even with food 100% full and no stink; as tiles grow, starvation moves from a missing nutrient to no food at all | finding (1D-3D, 2 nurseries x 3 seeds per tile) | plan-m3 "What limits each world" (`baseline-causes`) |
 | **An Allee threshold near 0.005-0.01 NPCs a cell:** below it births are 0 and growth is negative in every condition | finding (3D/4D, stink on/off x food depleting/refilled) | same |
 | Peak natural growth rises with dimension: 4D 2.0, 3D ~1.1, 2D ~0.7 per 1,000 NPC-ticks (stink off, food refilled) | hint (one tile per dimension, each at its M2 hunger) | same |
-| Idle hunger (0.5x-4x) doesn't move population in any dimension (\|e\| <= 0.05) | finding (1D-4D, 6 tiles) | plan-m3 "Stink decay and idle hunger" |
+| Idle hunger (0.5x-4x) doesn't move population in any dimension (\|e\| <= 0.05): the brains are idle past the grace in <= 1% of NPC-ticks (`probe_idle.py`) | finding (1D-4D, 6 tiles) | plan-m3 "Stink decay and idle hunger" |
 | Collapses rise linearly with hunger past the fertile range: ~3.4 per 1x in 2D/3D, ~4.6 in 4D | hint | plan-m2 R11 |
 | In 4D, body starvation's share of collapses rises with hunger (19% at 1x, 80% at 6x); 2D/3D stay nutrient starvation | finding | plan-m2 R11 |
 | Gives fall ~30x from 0.25x to 1x hunger in 2D; worship ~0 everywhere | finding | plan-m2 R11 |

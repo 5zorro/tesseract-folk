@@ -724,7 +724,10 @@ relationships here."
   stink-bound (2D L=12 91%, L=16 84%; 3D L=6 76%; 4D L=4 51%). Damage's largest |e| was 0.47; reading: decay moves cells across stink's 0.5 hurt
   threshold, damage only scales the hurt above it. Idle hunger (0.5x-4x) moves nothing
   (|e| <= 0.05 off the floor), so the satiation-cap arithmetic (research-tuning) doesn't
-  bind these brains' populations. 18 of 480 tasks at extreme stink crashed (gotchas, "No
+  bind these brains' populations. Why (measured 2026-11-28, `scripts/probe_idle.py`, 3 seeds
+  x 10k ticks, late half, floor 30): these brains almost never stand still past the 5-tick
+  grace. Idle share of NPC-ticks 0.0-1.0% (2D L=16, 3D L=10, 4D L=7 and L=8, both
+  nurseries), so the 2.5x multiplier adds at most 1.5% to nutrient loss. 18 of 480 tasks at extreme stink crashed (gotchas, "No
   soil cell can absorb the rounding entry"; fixed 2026-11-28, 78010bc), so those cells
   are missing; rerunning them would only fill gaps. Caveat for every extreme-stink cell
   (stink damage 0.04-0.08, decay 0.0125-0.025, the small tiles): there the top-up floor,
