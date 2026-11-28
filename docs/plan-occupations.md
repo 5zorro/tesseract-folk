@@ -3209,6 +3209,24 @@ senses 5zorro first proposed are deferred).
   count, so a brain trained with `dig` but without `eat_pack`, put in a world
   with both, would be mis-mapped silently (no such brains exist yet; a
   name-based map needs the brain's action list in the pool).
-- **Not yet measured:** whether brains learn to dig and use holes (no sense tells
-  them a hole is there; they would have to dig, then poop on the spot), and
-  whether holes lift the stink ceiling the density ladders measure.
+- **Potty training (5zorro, 2026-11-27: "have the occupation and off work (has food
+  in the pack, but no outhouse nearby) on whether they can be potty trained into
+  digging a hole"):** `o2_race_loop.py` with rung B's settings plus
+  `compost_holes=true` (these worlds have no outhouses; digging is refused within 4
+  of a post, so only off work, away from it), from rung B again's round-3 brains
+  (`snapshots/o2-loopBZ-best-{2d,4d}`), 4 rounds, score fed + collapses. "buried" =
+  poop actions into a hole / all poop actions, measured, never scored (rule 6).
+  - Prediction (the AI-LLM, before results): buried under 0.02 everywhere and no
+    arm ahead by round 3, because the dig output starts silent and a hole's payoff
+    (less stink) goes to everyone nearby, not the digger.
+  - **Result (measured, `runs/queue-potty/summary.txt`): they don't learn it.**
+    Buried share 0.0001-0.0005 (max 0.0036) in every arm and round, 2D and 4D: the
+    dig output fires by chance and a poop sometimes lands in the hole. No arm pulls
+    ahead (round 3, 2D brains 0.0002 vs control 0.0004; 4D 0.0005 vs 0.0002).
+  - A rerun after the warm-start fix (d9e26bd) was bit-identical: the race loop
+    races nursery-trained brains, which `o2_race.fit` never changes.
+  - Untested ways it might take hold: a payoff the digger keeps (its own stink
+    exposure), a sense for holes (the deferred occupation-area senses), many more
+    rounds.
+- **Not yet measured:** whether holes lift the stink ceiling the density ladders
+  measure (plan-m3 "What limits each world": stink sets K).
