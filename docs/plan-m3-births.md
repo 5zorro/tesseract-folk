@@ -710,6 +710,12 @@ relationships here."
     top-ups overcrowd them.
   - 4D pool `persist-n101-r35` never breeds (0 births in every cell), so every 4D mean
     here is about (n100 + 30) / 2. Later runs skip it (`--skip`).
+    Why (measured 2026-11-28, `probe_births.py --dims 4 --seeds 3 --ticks 8000`, n100-r35
+    vs n101-r35 in M3's 4D world): n101's brains almost never choose "mate", 0.7 tries per
+    1,000 NPC-ticks against n100's 81.3 (0.9%), though its NPCs live to old age (2,046
+    ticks, 100% adult). The few tries fail as n100's do (no one in reach 56%). So it's the
+    brains, not reach or condition: the persist nursery never selected the mate output in
+    that pool. n102 and n103 not probed.
 - **Stink decay and idle hunger (measured, `runs/queue-o2/summary.txt`, same design).**
   Stink decay is the strongest lever measured: from 0.0125 to 0.2, 2D L=16 30 -> 130,
   3D L=8 30 -> 259 (e 1.51), 3D L=10 30 -> 280, 4D L=6 35 -> 349, 4D L=7 52 -> 460

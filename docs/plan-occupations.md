@@ -2936,7 +2936,9 @@ Luck removed, attending pays in the zero-food world (Spearman with fed
   - Outhouse trigger: built as "just in time" (ticks to overflow <= way +
     2), not the proposed fixed 80%; 5zorro hasn't confirmed.
   - 4D: 3 of 4 pools (n101-n103) never breed in any arm, even fed and
-    gathered; why is open (their brains may never signal or reach a mate).
+    gathered. Why, for n101 (measured 2026-11-28, `probe_births.py`, plan-m3's
+    lever-ladder note): its brains almost never choose "mate" (0.7 tries per 1,000
+    NPC-ticks vs n100's 81.3), though they live to old age. n102-n103 not probed.
 - **Rungs after A:** B (all optional, still delivered), C (no walk), then
   outhouse visits optional (5zorro: "one of the last ones that becomes
   optional"); brains would need an outhouse sense (direction) first.
