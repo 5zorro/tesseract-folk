@@ -40,7 +40,7 @@ def job(task: tuple) -> dict:
     sim = Simulation(cfg)
     seed_brains(sim, load_brain_pool(ROOT / source))
     grace, mult = cfg.idle_grace_ticks, cfg.idle_hunger_multiplier
-    npc_ticks = idle = starts = streak_ticks = 0
+    npc_ticks = idle = starts = 0
     pops = []
     for t in range(ticks):
         sim.batch.step()
