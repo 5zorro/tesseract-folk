@@ -397,13 +397,21 @@ class Simulation:
             # ~0, a negative entry made it negative, and growth's soil / (soil +
             # half_saturation) blew up and leaked 2.5e-5 of all mass in one tick
             # (anneal nursery, 3D, tick 27,402; 2026-11-06).
-            soil = self.world.soil.reshape(-1)
-            able = np.flatnonzero(soil > 10 * abs(diff))
-            if not able.size:
-                raise RuntimeError(f"world {self.index}, tick {self.tick}: no soil cell can absorb "
-                                   f"the rounding entry {diff:+.3g}")
-            cell = int(able[np.argsort(soil[able], kind="stable")[able.size // 2]])
-            soil[cell] += diff
+            # When no soil cell can, the poop pool takes it (world mass too). Found
+            # 2026-11-28 (gotchas, "No soil cell can absorb the rounding entry"): at
+            # extreme stink the top-up floor pumps soil into poop (each newcomer's
+            # body comes from the soil, dies of stink within ticks and lies as poop
+            # for ~1 / poop_decompose_rate ticks), so the soil is ~0 everywhere.
+            for pool in (self.world.soil, self.world.poop):
+                cells = pool.reshape(-1)
+                able = np.flatnonzero(cells > 10 * abs(diff))
+                if able.size:
+                    break
+            else:
+                raise RuntimeError(f"world {self.index}, tick {self.tick}: no soil or poop cell can "
+                                   f"absorb the rounding entry {diff:+.3g}")
+            cell = int(able[np.argsort(cells[able], kind="stable")[able.size // 2]])
+            cells[cell] += diff
             self.stats.mass_plugged += diff
             self.stats.mass_plugs += 1
 

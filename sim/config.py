@@ -332,7 +332,8 @@ class Config:
     precision: str = "float64"
     # The rounding plug (5zorro's idea, 2026-11-06): every `mass_plug_every` ticks
     # (0 = off), the array engine compares total mass with the true total (kept
-    # in float64) and posts the tiny difference to the median soil cell, like an
+    # in float64) and posts the tiny difference to the median soil cell (a poop
+    # cell when no soil cell can take it: gotchas, "No soil cell can absorb"), like an
     # accountant's suspense entry. A difference above `mass_plug_max` of the
     # total isn't rounding: it raises, so a real conservation bug can't hide.
     mass_plug_every: int = 0
