@@ -77,35 +77,19 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-27, evening): physics and potty queues done**
-- Results are in the private predictions log ("physics queue", "potty training"): stink sets
-  the density ceiling (K 0.03-0.3 NPCs a cell with stink, 0.2-3+ without; ranges from
-  well-sampled bins), an Allee threshold near 0.005-0.01 a cell, big tiles reach-limited.
-- Potty training: worker brains don't learn to dig in 4 rounds (buried share at chance,
-  <= 0.0036, no arm ahead). The rerun after the `o2_race.fit` fix (d9e26bd) is bit-identical
-  to run 1: the race loop races nursery-trained brains, which `fit` never changes, so the fix
-  matters only for racing raw old brains (`o2_race.py`). Both runs in the worktree's
-  `runs/queue-potty/` (run 1 as `run1-*`).
-- Written up (2026-11-28): plan-m3 "Lever ladder results" to "What limits each world",
-  plan-occupations "O2: rung B again and rung C", the compost section's potty result (on
-  the branch), and rows in `docs/research-tuning.md`.
-- Next, for 5zorro: merge `compost-hole` into main; the open gotcha (stink extremes'
-  mass-plug crash).
-- `runs/queue-physics/` (main checkout): six `density_ladder.py` runs, 4D's non-breeding
-  n101 skipped: `baseline-causes`, `nostink-growth`, and growth-vs-density curves in a 2x2
-  (stink on/off x food depleting / refilled). Results in `runs/queue-physics/summary.txt`.
-- Then `runs/queue-potty/` in the compost worktree (`../tesseract-folk-compost`, main merged
-  in, 05aba61; 349e288 fixes the warm start: in a reaction-queue world a new action is also
-  one input per queue slot, so old brains now gain those at zero weight; relaunched 13:2x with
-  `--fresh`): rung B's race loop with `compost_holes=true`, 2D and 4D; the report's
-  "buried" column is the share of poops into holes (measured, never scored).
-- Predictions: the private predictions log, "physics queue" and "potty training".
-- If the session died, resume each with `python scripts/run_queue.py <queue.json> --resume`
-  (the potty one from the worktree with this checkout's `.venv` Python). Queues now refuse to
-  overwrite an old status without `--resume` or `--fresh`; ladders resume only a clean
-  partial (same settings, same code: `scripts/task_log.py`).
-- Don't edit `sim/` or `scripts/` here while the physics queue runs (code hash, and new
-  worker pools import the current files); merge the compost branch after both finish.
+**Pick up here (2026-11-28): one branch again; debugging the extreme-stink crash**
+- `compost-hole` is merged into main (471c067); branch and worktree removed. Work on main
+  only from now on (5zorro, 2026-11-28). The potty runs and snapshots moved here:
+  `runs/queue-potty/`, `snapshots/potty-{2d,4d}` (run 1's bit-identical copies as `run1-*`).
+- Findings are written up (f955471): plan-m3 "Lever ladder results" to "What limits each
+  world" (stink sets K; stink decay the strongest lever; 4D enrichment overshoot; big tiles
+  reach-limited; an Allee threshold near 0.005-0.01 a cell), plan-occupations "O2: rung B
+  again and rung C" and the compost section's potty result (no digging learned in 4 rounds),
+  rows in `docs/research-tuning.md`. Predictions and HIT/MISS: the private predictions log.
+- Now: the open gotcha "No soil cell can absorb the rounding entry" (extreme stink).
+- Next queue (one queue, from main): the open tests are listed in `openitems.md`, "Next
+  queue candidates (2026-11-28)". Write each prediction before launching; launch in a
+  background shell; resume with `python scripts/run_queue.py <queue.json> --resume`.
 
 **Before that (2026-11-27): both overnight queues finished; results read, not yet written up**
 - Density queue done 22:40, O2 queue done 05:28 (`runs/queue-*/status.json`). Both
@@ -151,10 +135,7 @@ decides whether lateness should cost more.
   `docs/research-tuning.md` and a plan section.
 - While they run: don't edit `scripts/density_ladder.py`, `scripts/o2_race_loop.py`, `scripts/o2_race.py`, `scripts/m3_ladder.py`,
   `scripts/ladder.py`, `scripts/sweep.py` or `sim/` (the queue imports them).
-- Compost holes are built but not merged: branch `compost-hole` in the git
-  worktree `../tesseract-folk-compost` (merge after both queues finish, since
-  they read `sim/` here; plan-occupations "Compost holes" on that branch). Run
-  its tests there with this checkout's `.venv` Python.
+- Compost holes: merged 2026-11-28 (plan-occupations "Compost holes").
 - Disk: ~100 GB free on C: (5zorro, 2026-11-26): no need to be stingy with
   snapshots yet; deleting them is not urgent.
 - Two experts exist (private): `.claude/agents/{neuroevolution,survival-mechanics}-expert.md`
