@@ -3235,6 +3235,22 @@ Still open:
     fallback walk or a queued action may still decide the tick). Review fixes (same
     day): both engines count it before any controller; the worker mutates at the
     forager's rate (same shape, so the same budget; no separate rate).
+  - **O3b, the experiment (relay leg-20261129-000342; design the AI-LLM's, change freely):**
+    rung C's race loop again (same settings, start pool `o2-loopZ-best-{2d,4d}`, nursery
+    and scenario seeds; "O2: rung B again and rung C" above) with
+    `worker_net=true,freeze_forager=true`, rounds 0-3, against rung C's own rounds 0-3
+    (`runs/o2-loopC-{2d,4d}.json`), judged by nursery like O2 (`scripts/o2_by_nursery.py`).
+    Rung C because it's where the one brain failed in 2D (the race bought foraging, not
+    attending). Queue `runs/relay-O3/queue.json`, csv `runs/relay-O3/o3b-{2d,4d}.json`,
+    nurseries `snapshots/o3b-{2d,4d}`. Script changes for it: `o2_race.fit` gives a one-net
+    brain a worker (an exact copy of its forager) in a worker-net world; race rows count
+    `worker_ticks`; the loop's crossover check crosses as the world does (frozen: workers
+    only).
+    - **Prediction (the AI-LLM, before results; private predictions log, "item O3b"):**
+      round 0 attendance within +-0.05 of rung C's (2D 0.473, 4D 0.316), fed at most 0.02
+      below; round 3 brains arm attendance 2D >= 0.53 (rung C 0.480), 4D >= 0.515 (rung
+      C's), fed within 0.05 of rung C's (2D 0.366, 4D 0.913). Reason: with the forager
+      frozen, selection can act only on the shift hours, where attending pays.
 - **O4. Switch events and controller assignment.** The event stream for
   barks, the LLM pawn's "assign occupation" seam (no frazzled), the
   player-delays-a-worker case from 5zorro's examples.

@@ -69,10 +69,14 @@ def fit(brain, sim):
     """An old brain made to fit this world as seed_brains would: the eat_pack and
     dig outputs (if this world has them) with the low bias and their queue inputs,
     then work senses at zero weight. In that order: widening first shifted every
-    input after the queue (fresh review 2026-11-27; the first potty run's round 0)."""
+    input after the queue (fresh review 2026-11-27; the first potty run's round 0).
+    Last, in a world with worker nets (O3), a one-net brain gets a worker that is an
+    exact copy of its forager, as seed_brains splits a pool (else setting it raises)."""
     brain = add_new_outputs(brain, sim)
     if brain.n_in < sim.n_inputs:
         brain = brain.widen(sim.n_inputs)
+    if sim.cfg.worker_net and brain.worker is None:
+        brain = brain.split_worker()
     return brain
 
 
@@ -131,10 +135,10 @@ def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], 
                          "eats_pack": sum(h.get("eats_pack", 0) for h in sim.stats.history)
                          + sim.stats.window.get("eats_pack", 0),
                          # compost holes and potty pain (measured, never scored: rule 6): poop actions,
-                         # those buried, accidents; collapses by cause are world totals (every NPC in the
+                         # those buried, accidents; NPC-ticks in the worker net's hours (O3, every NPC); collapses by cause are world totals (every NPC in the
                          # world, newborns too), unlike "collapses" above (founders only)
                          **{k: sum(h.get(k, 0) for h in sim.stats.history) + sim.stats.window.get(k, 0)
-                            for k in ("poops", "hole_poops", "holes_dug", "accidents")
+                            for k in ("poops", "hole_poops", "holes_dug", "accidents", "worker_ticks")
                             + tuple(f"collapse_{c}" for c in CAUSES)}})
     return rows
 

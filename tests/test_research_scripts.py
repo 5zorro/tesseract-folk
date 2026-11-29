@@ -563,3 +563,36 @@ def test_head_to_head_parses_pools_and_averages_per_brain():
              "eats_pack": 1} for o, f in ((0.2, 0.4), (0.4, 0.6))]
     (m,) = h2h.brain_means(rows)
     assert m["optional"] == pytest.approx(0.3) and m["fed"] == pytest.approx(0.5) and m["eat_pack"] == 0.1
+
+
+def test_race_fit_splits_a_worker_net_off_one_net_brains():
+    """o2_race.fit in a worker-net world (O3b): a one-net brain gets a worker that is an
+    exact copy of its forager, as seed_brains splits a pool, and the race can set it;
+    a brain that has a worker keeps it; a one-net world leaves brains alone."""
+    import numpy as np
+    import scripts.o2_race as race
+    from sim import Config, Simulation
+    for dims in (2, 4):
+        sim = Simulation(Config(dims=dims, size=6, initial_npcs=2, n_posts=1, worker_net=True,
+                                freeze_forager=True, seed=5))
+        plain = Simulation(Config(dims=dims, size=6, initial_npcs=2, n_posts=1, seed=5))
+        old = plain.npcs[0].brain
+        assert old.worker is None and race.fit(old, plain) is old
+        fitted = race.fit(old, sim)
+        fitted.check(*sim.brain_spec())
+        for name in ("w1", "b1", "w2", "b2"):
+            assert np.array_equal(getattr(fitted.worker, name), getattr(old, name))
+        sim.npcs[0].brain = fitted                     # a one-net brain here would raise
+        mine = sim.npcs[1].brain
+        assert race.fit(mine, sim).worker is mine.worker
+
+
+def test_race_loop_worker_ticks_means():
+    """brain_means: worker_ticks is the mean over scenarios; rows from before O3 give nan."""
+    import math
+    import scripts.o2_race_loop as loop
+    base = {"nursery": "a", "entry": 0, "merit": 0.0, "optional": 0.1, "fed": 0.5, "collapses": 1.0}
+    b, = loop.brain_means([{**base, "worker_ticks": 100}, {**base, "worker_ticks": 300}])
+    assert b["worker_ticks"] == 200.0
+    old, = loop.brain_means([base])
+    assert math.isnan(old["worker_ticks"])

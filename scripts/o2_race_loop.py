@@ -93,6 +93,9 @@ def brain_means(rows: list[dict]) -> list[dict]:
                     "eat_pack": sum(x.get("eats_pack", 0) for x in rs) / eats if eats else float("nan"),
                     # share of poop actions that went into a compost hole (measured, never scored)
                     "buried": sum(x.get("hole_poops", 0) for x in rs) / poops if poops else float("nan"),
+                    # NPC-ticks in the worker net's hours per race world (O3; nan in files from before it)
+                    "worker_ticks": float(np.mean([x["worker_ticks"] for x in rs])) if "worker_ticks" in rs[0]
+                    else float("nan"),
                     # share of the world's collapses caused by potty pain / by stink (measured, never scored)
                     **{f"{c}_share": by_cause[c] / world_coll if world_coll else float("nan")
                        for c in ("potty", "stink")}})
@@ -272,7 +275,8 @@ def run_round(rnd: int, a, s: dict, pools: dict, ex: ProcessPoolExecutor) -> dic
             if key[0] not in cache:
                 cache[key[0]] = load_snapshot(Path(labels[key[0]]), log_every=10**9).hall_of_fame
             return cache[key[0]][key[1]]["brain"]
-        children = [Brain.crossover(entry(p), entry(q), rng) for _, p, q in pairs]
+        frozen = bool(world.get("freeze_forager"))   # cross as this world's births do (O3: workers only)
+        children = [Brain.crossover(entry(p), entry(q), rng, frozen=frozen) for _, p, q in pairs]
         crows = []
         score = {(b["nursery"], b["entry"]): b for b in mine}
         if children:
@@ -305,7 +309,7 @@ def next_pools(record: dict, a) -> dict:
 
 # ================================================================ report
 def summary(brains: list[dict]) -> dict:
-    keys = ("optional", "fed", "collapses", "eat_pack", "buried", "potty_share", "stink_share")
+    keys = ("optional", "fed", "collapses", "eat_pack", "buried", "potty_share", "stink_share", "worker_ticks")
     out = {}
     for k in keys:
         v = np.array([b.get(k, float("nan")) for b in brains], float)
@@ -315,8 +319,9 @@ def summary(brains: list[dict]) -> dict:
 
 def report(saved: dict) -> None:
     print(f"settings: {saved['settings']}")
+    ticks = saved["settings"].get("race_ticks", 1200)
     print(f"{'round':>5} {'arm':8s} {'halls: opt':>10s} {'fed':>6s} {'coll':>6s} {'eat_pack':>8s} {'buried':>7s} "
-          f"{'potty%':>6s} {'stink%':>6s} "
+          f"{'potty%':>6s} {'stink%':>6s} {'wrk/tick':>8s} "
           f"{'best hall opt':>13s} | {'kept: opt':>9s} {'fed':>6s} | cross (child - parents fed, distance, n)")
     for rec in saved["rounds"]:
         arms = ["shared"] if rec["round"] == 0 else list(ARMS)
@@ -342,6 +347,7 @@ def report(saved: dict) -> None:
                     cross.append(f"{kind} {d:+.3f} {np.mean([c['distance'] for c in rows]):.2f} {len(rows)}")
             print(f"{rec['round']:>5} {arm:8s} {s['optional']:10.3f} {s['fed']:6.3f} {s['collapses']:6.3f} "
                   f"{s['eat_pack']:8.4f} {s['buried']:7.5f} {100 * s['potty_share']:6.1f} {100 * s['stink_share']:6.1f} "
+                  f"{s['worker_ticks'] / ticks:8.2f} "
                   f"{best:13.3f} | {kept_txt} | {'; '.join(cross)}")
         if rec["round"] == 0:
             for arm in ARMS:
@@ -350,7 +356,8 @@ def report(saved: dict) -> None:
                 print(f"{'':>5} {'  -> ' + arm:8s} kept from round 0: opt {k['optional']:.3f} fed {k['fed']:.3f}")
     print("(halls: every nursery's hall-of-fame entries raced; kept: the ones selected for the next round;"
           " the score is fed to mate, attendance is only measured; potty% / stink%: share of the race worlds'"
-          " collapses by cause, every NPC, nan in files from before 2026-11-28)")
+          " collapses by cause, every NPC, nan in files from before 2026-11-28; wrk/tick: NPCs in the worker"
+          " net's hours per race-world tick, O3, nan before it)")
     attending_pays(saved)
     cross_by_distance([c for rec in saved["rounds"] for arm in rec["arms"].values() for c in arm["cross"]])
 
