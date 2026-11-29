@@ -736,6 +736,23 @@ relationships here."
   decay (reach binds, not stink). 4D L=7-8 go to "never" at high decay: K is above the
   densities sampled (405 founders), not gone. Small tiles that never turned negative at low
   decay (2D L=12-16, 3D L=5-6) gain a K at 0.1-0.2.
+- **K against the stink threshold (measured 2026-11-28, `runs/relay-B/threshold-*-report.txt`;
+  the same design with `--set stink_threshold=X`; 0.5 is curve-full).**
+
+  | tile | 0.25 | 0.5 | 1.0 |
+  |---|---|---|---|
+  | 3D L=8 | never | 0.032-0.10 | 0.10-0.32 |
+  | 3D L=10 | 0.018-0.056 | 0.056-0.18 | 0.10-0.32 |
+  | 4D L=4 / 5 | 0.032-0.10 / 0.018-0.056 | 0.056-0.18 | 0.10-0.32 / 0.32-1.0 |
+  | 4D L=6 | 0.032-0.10 | 0.10-0.32 | 0.32-1.0 |
+  | 4D L=7 | 0.032-0.10 | 0.10-0.32 | never |
+  | 4D L=8 | 0.056-0.18 | never | never |
+  | 3D L=5 / 6 | never | never | 0.032-0.10 |
+
+  A 4x rise in the threshold raises K ~5.6x (3D L=10) to ~10x (4D L=6); reach-bound tiles
+  (1D, 2D L>=24, 3D L>=13) never turn negative. The steady-stink reading (K ~ threshold x
+  decay) mostly holds: halving the threshold lands within one bin of halving the decay in
+  3D L=10 and 4D L=4-7, but not in 4D L=8 (0.056-0.18 vs 0.010-0.032) or 3D L=8.
 - **Stink decay and idle hunger (measured, `runs/queue-o2/summary.txt`, same design).**
   Stink decay is the strongest lever measured: from 0.0125 to 0.2, 2D L=16 30 -> 130,
   3D L=8 30 -> 259 (e 1.51), 3D L=10 30 -> 280, 4D L=6 35 -> 349, 4D L=7 52 -> 460
