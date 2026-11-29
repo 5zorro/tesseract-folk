@@ -3287,6 +3287,33 @@ Still open:
       - Not measured: food types per life (O2's foraging-cost part), and whether drift or
         selection erodes the one brain's attending in round 0 (the splitting test: rung
         C's round-0 nurseries with mutation off).
+  - **O3c, an NPC assembled from two halls (5zorro, relay Shelf O3, 2026-11-29; measured 2026-11-29;
+    `scripts/o3c_two_halls.py --report-only`, rows `runs/relay-O3/o3c-2d.json`).** The forager from a
+    foraging hall, the worker net from Z3's 2D zero-food hall (`snapshots/z3-best-2d`), the forager frozen,
+    the shift clock switching; raced in O3b's 2D world (rung C's, wild food). Forager hall (the AI-LLM's
+    pick, as 5zorro asked): the M2 pools the plans warm-start 2D from (`hdist ... n100`, `n101`), every
+    brain raced alone on one scenario set; the best forager is the highest race fed (n101 entry 14, fed
+    0.176). The pools were then raced on a second scenario set, so the pick isn't scored on the scenarios
+    that chose it. Mean over 20 brains (SE):
+
+    | pool | attendance | fed | collapses per 1,000 |
+    |---|---|---|---|
+    | assembled: the best forager + each of Z3's 20 worker nets | 0.546 (0.010) | 0.366 (0.009) | 1.83 |
+    | assembled-20: n101's 20 best foragers paired by rank with them | 0.528 (0.011) | 0.296 (0.011) | 1.94 |
+    | Z3's 20 alone (one net forages and works) | 0.464 (0.016) | 0.237 (0.005) | 4.21 |
+    | n101's 20 best foragers alone | 0.085 (0.004) | 0.129 (0.008) | 2.36 |
+    | O3b's round-3 kept pool (trained in this world) | 0.748 (0.003) | 0.489 (0.002) | 2.39 |
+
+    - **The assembled NPC keeps both, and beats each half alone:** it attends more than Z3's
+      brains alone (+0.08) and is fed nearly 3x the foragers alone, with the fewest collapses of all.
+      The prediction (attendance at least Z3-alone's minus 0.05, fed at least forager-alone's minus 0.03)
+      held.
+    - It stays well below O3b's pool, whose forager and worker were selected in this world: halls from
+      other worlds give a working start, not the best NPC. The M2 foragers feed poorly here (0.13; they
+      never met wages, packs or posts), so the forager half is the weaker one.
+    - One forager for all 20 beats 20 different ones (fed 0.366 vs 0.296), so the single best forager
+      carries the feeding.
+    - 4D waits on item Z giving 4D a working worker hall (relay item Z5).
 - **O4. Switch events and controller assignment.** The event stream for
   barks, the LLM pawn's "assign occupation" seam (no frazzled), the
   player-delays-a-worker case from 5zorro's examples.
