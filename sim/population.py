@@ -37,6 +37,7 @@ VECTORS = ("nutrients", "satiation", "inventory", "memory", "eaten")   # float r
 INT_VECTORS = ("queue",)                                               # whole-number rows
 SLOTS = ("mem_pos", "mem_tick", "mem_food", "mem_filled")             # memory slots (MR2)
 MBRAIN = ("mw1", "mb1", "mw2", "mb2")                                  # the memory net's arrays
+WBRAIN = ("ww1", "wb1", "ww2", "wb2")                                  # the worker net's (O3)
 BRAIN = ("w1", "b1", "w2", "b2")
 ORIGINS = ["", "birth", "copy", "cross", "trial"]
 CAUSE = {c: i for i, c in enumerate(DAMAGE_CAUSES)}
@@ -49,7 +50,7 @@ _CAUSE_RANK = {"smite": 0, "nutrient_starve": 1, "body_starve": 2, "stink": 3, "
 class Population:
     def __init__(self, capacity: int, dims: int, sizes: dict, brain_shape: tuple, patches: int,
                  dtype=np.float64, world_size: int | None = None, n_actions: int | None = None,
-                 memory_shape: tuple | None = None, n_posts: int | None = None):
+                 memory_shape: tuple | None = None, n_posts: int | None = None, worker: bool = False):
         """sizes: row length of each VECTORS and INT_VECTORS column (a missing
         INT_VECTORS size is 0) and "slots", the memory slots (default 0);
         brain_shape: (n_in, hidden, n_out); memory_shape: the memory net's, or None
@@ -59,6 +60,7 @@ class Population:
         for name in INT_VECTORS + ("slots",):
             self.sizes.setdefault(name, 0)
         self.memory_shape = memory_shape
+        self.worker = worker                    # brains carry a worker net (the forager's shape)
         self.n_actions = n_actions
         self.n_posts = n_posts                  # to check records' posts (None: unchecked)
         self.float = np.dtype(dtype).type
@@ -80,6 +82,9 @@ class Population:
         m_in, m_hidden, m_out = self.memory_shape or (0, 0, 0)
         shapes.update(mw1=((m_hidden, m_in), f), mb1=((m_hidden,), f),
                       mw2=((m_out, Brain.w2_width(m_in, m_hidden)), f), mb2=((m_out,), f))
+        w_in, w_hidden, w_out = self.brain_shape if self.worker else (0, 0, 0)
+        shapes.update(ww1=((w_hidden, w_in), f), wb1=((w_hidden,), f),
+                      ww2=((w_out, Brain.w2_width(w_in, w_hidden)), f), wb2=((w_out,), f))
         shapes.update(pos=((self.dims,), np.int64), known_secret=((), np.int64),
                       last_zone=((2,), np.int64), origin=((), np.int64),
                       damage=((len(DAMAGE_CAUSES),), f),
@@ -184,16 +189,23 @@ class Population:
 
     def brain(self, slot: int) -> Brain:
         memory = Brain(*(getattr(self, k)[slot].copy() for k in MBRAIN)) if self.memory_shape else None
-        return Brain(*(getattr(self, k)[slot].copy() for k in BRAIN), memory)
+        worker = Brain(*(getattr(self, k)[slot].copy() for k in WBRAIN)) if self.worker else None
+        return Brain(*(getattr(self, k)[slot].copy() for k in BRAIN), memory, worker)
 
     def set_brain(self, slot: int, brain: Brain) -> None:
         if (brain.memory is None) != (self.memory_shape is None):
             raise ValueError("this world's brains need a memory net" if self.memory_shape
                              else "this world has no memory slots for a memory net")
+        if (brain.worker is None) == self.worker:
+            raise ValueError("this world's brains need a worker net" if self.worker
+                             else "this world has no worker net for this brain's")
         for k, a in zip(BRAIN, brain._arrays()):
             getattr(self, k)[slot] = a
         if brain.memory is not None:
             for k, a in zip(MBRAIN, brain.memory._arrays()):
+                getattr(self, k)[slot] = a
+        if brain.worker is not None:
+            for k, a in zip(WBRAIN, brain.worker._arrays()):
                 getattr(self, k)[slot] = a
 
     def damage_dict(self, slot: int) -> dict:

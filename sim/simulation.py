@@ -59,7 +59,7 @@ _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
            "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE}
 
 # Settings that shape arrays, actions or senses: equal within a batch.
-STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts",
+STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts", "worker_net",
               "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision",
               "eat_pack_action", "compost_holes")
 PRECISIONS = {"float64": np.float64, "float32": np.float32}
@@ -265,7 +265,8 @@ class Simulation:
 
     def brain_spec(self) -> tuple:
         """What every brain here must look like: Brain.check's arguments."""
-        return (self.n_inputs, self.cfg.hidden_units, self.n_outputs, memory_net_shape(self.cfg, self.n_inputs))
+        return (self.n_inputs, self.cfg.hidden_units, self.n_outputs, memory_net_shape(self.cfg, self.n_inputs),
+                bool(self.cfg.worker_net))
 
     def write_memory(self, npc, slot: int, pos, food=None) -> None:
         """Fill one of an NPC's memory slots from outside its brain (a controller:
@@ -347,11 +348,12 @@ class Simulation:
     # ========================================================= population
     def _random_brain(self, draw) -> Brain:
         """`draw`: a keyed stream (keyed.Stream) or anything with NumPy's normal().
-        The memory net (if any) is drawn after the forager."""
+        The memory net (if any) is drawn after the forager. A worker net (O3) starts
+        as a copy of the forager (no draws), as in a warm start."""
         brain = Brain.random(self.n_inputs, self.cfg.hidden_units, self.n_outputs, draw)
         if self.cfg.memory_slots:
             brain = brain.with_memory(random_memory_net(self.cfg, self.n_inputs, draw))
-        return brain
+        return brain.split_worker() if self.cfg.worker_net else brain
 
     def _make_npc(self, brain: Brain, pos, body: float, generation: int) -> NPC:
         """A new NPC record with the next id (not added to the world yet)."""
@@ -458,8 +460,10 @@ class Simulation:
         rate = self.mutation_rate(brain, lineage, key_id)
         draw = self.keys.stream(self.tick, key_id, keyed.MUTATE)
         memory_rate = brain.memory_rate(rate, self.cfg.mutations_per_birth)   # its own budget
-        return (brain.mutate(rate, self.cfg.mutation_scale, draw, memory_rate),
-                brain.expected_mutations(rate, memory_rate), lineage)
+        worker_rate = brain.worker_rate(rate, self.cfg.mutations_per_birth)   # its own budget (O3)
+        frozen = bool(self.cfg.freeze_forager)
+        return (brain.mutate(rate, self.cfg.mutation_scale, draw, memory_rate, worker_rate, frozen),
+                brain.expected_mutations(rate, memory_rate, worker_rate, frozen), lineage)
 
     def _record_hall_of_fame(self, npc) -> None:
         """A finished life (a record or a view): add it to the entry its brain was
@@ -648,7 +652,8 @@ class Simulation:
                     picks = [i + (i >= best) for i in picks]
                     gen2, brain2, rate2, lineage2, source2 = parent(max(picks, key=lambda i: scores[i]))
                     brain = Brain.crossover(brain, brain2, self.keys.stream(self.tick, self.next_id,
-                                                                            keyed.CROSSOVER))
+                                                                            keyed.CROSSOVER),
+                                            frozen=bool(self.cfg.freeze_forager))
                     rates = [r for r in (parent_rate, rate2) if r >= 0]
                     known = [x for x in (parent_lineage, lineage2) if x >= 0]
                     parent_rate = sum(rates) / len(rates) if rates else -1.0
@@ -734,7 +739,8 @@ class Batch:
              "slots": cfg.memory_slots},
             (first.n_inputs, cfg.hidden_units, first.n_outputs), cfg.food_patches_per_type, self.float,
             world_size=cfg.size, n_actions=first.n_actions,
-            memory_shape=memory_net_shape(cfg, first.n_inputs), n_posts=cfg.n_posts)
+            memory_shape=memory_net_shape(cfg, first.n_inputs), n_posts=cfg.n_posts,
+            worker=bool(cfg.worker_net))
         for i, (s, recs) in enumerate(zip(sims, records)):
             for r in recs:
                 self.pop.add(r, i)
@@ -1154,11 +1160,12 @@ class Batch:
         hidden = (np.tanh(np.matmul(P.w1[order], obs[:, :, None])[:, :, 0] + P.b1[order])
                   if P.w1.shape[1] else obs)                 # 0 hidden units: linear brain
         out = np.matmul(P.w2[order], hidden[:, :, None])[:, :, 0] + P.b2[order]
+        act = self._worker_out(order, obs, wn, out) if P.worker else out
         temperature = self._p("action_temperature", wn)
         if self.n_posts:                     # occupations: frazzled choices are noisier
             frazzled = P.frazzled[order] > 0
             temperature = np.where(frazzled, temperature * self._p("frazzled_temperature", wn), temperature)
-        logits = out[:, :A] / temperature[:, None]
+        logits = act[:, :A] / temperature[:, None]
         logits -= logits.max(axis=1, keepdims=True)
         probs = np.exp(logits)
         probs /= probs.sum(axis=1, keepdims=True)
@@ -1167,7 +1174,7 @@ class Batch:
         cdf = probs.cumsum(axis=1)
         cdf /= cdf[:, -1:]
         actions = (cdf <= u[:, None]).sum(axis=1)
-        P.memory[order] = np.tanh(out[:, A:])
+        P.memory[order] = np.tanh(out[:, A:])          # the forager keeps the memory running
         if self.n_slots:
             self._memory_net(order, obs, wn)
         if any(s.overrides for s in self.sims):
@@ -1180,6 +1187,30 @@ class Batch:
                         actions[i] = checked_action(choice, A)
                     check_queue(P.queue[slot], A, int(P.id[slot]))
         return actions
+
+    def _worker_out(self, order: np.ndarray, obs: np.ndarray, wn: np.ndarray, out: np.ndarray) -> np.ndarray:
+        """Config.worker_net (O3): the outputs that pick the action: the worker net's
+        for NPCs with a post from worker_lead_ticks before its shift until it ends
+        (work.worker_in_charge), the forager's (`out`) for everyone else. Counts the
+        NPC-ticks in the worker's charge (`worker_ticks`)."""
+        P = self.pop
+        act = out
+        has = np.flatnonzero(P.post[order] >= 0)
+        if not has.size:
+            return act
+        w, post = wn[has], P.post[order[has]]
+        on = work.worker_in_charge(self.tick, self._post_start[w, post], self._p("day_length", w),
+                                   self._p("shift_length", w), self._p("worker_lead_ticks", w))
+        k = has[on]
+        if not k.size:
+            return act
+        s = order[k]
+        hidden = (np.tanh(np.matmul(P.ww1[s], obs[k, :, None])[:, :, 0] + P.wb1[s])
+                  if P.ww1.shape[1] else obs[k])
+        act = out.copy()
+        act[k] = np.matmul(P.ww2[s], hidden[:, :, None])[:, :, 0] + P.wb2[s]
+        self._count("worker_ticks", wn[k])
+        return act
 
     def _memory_net(self, order: np.ndarray, obs: np.ndarray, wn: np.ndarray) -> None:
         """Config.memory_slots (MR2): each NPC's memory net picks one of 2K + 1 from
@@ -1514,7 +1545,8 @@ class Batch:
         P.body[mate] -= half
         child_id = sim.next_id                       # the child's draws are keyed by its id
         brain = Brain.crossover(P.brain(slot), P.brain(mate),
-                                sim.keys.stream(self.tick, child_id, keyed.CROSSOVER))
+                                sim.keys.stream(self.tick, child_id, keyed.CROSSOVER),
+                                frozen=bool(sim.cfg.freeze_forager))
         parent_rate = (self._rate(slot) + self._rate(mate)) / 2
         known = [float(P.lineage[p]) for p in (slot, mate) if P.lineage[p] >= 0]
         brain, mutations, lineage = sim.mutate_child(

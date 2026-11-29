@@ -16,12 +16,19 @@ class Brain:
     `memory` is the NPC's memory net when Config.memory_slots is on
     (plan-memory-reaction MR2): a second Brain on the same inputs that manages
     the memory slots. It's part of the genome: mutated, crossed over, saved and
-    checked with the forager, so a hall-of-fame entry holds both nets."""
+    checked with the forager, so a hall-of-fame entry holds both nets.
+
+    `worker` is the NPC's worker net when Config.worker_net is on (plan-occupations
+    O3): the forager's shape, the same inputs; it picks the actions from
+    worker_lead_ticks before the NPC's shift until the shift ends. Part of the
+    genome like the memory net; it has no memory net of its own (the forager's
+    keeps running) and its memory outputs are unused."""
 
     def __init__(self, w1: np.ndarray, b1: np.ndarray, w2: np.ndarray, b2: np.ndarray,
-                 memory: "Brain | None" = None):
+                 memory: "Brain | None" = None, worker: "Brain | None" = None):
         self.w1, self.b1, self.w2, self.b2 = w1, b1, w2, b2
         self.memory = memory
+        self.worker = worker
 
     @property
     def n_in(self) -> int:
@@ -42,8 +49,9 @@ class Brain:
 
     @property
     def n_params(self) -> int:
-        """Weights in the genome (the memory net's too)."""
-        return self.own_params + (self.memory.n_params if self.memory else 0)
+        """Weights in the genome (the memory and worker nets' too)."""
+        return (self.own_params + (self.memory.n_params if self.memory else 0)
+                + (self.worker.n_params if self.worker else 0))
 
     @property
     def own_params(self) -> int:
@@ -53,16 +61,25 @@ class Brain:
     def _arrays(self):
         return (self.w1, self.b1, self.w2, self.b2)
 
-    def check(self, n_in: int, n_hidden: int, n_out: int, memory: tuple | None = None) -> None:
+    def check(self, n_in: int, n_hidden: int, n_out: int, memory: tuple | None = None,
+              worker: bool = False) -> None:
         """Raise ValueError unless every array has exactly the expected shape and
         only finite weights. Brains can come from shared files, and JSON happily
         loads NaN and Infinity (docs/SAFETY.md §4). `memory`: the memory net's
-        (n_in, n_hidden, n_out), or None when the world has no memory slots."""
+        (n_in, n_hidden, n_out), or None when the world has no memory slots;
+        `worker`: whether the world's brains carry a worker net (the forager's shape)."""
         if (memory is None) != (self.memory is None):
             raise ValueError("brain has a memory net but this world has no memory slots" if memory is None
                              else "brain lacks the memory net this world's memory slots need")
         if memory is not None:
             self.memory.check(*memory)
+        if worker != (self.worker is not None):
+            raise ValueError("brain lacks the worker net this world needs" if worker
+                             else "brain has a worker net but this world has none")
+        if worker:
+            if self.worker.memory is not None or self.worker.worker is not None:
+                raise ValueError("a worker net can't have nets of its own")
+            self.worker.check(n_in, n_hidden, n_out)
         expected = {"w1": (n_hidden, n_in), "b1": (n_hidden,),
                     "w2": (n_out, self.w2_width(n_in, n_hidden)), "b2": (n_out,)}
         for (name, shape), a in zip(expected.items(), self._arrays()):
@@ -101,21 +118,34 @@ class Brain:
             w1 = self.w1.reshape(0, self.n_in + len(at))
             w2 = np.insert(self.w2, at, 0.0, axis=1)
         return Brain(w1, self.b1.copy(), w2, self.b2.copy(),
-                     self.memory.insert_inputs(at) if self.memory else None)
+                     self.memory.insert_inputs(at) if self.memory else None,
+                     self.worker.insert_inputs(at) if self.worker else None)
 
     def add_output(self, bias: float, at: int | None = None) -> "Brain":
         """The same brain with one more output row at index `at` (default: last):
         zero weights and `bias`, so it changes the other outputs' odds only
         through its own (low) logit until mutation gives it weight (a warm start
-        for a new action; the actions come before the memory outputs)."""
+        for a new action; the actions come before the memory outputs). A worker
+        net (the forager's outputs) gains the same row."""
         at = self.n_out if at is None else at
         w2 = np.insert(self.w2, at, np.zeros(self.w2.shape[1], self.w2.dtype), axis=0)
         b2 = np.insert(self.b2, at, np.asarray(bias, self.b2.dtype))
-        return Brain(self.w1.copy(), self.b1.copy(), w2, b2, self.memory)
+        return Brain(self.w1.copy(), self.b1.copy(), w2, b2, self.memory,
+                     self.worker.add_output(bias, at) if self.worker else None)
 
     def with_memory(self, memory: "Brain | None") -> "Brain":
         """This forager with another memory net (or none)."""
-        return Brain(self.w1, self.b1, self.w2, self.b2, memory)
+        return Brain(self.w1, self.b1, self.w2, self.b2, memory, self.worker)
+
+    def with_worker(self, worker: "Brain | None") -> "Brain":
+        """This forager with another worker net (or none)."""
+        return Brain(self.w1, self.b1, self.w2, self.b2, self.memory, worker)
+
+    def split_worker(self) -> "Brain":
+        """This brain with a worker net that is an exact copy of its forager (O3's
+        warm start: the worker acts exactly as the forager did until mutation
+        makes it its own)."""
+        return self.with_worker(Brain(self.w1.copy(), self.b1.copy(), self.w2.copy(), self.b2.copy()))
 
     def forward(self, x: np.ndarray) -> np.ndarray:
         hidden = np.tanh(self.w1 @ x + self.b1) if self.w1.shape[0] else x
@@ -139,36 +169,63 @@ class Brain:
             return None
         return min(1.0, rate * self.own_params / self.memory.n_params) if per_birth > 0 else rate
 
-    def expected_mutations(self, rate: float, memory_rate: float | None = None) -> float:
-        """Expected mutated weights per child at these rates, both nets."""
-        mine = rate * self.own_params
-        if self.memory is None:
-            return mine
-        return mine + (rate if memory_rate is None else memory_rate) * self.memory.n_params
+    def worker_rate(self, rate: float, per_birth: float) -> float | None:
+        """The worker net's chance per weight, by `memory_rate`'s rule (its own
+        budget: the forager's expected mutated weights). None without a worker net."""
+        if self.worker is None:
+            return None
+        return min(1.0, rate * self.own_params / self.worker.n_params) if per_birth > 0 else rate
+
+    def expected_mutations(self, rate: float, memory_rate: float | None = None,
+                           worker_rate: float | None = None, frozen: bool = False) -> float:
+        """Expected mutated weights per child at these rates, every net (`frozen`:
+        the forager and its memory net don't mutate)."""
+        mine = 0.0 if frozen else rate * self.own_params
+        if self.memory is not None and not frozen:
+            mine += (rate if memory_rate is None else memory_rate) * self.memory.n_params
+        if self.worker is not None:
+            mine += (rate if worker_rate is None else worker_rate) * self.worker.n_params
+        return mine
 
     def mutate(self, rate: float, scale: float, rng: np.random.Generator,
-               memory_rate: float | None = None) -> "Brain":
+               memory_rate: float | None = None, worker_rate: float | None = None,
+               frozen: bool = False) -> "Brain":
         """The memory net mutates at `memory_rate` (default: `rate`), after the
         forager (its draws come last, so a forager's mutations are the same with
-        or without one)."""
+        or without one); the worker net at `worker_rate` (default: `rate`), last of
+        all. `frozen` (Config.freeze_forager): the forager and its memory net keep
+        their weights, but their draws are still made, so the worker's draws are
+        the same frozen or not."""
         new = []
         for a in self._arrays():
             mask = rng.random(a.shape) < rate
-            new.append(a + mask * rng.normal(0.0, scale, a.shape))
+            step = rng.normal(0.0, scale, a.shape)
+            new.append(a.copy() if frozen else a + mask * step)
         memory = None
         if self.memory is not None:
-            memory = self.memory.mutate(rate if memory_rate is None else memory_rate, scale, rng)
-        return Brain(*new, memory)
+            memory = self.memory.mutate(rate if memory_rate is None else memory_rate, scale, rng, frozen=frozen)
+        worker = None
+        if self.worker is not None:
+            worker = self.worker.mutate(rate if worker_rate is None else worker_rate, scale, rng)
+        return Brain(*new, memory, worker)
 
     @staticmethod
-    def crossover(a: "Brain", b: "Brain", rng: np.random.Generator) -> "Brain":
+    def crossover(a: "Brain", b: "Brain", rng: np.random.Generator, frozen: bool = False) -> "Brain":
+        """Each weight from either parent (a fair coin per weight). `frozen`
+        (Config.freeze_forager): the child takes `a`'s forager and memory net whole,
+        so no new forager arises; only the worker nets cross. The coins are still
+        drawn, so the worker's draws are the same frozen or not."""
         if (a.memory is None) != (b.memory is None):
             raise ValueError("can't cross a brain that has a memory net with one that hasn't")
+        if (a.worker is None) != (b.worker is None):
+            raise ValueError("can't cross a brain that has a worker net with one that hasn't")
         new = []
         for x, y in zip(a._arrays(), b._arrays()):
             mask = rng.random(x.shape) < 0.5
-            new.append(np.where(mask, x, y))
-        return Brain(*new, Brain.crossover(a.memory, b.memory, rng) if a.memory else None)
+            new.append(x.copy() if frozen else np.where(mask, x, y))
+        memory = Brain.crossover(a.memory, b.memory, rng, frozen) if a.memory else None
+        worker = Brain.crossover(a.worker, b.worker, rng) if a.worker else None   # drawn last
+        return Brain(*new, memory, worker)
 
     def to_dict(self) -> dict:
         d = {
@@ -182,6 +239,8 @@ class Brain:
         }
         if self.memory is not None:
             d["memory"] = self.memory.to_dict()
+        if self.worker is not None:
+            d["worker"] = self.worker.to_dict()
         return d
 
     @classmethod
@@ -189,9 +248,13 @@ class Brain:
         w1, b1, w2, b2 = (np.asarray(data[k], dtype=float) for k in ("w1", "b1", "w2", "b2"))
         if w1.size == 0:                    # no hidden layer: JSON's [] loses the shape
             w1 = w1.reshape(0, int(data.get("n_in", w2.shape[1] if w2.ndim == 2 else 0)))
-        memory = None
+        memory = worker = None
         if data.get("memory") is not None:
             if _depth:                      # a memory net has no memory net of its own
                 raise ValueError("a memory net can't have its own memory net")
             memory = cls.from_dict(data["memory"], _depth + 1)
-        return cls(w1, b1, w2, b2, memory)
+        if data.get("worker") is not None:
+            if _depth:                      # nor a worker net (nor a worker net its own nets)
+                raise ValueError("a sub-net can't have its own worker net")
+            worker = cls.from_dict(data["worker"], _depth + 1)
+        return cls(w1, b1, w2, b2, memory, worker)

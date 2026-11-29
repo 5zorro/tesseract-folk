@@ -31,7 +31,8 @@ from .world import wrapped_delta
 # Counts, except work_unpaid and work_dole, which add up mass.
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
                  "work_paid", "work_shift_ticks", "work_post_ticks", "work_outhouse_poops",
-                 "work_outhouse_walk_ticks", "work_unpaid", "work_pain_ticks", "work_dole")
+                 "work_outhouse_walk_ticks", "work_unpaid", "work_pain_ticks", "work_dole",
+                 "worker_ticks")                 # NPC-ticks the worker net picked the action (O3)
 WAGE_RULES = ("clean", "meal", "pack")
 POST_LAYOUTS = ("random", "ring")
 
@@ -72,12 +73,20 @@ def check_work_settings(cfg) -> None:
         raise ValueError("unemployment_dole needs n_posts (it lasts until a worker's first shift tick)")
     if cfg.n_posts < 0:
         raise ValueError(f"n_posts must be >= 0, got {cfg.n_posts!r}")
+    if cfg.worker_net and not cfg.n_posts:
+        raise ValueError("worker_net needs n_posts (the worker net acts around a post's shift)")
+    if cfg.freeze_forager and not cfg.worker_net:
+        raise ValueError("freeze_forager needs worker_net (otherwise nothing would mutate)")
     if not cfg.n_posts:
         return
     if cfg.day_length < 2:
         raise ValueError(f"day_length must be at least 2, got {cfg.day_length!r}")
     if not 0 < cfg.shift_length < cfg.day_length:     # a tick off shift is when wages are paid
         raise ValueError(f"shift_length must be within 1-{cfg.day_length - 1}, got {cfg.shift_length!r}")
+    if cfg.worker_net and not (isinstance(cfg.worker_lead_ticks, (int, np.integer)) and
+                               0 <= cfg.worker_lead_ticks <= cfg.day_length - cfg.shift_length):
+        raise ValueError(f"worker_lead_ticks must be a whole number within 0-"
+                         f"{cfg.day_length - cfg.shift_length}, got {cfg.worker_lead_ticks!r}")
     if cfg.frazzled_ticks < 0:
         raise ValueError(f"frazzled_ticks must be >= 0, got {cfg.frazzled_ticks!r}")
     for name, low in (("frazzled_hunger_multiplier", 0.0), ("wage", 0.0)):
@@ -217,6 +226,15 @@ def walk_action(action_index: dict, pos, post, size: int) -> int:
     delta = wrapped_delta(pos, post, size)
     axis = int(np.argmax(np.abs(delta)))
     return action_index[f"move{'+' if delta[axis] > 0 else '-'}{axis}"]
+
+
+def worker_in_charge(tick, start, day_length, shift_length, lead):
+    """Config.worker_net (O3): whether the worker net picks the action, for a post
+    whose shift starts at `start` (the same clock as the "on shift" sense): from
+    `lead` ticks before the shift until it ends. Works on scalars and on arrays
+    (both engines use it)."""
+    phase = (tick - start) % day_length
+    return (phase < shift_length) | (phase >= day_length - lead)
 
 
 def sense(cfg, tick: int, npc, posts) -> np.ndarray:

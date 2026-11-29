@@ -132,6 +132,8 @@ def seed_brains(sim, pool: list[dict]) -> None:
         pool = [{**e, "brain": e["brain"].with_memory(
                     random_memory_net(sim.cfg, sim.n_inputs, sim.keys.stream(0, i, keyed.MEMORY_NET)))}
                 if e["brain"].memory is None else e for i, e in enumerate(pool)]
+    if sim.cfg.worker_net:       # O3: a pool without worker nets splits them off the forager
+        pool = [{**e, "brain": e["brain"].split_worker()} if e["brain"].worker is None else e for e in pool]
     for entry in pool:
         try:
             entry["brain"].check(*sim.brain_spec())

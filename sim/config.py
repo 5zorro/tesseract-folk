@@ -292,6 +292,15 @@ class Config:
     # its own post while its shift is off takes this damage per tick (cause
     # "pain"), except on its way to or in the outhouse. 0 = off.
     post_pain: float = 0.0
+    # Two nets (plan-occupations O3; relay item O3, 2026-11-28: "freeze the forager,
+    # train only the worker net, switch by the shift"): every genome carries a
+    # worker net (the forager's shape, sim/brain.py) that picks an adult's actions
+    # from worker_lead_ticks before its shift until the shift ends; the forager
+    # acts the rest of the day and keeps the recurrent memory running. A pool
+    # without worker nets seeds them as copies of the forager. Needs n_posts.
+    worker_net: bool = False
+    worker_lead_ticks: int = 10           # the AI-LLM's default (time to walk in); 0 = the shift only
+    freeze_forager: bool = False          # children copy the forager and memory nets unmutated (needs worker_net)
     # Potty pain (5zorro, 2026-11-28, relay item D: "pooping outside a hole or
     # outhouse causes the pooper damage for a number of ticks, whatever the stink
     # around it"; a consequence like post_pain, not a fitness reward). A poop that

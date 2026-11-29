@@ -197,7 +197,8 @@ class ReferenceSimulation:
 
     def brain_spec(self) -> tuple:
         """What every brain here must look like: Brain.check's arguments."""
-        return (self.n_inputs, self.cfg.hidden_units, self.n_outputs, memory_net_shape(self.cfg, self.n_inputs))
+        return (self.n_inputs, self.cfg.hidden_units, self.n_outputs, memory_net_shape(self.cfg, self.n_inputs),
+                bool(self.cfg.worker_net))
 
     def write_memory(self, npc: NPC, slot: int, pos, food=None) -> None:
         """See Simulation.write_memory."""
@@ -378,10 +379,17 @@ class ReferenceSimulation:
             check_queue(npc.queue, self.n_actions, npc.id)
             if choice is not None:
                 return checked_action(choice, self.n_actions)
+        act = out
+        if self.cfg.worker_net and npc.post >= 0:           # O3: the worker net's hours
+            c = self.cfg
+            if work.worker_in_charge(self.tick, self.posts[npc.post][1], c.day_length, c.shift_length,
+                                     c.worker_lead_ticks):
+                act = npc.brain.worker.forward(obs)
+                self.stats.count("worker_ticks")
         temperature = self.cfg.action_temperature
         if npc.frazzled > 0:                                # occupations: frazzled choices are noisier
             temperature = temperature * self.cfg.frazzled_temperature
-        logits = out[: self.n_actions] / temperature
+        logits = act[: self.n_actions] / temperature
         logits -= logits.max()
         probs = np.exp(logits)
         probs /= probs.sum()
@@ -586,7 +594,8 @@ class ReferenceSimulation:
         mate.body -= half
         child_id = self.next_id                      # the child's draws are keyed by its id
         brain = Brain.crossover(npc.brain, mate.brain,
-                                self.keys.stream(self.tick, child_id, keyed.CROSSOVER))
+                                self.keys.stream(self.tick, child_id, keyed.CROSSOVER),
+                                frozen=bool(self.cfg.freeze_forager))
         parent_rate = (npc.collapse_rate() + mate.collapse_rate()) / 2
         known = [p.lineage for p in (npc, mate) if p.lineage >= 0]
         brain, mutations, lineage = self.mutate_child(
@@ -734,11 +743,12 @@ class ReferenceSimulation:
     # ========================================================= population
     def _random_brain(self, draw) -> Brain:
         """`draw`: a keyed stream (keyed.Stream) or anything with NumPy's normal().
-        The memory net (if any) is drawn after the forager."""
+        The memory net (if any) is drawn after the forager. A worker net (O3) starts
+        as a copy of the forager (no draws), as in a warm start."""
         brain = Brain.random(self.n_inputs, self.cfg.hidden_units, self.n_outputs, draw)
         if self.cfg.memory_slots:
             brain = brain.with_memory(random_memory_net(self.cfg, self.n_inputs, draw))
-        return brain
+        return brain.split_worker() if self.cfg.worker_net else brain
 
     def _make_npc(self, brain: Brain, pos, body: float, generation: int) -> NPC:
         cfg = self.cfg
@@ -801,8 +811,10 @@ class ReferenceSimulation:
         rate = self.mutation_rate(brain, lineage, key_id)
         draw = self.keys.stream(self.tick, key_id, keyed.MUTATE)
         memory_rate = brain.memory_rate(rate, self.cfg.mutations_per_birth)   # its own budget
-        return (brain.mutate(rate, self.cfg.mutation_scale, draw, memory_rate),
-                brain.expected_mutations(rate, memory_rate), lineage)
+        worker_rate = brain.worker_rate(rate, self.cfg.mutations_per_birth)   # its own budget (O3)
+        frozen = bool(self.cfg.freeze_forager)
+        return (brain.mutate(rate, self.cfg.mutation_scale, draw, memory_rate, worker_rate, frozen),
+                brain.expected_mutations(rate, memory_rate, worker_rate, frozen), lineage)
 
     def _record_hall_of_fame(self, npc: NPC) -> None:
         """A finished life: add it to the entry its brain was copied from (track
@@ -969,7 +981,8 @@ class ReferenceSimulation:
                     picks = [i + (i >= best) for i in picks]
                     _, gen2, brain2, rate2, lineage2, source2 = max((candidates[i] for i in picks), key=lambda c: c[0])
                     brain = Brain.crossover(brain, brain2, self.keys.stream(self.tick, self.next_id,
-                                                                            keyed.CROSSOVER))
+                                                                            keyed.CROSSOVER),
+                                            frozen=bool(self.cfg.freeze_forager))
                     rates = [r for r in (parent_rate, rate2) if r >= 0]
                     known = [x for x in (parent_lineage, lineage2) if x >= 0]
                     parent_rate = sum(rates) / len(rates) if rates else -1.0

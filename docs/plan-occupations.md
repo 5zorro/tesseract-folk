@@ -3205,6 +3205,31 @@ Still open:
   ladders A, B, C. One brain, no task score.
 - **O3. Two nets.** Add the worker net and the shift switch; same training
   and scoring as O1, paired by nursery. Prediction first.
+  Relay item O3 (5zorro, 2026-11-28): "freeze the forager, train only the worker net,
+  switch by the shift". Transition points (marked by relay leg-20261128-2003):
+  - **O3a** the worker net and the switch built in both engines, off by default
+    (`worker_net`, `worker_lead_ticks`, `freeze_forager`), tests at dims 2 and 4,
+    fingerprints unchanged, committed;
+  - **O3b** the experiment (two nets with a frozen forager against the one-brain arm,
+    paired seeds), predicted first, run and recorded here.
+  Implementation choices (the AI-LLM's, not 5zorro's; change freely): the worker net
+  starts as an exact copy of the forager when a pool without one seeds a world (so a
+  warm start behaves exactly as before, and the worker specializes from there); it
+  keeps the forager's shape, so its memory outputs exist but are unused (the forager
+  keeps the recurrent memory running, as designed); `freeze_forager` stops mutation in
+  the forager and its memory net, and at a crossover (a birth, a crossover top-up) the
+  child takes its first parent's forager and memory net whole, since crossing them would
+  make new foragers; only the worker nets cross (every draw is still made, so the
+  worker's draws, which come last, don't shift). Selection still chooses among the pool's
+  foragers; it just can't change them. A spawn into an empty hall of fame still gets a
+  new random brain (seeded worlds start with a full hall). `worker_lead_ticks` defaults
+  to 10. Births cross the worker nets with their own coins, so a child's worker differs
+  from its forager even without mutation.
+  - **O3a built (2026-11-28):** `sim/brain.py` (`worker`, `split_worker`, `worker_rate`,
+    frozen `mutate`/`crossover`), both engines' decide (`work.worker_in_charge`, counter
+    `worker_ticks`), population arrays `ww1..wb2`, `seed_brains` splits; tests
+    `tests/test_worker_net.py` and two `test_engines` cases (2D; 4D with memory slots and
+    a frozen forager); fingerprints unchanged; 604 tests pass.
 - **O4. Switch events and controller assignment.** The event stream for
   barks, the LLM pawn's "assign occupation" seam (no frazzled), the
   player-delays-a-worker case from 5zorro's examples.
