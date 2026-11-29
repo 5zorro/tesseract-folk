@@ -48,6 +48,7 @@ from sim.config import parse_overrides  # noqa: E402
 from sim.simulation import Batch  # noqa: E402
 from sim.nursery import add_new_outputs  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
+from sim.stats import CAUSES  # noqa: E402
 from arena import components, spearman, tests_for  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
 from mr1_ladder import read_meta  # noqa: E402
@@ -129,9 +130,12 @@ def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], 
                          "eats": sum(h.get("eats", 0) for h in sim.stats.history) + sim.stats.window.get("eats", 0),
                          "eats_pack": sum(h.get("eats_pack", 0) for h in sim.stats.history)
                          + sim.stats.window.get("eats_pack", 0),
-                         # compost holes (measured, never scored: rule 6): poop actions, and those buried
+                         # compost holes and potty pain (measured, never scored: rule 6): poop actions,
+                         # those buried, accidents; collapses by cause are world totals (every NPC in the
+                         # world, newborns too), unlike "collapses" above (founders only)
                          **{k: sum(h.get(k, 0) for h in sim.stats.history) + sim.stats.window.get(k, 0)
-                            for k in ("poops", "hole_poops", "holes_dug")}})
+                            for k in ("poops", "hole_poops", "holes_dug", "accidents")
+                            + tuple(f"collapse_{c}" for c in CAUSES)}})
     return rows
 
 

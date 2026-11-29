@@ -58,6 +58,7 @@ from m3_ladder import NURSERIES, ROOT  # noqa: E402
 from mr1_ladder import META, nursery_rules, reusable  # noqa: E402
 from o2_check import QUEUE, work_rules  # noqa: E402
 from o2_race import SEED_BASE, race_brains, world_of  # noqa: E402
+from sim.stats import CAUSES  # noqa: E402
 
 ARMS = ("brains", "halls", "control")
 CROSS_FROM = 3                  # crossover parents come from the round's best-racing halls
@@ -85,10 +86,16 @@ def brain_means(rows: list[dict]) -> list[dict]:
         mean = {k: float(np.nanmean([x[k] for x in rs])) for k in ("optional", "fed", "collapses")}
         eats = sum(x.get("eats", 0) for x in rs)
         poops = sum(x.get("poops", 0) for x in rs)
+        # world collapses by cause (o2_race rows; absent in files from before 2026-11-28 -> nan)
+        by_cause = {c: sum(x.get(f"collapse_{c}", 0) for x in rs) for c in CAUSES}
+        world_coll = sum(by_cause.values()) if any(f"collapse_{c}" in rs[0] for c in CAUSES) else 0
         out.append({"nursery": nursery, "entry": entry, "merit": float(rs[0]["merit"]), **mean,
                     "eat_pack": sum(x.get("eats_pack", 0) for x in rs) / eats if eats else float("nan"),
                     # share of poop actions that went into a compost hole (measured, never scored)
-                    "buried": sum(x.get("hole_poops", 0) for x in rs) / poops if poops else float("nan")})
+                    "buried": sum(x.get("hole_poops", 0) for x in rs) / poops if poops else float("nan"),
+                    # share of the world's collapses caused by potty pain / by stink (measured, never scored)
+                    **{f"{c}_share": by_cause[c] / world_coll if world_coll else float("nan")
+                       for c in ("potty", "stink")}})
     return out
 
 
@@ -298,14 +305,18 @@ def next_pools(record: dict, a) -> dict:
 
 # ================================================================ report
 def summary(brains: list[dict]) -> dict:
-    keys = ("optional", "fed", "collapses", "eat_pack", "buried")
-    return {k: float(np.nanmean([b.get(k, float("nan")) for b in brains])) if brains else float("nan")
-            for k in keys}
+    keys = ("optional", "fed", "collapses", "eat_pack", "buried", "potty_share", "stink_share")
+    out = {}
+    for k in keys:
+        v = np.array([b.get(k, float("nan")) for b in brains], float)
+        out[k] = float(np.nanmean(v)) if np.isfinite(v).any() else float("nan")   # no warning on old files
+    return out
 
 
 def report(saved: dict) -> None:
     print(f"settings: {saved['settings']}")
     print(f"{'round':>5} {'arm':8s} {'halls: opt':>10s} {'fed':>6s} {'coll':>6s} {'eat_pack':>8s} {'buried':>7s} "
+          f"{'potty%':>6s} {'stink%':>6s} "
           f"{'best hall opt':>13s} | {'kept: opt':>9s} {'fed':>6s} | cross (child - parents fed, distance, n)")
     for rec in saved["rounds"]:
         arms = ["shared"] if rec["round"] == 0 else list(ARMS)
@@ -330,14 +341,16 @@ def report(saved: dict) -> None:
                     d = np.mean([c["child"]["fed"] - c["parents"]["fed"] for c in rows])
                     cross.append(f"{kind} {d:+.3f} {np.mean([c['distance'] for c in rows]):.2f} {len(rows)}")
             print(f"{rec['round']:>5} {arm:8s} {s['optional']:10.3f} {s['fed']:6.3f} {s['collapses']:6.3f} "
-                  f"{s['eat_pack']:8.4f} {s['buried']:7.5f} {best:13.3f} | {kept_txt} | {'; '.join(cross)}")
+                  f"{s['eat_pack']:8.4f} {s['buried']:7.5f} {100 * s['potty_share']:6.1f} {100 * s['stink_share']:6.1f} "
+                  f"{best:13.3f} | {kept_txt} | {'; '.join(cross)}")
         if rec["round"] == 0:
             for arm in ARMS:
                 keys = {(n, e) for n, e, _ in rec["kept"][arm]}
                 k = summary([b for b in rec["brains"] if (b["nursery"], b["entry"]) in keys])
                 print(f"{'':>5} {'  -> ' + arm:8s} kept from round 0: opt {k['optional']:.3f} fed {k['fed']:.3f}")
     print("(halls: every nursery's hall-of-fame entries raced; kept: the ones selected for the next round;"
-          " the score is fed to mate, attendance is only measured)")
+          " the score is fed to mate, attendance is only measured; potty% / stink%: share of the race worlds'"
+          " collapses by cause, every NPC, nan in files from before 2026-11-28)")
     attending_pays(saved)
     cross_by_distance([c for rec in saved["rounds"] for arm in rec["arms"].values() for c in arm["cross"]])
 

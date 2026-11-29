@@ -511,6 +511,22 @@ def test_race_loop_fed_and_collapses_score():
     assert [(n, e) for n, e, _ in loop.select("brains", brains, 1, "fed")] == [("a", 0)]
 
 
+def test_race_loop_cause_shares():
+    """brain_means: potty and stink shares of the race worlds' collapses (relay item D3);
+    rows from before the per-cause counts give nan, not 0."""
+    import math
+    import scripts.o2_race_loop as loop
+    from sim.stats import CAUSES
+    base = {"nursery": "a", "entry": 0, "merit": 0.0, "optional": 0.1, "fed": 0.5, "collapses": 1.0}
+    causes = {f"collapse_{c}": 0 for c in CAUSES}
+    rows = [{**base, **causes, "collapse_potty": 3, "collapse_stink": 1},
+            {**base, **causes, "collapse_potty": 1, "collapse_body_starve": 3}]
+    b, = loop.brain_means(rows)
+    assert (b["potty_share"], b["stink_share"]) == (0.5, 0.125)
+    old, = loop.brain_means([base])
+    assert math.isnan(old["potty_share"]) and math.isnan(loop.summary([old])["stink_share"])
+
+
 def test_the_worker_steps_off_its_post_off_shift():
     """o2_check.StayAtWork(leave=True), for the zero-food world's post pain."""
     import scripts.o2_check as o2_check
