@@ -3316,6 +3316,29 @@ Design (the AI-LLM's choices, change freely):
 Transition points (relay): **Z1** schedules built and tested, committed; **Z2** calibration run,
 ends chosen, recorded here; **Z3** the scheduled loop run, compared with the zero-food loop, and
 recorded here.
+- **Z1 built (2026-11-29, e4a4f3f).**
+- **Z2, calibration (2026-11-29; `z_calibrate.py --report-only --csv runs/relay-Z/calib-{2d,4d}.json`,
+  2D also `calib-2d-fine.json`).** 40 brains (start pool + the zero-food loop's best), collapses per
+  1,000 founder ticks of the least- / most-attending quarter (attendance 2D ~0.12 / ~0.74, 4D ~0.07 /
+  ~0.6):
+
+  | hunger x | 0.1 | 0.2 | 0.3 | 0.35 | 0.4 | 0.45 | 0.7 | 1.0 | 1.5 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 2D | 0.00 / 0.10 | 0.03 / 0.22 | 2.55 / 0.92 | 5.26 / 1.44 | 7.26 / 1.61 | 9.90 / 2.41 | 17.3 / 5.11 | 20.4 / 11.0 | 23.6 / 22.3 |
+  | 4D | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | | | 0.00 / 0.01 | 2.42 / 0.06 | 11.1 / 0.42 | 18.3 / 2.19 |
+
+  Ends (thresholds in `z_calibrate.py`): **2D x0.2 to x0.35, 4D x0.45 to x1.0.** At x1.0, where the
+  zero-food loop ran, 2D's best quarter collapses 11 per 1,000: in 2D that loop was past the point
+  where attending saves a worker, which may be why it selected weakly there (0.22 -> 0.37).
+- **Z3, the run (design):** the zero-food loop's settings and start pool, 6 rounds,
+  `--mutations 120 91 69 52 40 30` (4x the default down to it, geometric), `--hunger` geometric
+  from the easy to the hard end (2D 0.2 0.224 0.25 0.28 0.313 0.35; 4D 0.45 0.528 0.619 0.726 0.852
+  1.0). Queue `runs/relay-Z/queue.json`. Then the brains arm's kept pool, `o2-loopZ-best` and the
+  start pool race at the hard end (`z_calibrate.py`).
+  - **Prediction (the AI-LLM, before results; private predictions log, "item Z3"):** round-5 brains
+    arm attendance 2D >= 0.47, 4D >= 0.665 (the zero-food loop's round 3 + 0.1); at the hard end Z's
+    pool attends >= 0.05 more than `o2-loopZ-best` in 2D, within 0.05 in 4D, collapses no higher;
+    attendance and collapses correlate (Spearman <= -0.5) in the last round's race.
 
 ## Rules this touches
 Both engines (rule 7), fingerprints unchanged with `n_posts = 0`, mass
