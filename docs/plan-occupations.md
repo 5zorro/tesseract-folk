@@ -3251,6 +3251,42 @@ Still open:
       below; round 3 brains arm attendance 2D >= 0.53 (rung C 0.480), 4D >= 0.515 (rung
       C's), fed within 0.05 of rung C's (2D 0.366, 4D 0.913). Reason: with the forager
       frozen, selection can act only on the shift hours, where attending pays.
+    - **Results (2026-11-29; 2D 64 min, 4D 106 min; `o2_race_loop.py --report-only --csv
+      runs/relay-O3/o3b-{2d,4d}.json`, `o2_by_nursery.py`).** Attendance, mean over
+      nurseries (raced halls); rung C, one brain, the same rounds in brackets:
+
+      | round | 2D brains | 2D control | 2D halls | 4D brains | 4D control | 4D halls |
+      |---|---|---|---|---|---|---|
+      | 0 (shared) | 0.545 (0.473) | | | 0.530 (0.316) | | |
+      | 1 | 0.496 (0.530) | 0.483 (0.464) | 0.648 (0.519) | 0.604 (0.457) | 0.564 (0.379) | 0.676 (0.429) |
+      | 2 | 0.547 (0.592) | 0.579 (0.387) | 0.671 (0.519) | 0.726 (0.466) | 0.647 (0.307) | 0.739 (0.291) |
+      | 3 | 0.612 (0.480) | 0.573 (0.388) | 0.645 (0.448) | 0.663 (0.515) | 0.647 (0.214) | 0.718 (0.412) |
+
+      - **Two nets attend more than one brain, and keep it.** Every O3b arm ends round 3
+        above rung C's same arm in both dims (2D brains +0.13, control +0.19; 4D brains
+        +0.15, control +0.43), and fed is no lower: round-3 brains arm fed 2D 0.399
+        (0.366), 4D 0.932 (0.913); collapses 2D 2.73 (2.42), 4D 0.029 (0.031). In rung C the
+        one brain's control arm lost attendance every round (4D 0.38 -> 0.21); with the
+        forager frozen it doesn't (4D 0.56 -> 0.65).
+      - **Most of the lead is protection, not new learning.** The start pool raced
+        untouched on round 0's scenarios (`scripts/o3b_start_race.py`; `runs/relay-O3/start-{2d,4d}.json`)
+        attends 2D 0.576, 4D 0.460. One-brain nurseries lowered that in round 0 (2D -0.10,
+        mostly one nursery, n1 at 0.21; 4D -0.14, every nursery); frozen-forager nurseries
+        kept it in 2D (-0.03) and raised it in 4D (+0.07, 6/6 nurseries). Gains from
+        round 0 to 3: 2D +0.07 (rung C +0.01), 4D +0.13 (rung C +0.20).
+      - **The race adds little over nursery selection here:** brains minus control at
+        round 3 is 2D +0.039 (ahead in 2 of 6 nurseries), 4D +0.016 (5 of 6); the halls
+        arm (whole halls kept) attends most in both dims. Attending pays with luck
+        removed: Spearman of attendance with fed +0.70 to +0.96 (2D), +0.88 to +0.94 (4D).
+      - The worker net is in charge of 8.3-9.0 NPCs per race-world tick (30 founders), the
+        lead plus shift hours.
+      - **Prediction check:** round 0 missed (2D +0.07, 4D +0.21 above rung C, not within
+        0.05); round-3 attendance (2D 0.612 >= 0.53, 4D 0.663 >= 0.515) and fed held. The
+        follow-up (start pool = O3b's round 0) held in 2D, missed in 4D. Slow thinking and
+        the reframed question are in the private predictions log, "item O3b follow-up".
+      - Not measured: food types per life (O2's foraging-cost part), and whether drift or
+        selection erodes the one brain's attending in round 0 (the splitting test: rung
+        C's round-0 nurseries with mutation off).
 - **O4. Switch events and controller assignment.** The event stream for
   barks, the LLM pawn's "assign occupation" seam (no frazzled), the
   player-delays-a-worker case from 5zorro's examples.

@@ -97,7 +97,10 @@ decides whether lateness should cost more.
     nothing (plan-occupations "Potty rounds"). Next for D is 5zorro's.
   - O3a (second leg): the worker net (`worker_net`, `worker_lead_ticks`, `freeze_forager`; both
     engines, off by default, fingerprints unchanged; plan-occupations slice O3 has the
-    implementation choices). Next: O3b, the two-net experiment.
+    implementation choices). O3b (third leg, 2026-11-29): two nets with a frozen forager
+    attend more than one brain in rung C's loop (round 3: 2D 0.61 vs 0.48, 4D 0.66 vs 0.52, fed no
+    lower), mostly because the frozen forager keeps the start pool's attending, which one-brain
+    nurseries erode (plan-occupations slice O3, "O3b").
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**
