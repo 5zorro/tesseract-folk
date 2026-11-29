@@ -3404,7 +3404,21 @@ recorded here.
       0-5: Z3 4D 0.50, 0.65, 0.62, 0.50, 0.21, 0.29; fixed-hunger loop 4D 0.54, 0.62, 0.47, 0.37;
       Z3 2D 0.99, 0.94, 0.79, 0.63, 0.63, 0.30 (2D thrived at the widest spread). Left: no collapse
       pressure in 4D's easy rounds. Either last attempt changes part of 5zorro's design for 4D,
-      so the choice is 5zorro's (relay Shelf, private).
+      so the choice is 5zorro's (relay Shelf, private). 5zorro chose a cheap check first (Z4).
+- **Z4, mutation-load check (measured 2026-11-29; `scripts/z4_mutation_load.py --report-only`, rows
+  `runs/relay-Z/z4-mutation-load.json`).** Z3's 4D round-1 kept pool (20 brains, attendance 0.154); 60
+  children of random parent pairs, each made three ways from the same draws (crossover only, +30,
+  +120 mutations at the base rate; a 4D forager has 2,469 weights), raced with the parents at round
+  1's hunger (x0.528) and at x1.0. Child minus parents' mean attendance at x0.528: crossover only
+  -0.003, 30 -0.002, 120 -0.008; 120 minus 30, paired by child, -0.007 (SE 0.004); at x1.0 -0.005
+  (SE 0.004). The bar for "120 hurts clearly more" was -0.02 beyond 2 SE (the AI-LLM's, set before the
+  run), so it doesn't: a child keeps nearly all its parents' attending at either rate.
+  - **What it points to instead (measured, a lookup in the loops' brain records):** in Z3's 4D easy
+    rounds the nurseries had nothing to rank lives by. The hall of fame ranks by mean excess
+    collapses (merit); its spread over raced brains, rounds 0-2: Z3 4D 0.007, 0.032, 0.022
+    (Spearman with attendance about -0.09), fixed-hunger 4D 0.18, 0.22, 0.11, Z3 2D 0.21-0.38. Race
+    collapses: Z3 4D 0.00-0.29 vs fixed 4D 1.3-8.0. So by Z-a's rule the last 4D attempt (Z5) keeps
+    the mutation schedule and starts hunger at x0.7, where non-attenders collapse (option b).
 
 ## Rules this touches
 Both engines (rule 7), fingerprints unchanged with `n_posts = 0`, mass
