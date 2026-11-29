@@ -3282,4 +3282,21 @@ senses 5zorro first proposed are deferred).
   selection pressure than a potty-trained brain. Accidents count because they are poops
   outside a hole too (otherwise never pooping and having accidents escapes it); that
   reading is 5zorro's to confirm. Tests: `tests/test_potty.py`, two `test_engines` cases.
-  Next: ladder damage x duration, then potty rounds with a hall-of-fame race.
+  - **Ladder (measured 2026-11-28, `scripts/potty_ladder.py`, `runs/relay-D/ladder.log`; the
+    potty run's world, 6 best brains of `o2-loopBZ-best-{2d,4d}` x 4 scenarios x 1,200
+    ticks; loafer = the brains as they are, digger = `probe_digger.py` over them).** The
+    digger buries only 55-58% of poops in 2D and 29-44% in 4D: accidents, and poops within
+    4 of a post (no digging in the city, and these worlds have no outhouses), stay in the
+    pool. Collapses per 1,000 ticks, loafer vs digger (edge in SE):
+    2D 0 cell 1.17 vs 1.26; 0.01 x 3: 1.55 vs 1.33 (2.8 SE); 0.02 x 3: 3.82 vs 1.50
+    (8.6 SE); 0.02 x 10: 12.4 vs 5.9; 0.04 x 3: 10.9 vs 2.3; 0.04 x 30: 54 vs 44.
+    4D 0 cell 0.01 vs 0.00; 0.01 x 10: 0.14 vs 0.07 (2.7 SE); 0.02 x 3: 0.12 vs 0.07
+    (2.0 SE); 0.02 x 10: 0.73 vs 0.27 (2.6 SE); 0.04 x 10: 2.96 vs 1.25 (4.3 SE).
+    Fed barely moves (2D digger -0.01 to -0.03 at low damage: a dig tick costs a little).
+    Reading: burying pays wherever the pain bites, most clearly at short durations (3-10
+    ticks), where a buried poop escapes it entirely; at 30 ticks both arms are in pain
+    most of the time (the unburied share keeps the digger hurting too). 4D's edges are
+    small in absolute terms because 4D's brains collapse little at all.
+  - Next: potty rounds with a hall-of-fame race (D3), at a setting where burying pays
+    but the loafer world isn't crushed, e.g. 2D 0.02 x 3 and 4D 0.02-0.04 x 10 (the
+    AI-LLM's suggestion, not decided).
