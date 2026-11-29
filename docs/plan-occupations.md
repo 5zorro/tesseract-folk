@@ -3479,6 +3479,13 @@ recorded here.
     (Spearman with attendance about -0.09), fixed-hunger 4D 0.18, 0.22, 0.11, Z3 2D 0.21-0.38. Race
     collapses: Z3 4D 0.00-0.29 vs fixed 4D 1.3-8.0. So by Z-a's rule the last 4D attempt (Z5) keeps
     the mutation schedule and starts hunger at x0.7, where non-attenders collapse (option b).
+- **Z5, 4D's last attempt (started 2026-11-29 11:35, running):** Z3's 4D command with `--hunger 0.7
+  0.752 0.807 0.867 0.931 1` (geometric), `--out snapshots/z5-4d --csv runs/relay-Z/z5-4d.json`
+  (rerunning the same command resumes after the last saved round), then `--export brains
+  snapshots/z5-best-4d` and the hard-end race (`z_calibrate.py --dims 4 --pools snapshots/z5-best-4d
+  snapshots/o2-loopZ-best-4d snapshots/o2-rungB-start-4d --scales 1.0 --csv
+  runs/relay-Z/hard-z5-4d.json`). Prediction (private log, "item Z5"): Z5's pool attends at least 0.587
+  at x1.0 (`o2-loopZ-best-4d` 0.637 minus 0.05).
 
 ## Rules this touches
 Both engines (rule 7), fingerprints unchanged with `n_posts = 0`, mass

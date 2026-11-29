@@ -105,6 +105,14 @@ decides whether lateness should cost more.
     0.22 -> 0.73, and its pool beats the fixed-hunger loop's best at the hard end (0.82 vs 0.67,
     collapses 0.07 vs 1.69); 4D lost to fixed hunger (0.33 vs 0.57). The 4D follow-up is 5zorro's call
     (plan-occupations "Item Z").
+  - Fourth leg (2026-11-29), on 5zorro's Shelf answers: D4, the dig knock-out race: switching burying
+    off changes neither fed nor collapses, so D3's rise wasn't selected for burying's own payoff, and
+    the zero-food potty rounds were skipped (plan-occupations "Potty rounds"). Z4: 120 mutations a child
+    cost 4D attending only 0.007 more than 30; Z3's 4D easy rounds left the nurseries' hall of fame
+    nearly blind (no collapses to rank by), so 4D's last attempt, Z5, ladders hunger from x0.7
+    ("Item Z"). O3c: an NPC assembled from an M2 forager and Z3's 2D worker nets attends and feeds
+    better than either half alone, below O3b's pool trained in that world (slice O3). O5a: sandbox
+    duties built (`sim/sandbox.py`, both engines, off by default; the AI-LLM's choices in slice O5).
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**
