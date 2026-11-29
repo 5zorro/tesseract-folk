@@ -3300,6 +3300,27 @@ senses 5zorro first proposed are deferred).
     ticks), where a buried poop escapes it entirely; at 30 ticks both arms are in pain
     most of the time (the unburied share keeps the digger hurting too). 4D's edges are
     small in absolute terms because 4D's brains collapse little at all.
-  - Next: potty rounds with a hall-of-fame race (D3), at a setting where burying pays
-    but the loafer world isn't crushed, e.g. 2D 0.02 x 3 and 4D 0.02-0.04 x 10 (the
-    AI-LLM's suggestion, not decided).
+  - **Potty rounds (measured 2026-11-28, D3; `runs/relay-D/d3/queue.json`, report:
+    `o2_race_loop.py --report-only --csv runs/relay-D/d3/potty-pain-{2d,4d}.json`).** The
+    no-pain potty run above, same seeds and settings, plus potty pain at 2D 0.02 x 3 and 4D
+    0.04 x 10 (4D's loafer collapse rate there, 2.96, is closest to 2D's 3.82; the setting
+    was the AI-LLM's pick, D-a on the relay shelf). Pools `snapshots/potty-pain-{2d,4d}`.
+    Race rows now count collapses by cause (potty% / stink% columns).
+    - **2D: race selection raises burying, slowly.** Buried (hole poops / poop actions),
+      brains arm, rounds 0-3: 0.0002, 0.0004, 0.0008, 0.0021, against 0.0001-0.0002 without
+      pain (round 3: 10x; permutation p = 1e-4 every round). The control arm (same pain and
+      nurseries, no race) stays at the no-pain level, so it's selection, not the pain alone.
+      In round 3, 16 of 120 raced brains bury more than 0.5% (max 1.6%), mostly two
+      nurseries. Those brains collapse no less than the rest (2.24 vs 2.23) but are better
+      fed (0.42 vs 0.37), so the race may be keeping them for being fed, with burying along
+      for the ride (untested; a dig knock-out race would tell).
+    - **4D: no burying signal** (0.0003 every round, no arm above the no-pain run). Potty
+      pain causes 96-99% of race collapses in every arm and round; collapses fall in every
+      arm, control too (0.67 -> 0.23-0.34 per 1,000), so the relief there comes from the
+      nurseries, not the race, and not through burying.
+    - Costs: 2D fed falls in every arm (0.45 -> 0.33-0.38), collapses rise a little by round
+      3 (2.1 -> 2.2-2.6); 2D potty share of collapses 25.7% -> 7.2% (brains), 14.1% (control).
+      Attendance still goes with fed (Spearman +0.75 to +0.92).
+    - Reading: with pain, selection beats luck for burying in 2D (brains arm vs control),
+      but at 0.2% of poop actions it's far from potty training, and accidents (which can't
+      be buried) stay. What next is 5zorro's (relay shelf D-b).

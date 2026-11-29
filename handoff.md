@@ -92,7 +92,9 @@ decides whether lateness should cost more.
     rounds 4-7"); next step is 5zorro's.
   - D1: new rule `potty_pain` / `potty_pain_ticks` (both engines, off by default,
     fingerprints unchanged; `tests/test_potty.py`); D2: its ladder
-    (`scripts/potty_ladder.py`; plan-occupations "Potty pain"). Next: D3, potty rounds.
+    (`scripts/potty_ladder.py`; plan-occupations "Potty pain"); D3 (second leg): potty rounds,
+    2D's race arm buries 10x the no-pain run by round 3 but only 0.2% of poop actions, 4D
+    nothing (plan-occupations "Potty rounds"). Next for D is 5zorro's; the relay moves to O3.
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**
