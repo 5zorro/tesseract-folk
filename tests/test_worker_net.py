@@ -102,12 +102,13 @@ def test_a_frozen_forager_never_changes(engine):
     """Children (born or topped up from the hall of fame) keep a pool forager whole:
     neither mutation nor crossover makes a new one. (A spawn into an empty hall of
     fame would get a new random brain; seeding fills the hall first.)"""
-    cfg = Config(**{**WORK, "worker_net": True, "freeze_forager": True, "min_population": 15})
+    cfg = Config(**{**WORK, "worker_net": True, "freeze_forager": True, "min_population": 15,
+                    "memory_slots": 2})
     sim = engine(cfg, log_every=50)
     pool = [entry(n.brain.with_worker(None)) for n in sim.npcs[:4]]
     seed_brains(sim, pool)
-    foragers = {tuple(np.round(e["brain"].w2.ravel(), 12)) for e in pool}
     sim.run(300)
     assert sum(h["births"] + h["spawns"] for h in sim.stats.history) > 0
-    assert all(tuple(np.round(n.brain.w2.ravel(), 12)) in foragers for n in sim.npcs)
+    for n in sim.npcs:                       # exact: frozen copies are copies, not new weights
+        assert any(same(n.brain, e["brain"]) and same(n.brain.memory, e["brain"].memory) for e in pool)
     assert any(not same(n.brain, n.brain.worker) for n in sim.npcs)     # the workers moved

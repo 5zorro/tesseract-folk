@@ -300,7 +300,8 @@ class Config:
     # without worker nets seeds them as copies of the forager. Needs n_posts.
     worker_net: bool = False
     worker_lead_ticks: int = 10           # the AI-LLM's default (time to walk in); 0 = the shift only
-    freeze_forager: bool = False          # children copy the forager and memory nets unmutated (needs worker_net)
+    freeze_forager: bool = False          # children keep a parent's forager and memory nets whole: no mutation,
+                                          # no crossover (only worker nets change; needs worker_net)
     # Potty pain (5zorro, 2026-11-28, relay item D: "pooping outside a hole or
     # outhouse causes the pooper damage for a number of ticks, whatever the stink
     # around it"; a consequence like post_pain, not a fitness reward). A poop that

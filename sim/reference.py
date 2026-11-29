@@ -373,19 +373,19 @@ class ReferenceSimulation:
         npc.memory = np.tanh(out[self.n_actions:])          # under a controller too
         if self.cfg.memory_slots:
             self._memory_net(npc, obs, v)
+        act = out
+        if self.cfg.worker_net and npc.post >= 0:           # O3: the worker net's hours (counted
+            c = self.cfg                                    # before any controller, as Batch does)
+            if work.worker_in_charge(self.tick, self.posts[npc.post][1], c.day_length, c.shift_length,
+                                     c.worker_lead_ticks):
+                act = npc.brain.worker.forward(obs)
+                self.stats.count("worker_ticks")
         controller = self.overrides.get(npc.id)
         if controller is not None:
             choice = controller.decide(self, npc, obs)
             check_queue(npc.queue, self.n_actions, npc.id)
             if choice is not None:
                 return checked_action(choice, self.n_actions)
-        act = out
-        if self.cfg.worker_net and npc.post >= 0:           # O3: the worker net's hours
-            c = self.cfg
-            if work.worker_in_charge(self.tick, self.posts[npc.post][1], c.day_length, c.shift_length,
-                                     c.worker_lead_ticks):
-                act = npc.brain.worker.forward(obs)
-                self.stats.count("worker_ticks")
         temperature = self.cfg.action_temperature
         if npc.frazzled > 0:                                # occupations: frazzled choices are noisier
             temperature = temperature * self.cfg.frazzled_temperature
@@ -811,10 +811,9 @@ class ReferenceSimulation:
         rate = self.mutation_rate(brain, lineage, key_id)
         draw = self.keys.stream(self.tick, key_id, keyed.MUTATE)
         memory_rate = brain.memory_rate(rate, self.cfg.mutations_per_birth)   # its own budget
-        worker_rate = brain.worker_rate(rate, self.cfg.mutations_per_birth)   # its own budget (O3)
-        frozen = bool(self.cfg.freeze_forager)
-        return (brain.mutate(rate, self.cfg.mutation_scale, draw, memory_rate, worker_rate, frozen),
-                brain.expected_mutations(rate, memory_rate, worker_rate, frozen), lineage)
+        frozen = bool(self.cfg.freeze_forager)                               # O3
+        return (brain.mutate(rate, self.cfg.mutation_scale, draw, memory_rate, frozen),
+                brain.expected_mutations(rate, memory_rate, frozen), lineage)
 
     def _record_hall_of_fame(self, npc: NPC) -> None:
         """A finished life: add it to the entry its brain was copied from (track

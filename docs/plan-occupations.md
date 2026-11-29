@@ -3229,7 +3229,12 @@ Still open:
     frozen `mutate`/`crossover`), both engines' decide (`work.worker_in_charge`, counter
     `worker_ticks`), population arrays `ww1..wb2`, `seed_brains` splits; tests
     `tests/test_worker_net.py` and two `test_engines` cases (2D; 4D with memory slots and
-    a frozen forager); fingerprints unchanged; 604 tests pass.
+    a frozen forager); fingerprints unchanged; 604 tests pass. Not built: the design's
+    switch event for barks (it belongs to O4, "switch events"). `worker_ticks` counts
+    NPC-ticks in the worker net's hours, not actions it picked (a controller, the
+    fallback walk or a queued action may still decide the tick). Review fixes (same
+    day): both engines count it before any controller; the worker mutates at the
+    forager's rate (same shape, so the same budget; no separate rate).
 - **O4. Switch events and controller assignment.** The event stream for
   barks, the LLM pawn's "assign occupation" seam (no frazzled), the
   player-delays-a-worker case from 5zorro's examples.

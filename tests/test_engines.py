@@ -91,6 +91,8 @@ CASES = {
                                                    day_length=30, shift_length=10, worker_net=True,
                                                    worker_lead_ticks=4, freeze_forager=True, memory_slots=2,
                                                    memory_write_start=0.3),
+    "worker net, linear brains": dict(n_posts=1, workers_per_post=0, day_length=30, shift_length=10,
+                                      worker_net=True, worker_lead_ticks=3, hidden_units=0),
     "zero food, unemployment dole, 4d": dict(dims=4, size=5, old_age=250, food_growth_rate=0.0,
                                              initial_food_fraction=0.0, n_posts=2, workers_per_post=0,
                                              forced_share=0.0, wage_rule="pack", wage=2.0, meal_breaks=2,
@@ -145,8 +147,9 @@ def test_engines_agree_exactly(case):
         "the case should exercise births and deaths"
 
 
-def test_engines_agree_with_controllers():
-    cfg = Config(**BUSY)
+@pytest.mark.parametrize("case", [None, "worker net (O3)"])   # worker_ticks counted alike (review 2026-11-28)
+def test_engines_agree_with_controllers(case):
+    cfg = Config(**{**BUSY, **(CASES[case] if case else {})})
     ref, arr = ReferenceSimulation(cfg, log_every=50), Simulation(cfg, log_every=50)
     ctrl = ScriptedController()
     for _ in range(200):

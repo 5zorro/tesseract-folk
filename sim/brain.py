@@ -169,31 +169,24 @@ class Brain:
             return None
         return min(1.0, rate * self.own_params / self.memory.n_params) if per_birth > 0 else rate
 
-    def worker_rate(self, rate: float, per_birth: float) -> float | None:
-        """The worker net's chance per weight, by `memory_rate`'s rule (its own
-        budget: the forager's expected mutated weights). None without a worker net."""
-        if self.worker is None:
-            return None
-        return min(1.0, rate * self.own_params / self.worker.n_params) if per_birth > 0 else rate
-
     def expected_mutations(self, rate: float, memory_rate: float | None = None,
-                           worker_rate: float | None = None, frozen: bool = False) -> float:
+                           frozen: bool = False) -> float:
         """Expected mutated weights per child at these rates, every net (`frozen`:
-        the forager and its memory net don't mutate)."""
+        the forager and its memory net don't mutate). The worker net mutates at
+        `rate`: it has the forager's shape, so that is its own budget too."""
         mine = 0.0 if frozen else rate * self.own_params
         if self.memory is not None and not frozen:
             mine += (rate if memory_rate is None else memory_rate) * self.memory.n_params
         if self.worker is not None:
-            mine += (rate if worker_rate is None else worker_rate) * self.worker.n_params
+            mine += rate * self.worker.n_params
         return mine
 
     def mutate(self, rate: float, scale: float, rng: np.random.Generator,
-               memory_rate: float | None = None, worker_rate: float | None = None,
-               frozen: bool = False) -> "Brain":
+               memory_rate: float | None = None, frozen: bool = False) -> "Brain":
         """The memory net mutates at `memory_rate` (default: `rate`), after the
         forager (its draws come last, so a forager's mutations are the same with
-        or without one); the worker net at `worker_rate` (default: `rate`), last of
-        all. `frozen` (Config.freeze_forager): the forager and its memory net keep
+        or without one); the worker net at `rate` (the forager's shape, so the
+        forager's budget), last of all. `frozen` (Config.freeze_forager): the forager and its memory net keep
         their weights, but their draws are still made, so the worker's draws are
         the same frozen or not."""
         new = []
@@ -206,7 +199,7 @@ class Brain:
             memory = self.memory.mutate(rate if memory_rate is None else memory_rate, scale, rng, frozen=frozen)
         worker = None
         if self.worker is not None:
-            worker = self.worker.mutate(rate if worker_rate is None else worker_rate, scale, rng)
+            worker = self.worker.mutate(rate, scale, rng)
         return Brain(*new, memory, worker)
 
     @staticmethod

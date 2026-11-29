@@ -32,7 +32,8 @@ from .world import wrapped_delta
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
                  "work_paid", "work_shift_ticks", "work_post_ticks", "work_outhouse_poops",
                  "work_outhouse_walk_ticks", "work_unpaid", "work_pain_ticks", "work_dole",
-                 "worker_ticks")                 # NPC-ticks the worker net picked the action (O3)
+                 "worker_ticks")                 # NPC-ticks in the worker net's hours (O3; see
+                                                 # Batch._worker_out for what it doesn't mean)
 WAGE_RULES = ("clean", "meal", "pack")
 POST_LAYOUTS = ("random", "ring")
 
@@ -83,6 +84,8 @@ def check_work_settings(cfg) -> None:
         raise ValueError(f"day_length must be at least 2, got {cfg.day_length!r}")
     if not 0 < cfg.shift_length < cfg.day_length:     # a tick off shift is when wages are paid
         raise ValueError(f"shift_length must be within 1-{cfg.day_length - 1}, got {cfg.shift_length!r}")
+    # The top of the range (day_length - shift_length) is allowed on purpose: the
+    # worker net then acts all day and the forager never does (a one-net control).
     if cfg.worker_net and not (isinstance(cfg.worker_lead_ticks, (int, np.integer)) and
                                0 <= cfg.worker_lead_ticks <= cfg.day_length - cfg.shift_length):
         raise ValueError(f"worker_lead_ticks must be a whole number within 0-"

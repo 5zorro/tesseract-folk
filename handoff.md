@@ -94,7 +94,10 @@ decides whether lateness should cost more.
     fingerprints unchanged; `tests/test_potty.py`); D2: its ladder
     (`scripts/potty_ladder.py`; plan-occupations "Potty pain"); D3 (second leg): potty rounds,
     2D's race arm buries 10x the no-pain run by round 3 but only 0.2% of poop actions, 4D
-    nothing (plan-occupations "Potty rounds"). Next for D is 5zorro's; the relay moves to O3.
+    nothing (plan-occupations "Potty rounds"). Next for D is 5zorro's.
+  - O3a (second leg): the worker net (`worker_net`, `worker_lead_ticks`, `freeze_forager`; both
+    engines, off by default, fingerprints unchanged; plan-occupations slice O3 has the
+    implementation choices). Next: O3b, the two-net experiment.
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**

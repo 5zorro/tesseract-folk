@@ -53,7 +53,8 @@ class Population:
                  memory_shape: tuple | None = None, n_posts: int | None = None, worker: bool = False):
         """sizes: row length of each VECTORS and INT_VECTORS column (a missing
         INT_VECTORS size is 0) and "slots", the memory slots (default 0);
-        brain_shape: (n_in, hidden, n_out); memory_shape: the memory net's, or None
+        brain_shape: (n_in, hidden, n_out); memory_shape: the memory net's, or None;
+        worker: whether brains carry a worker net (brain_shape again; Config.worker_net)
         without slots; dtype: the width of every float column; n_actions: to check
         queued actions (None: unchecked)."""
         self.dims, self.sizes, self.brain_shape, self.patches = dims, dict(sizes), brain_shape, patches

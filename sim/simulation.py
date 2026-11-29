@@ -460,10 +460,9 @@ class Simulation:
         rate = self.mutation_rate(brain, lineage, key_id)
         draw = self.keys.stream(self.tick, key_id, keyed.MUTATE)
         memory_rate = brain.memory_rate(rate, self.cfg.mutations_per_birth)   # its own budget
-        worker_rate = brain.worker_rate(rate, self.cfg.mutations_per_birth)   # its own budget (O3)
-        frozen = bool(self.cfg.freeze_forager)
-        return (brain.mutate(rate, self.cfg.mutation_scale, draw, memory_rate, worker_rate, frozen),
-                brain.expected_mutations(rate, memory_rate, worker_rate, frozen), lineage)
+        frozen = bool(self.cfg.freeze_forager)                               # O3
+        return (brain.mutate(rate, self.cfg.mutation_scale, draw, memory_rate, frozen),
+                brain.expected_mutations(rate, memory_rate, frozen), lineage)
 
     def _record_hall_of_fame(self, npc) -> None:
         """A finished life (a record or a view): add it to the entry its brain was
@@ -1192,7 +1191,9 @@ class Batch:
         """Config.worker_net (O3): the outputs that pick the action: the worker net's
         for NPCs with a post from worker_lead_ticks before its shift until it ends
         (work.worker_in_charge), the forager's (`out`) for everyone else. Counts the
-        NPC-ticks in the worker's charge (`worker_ticks`)."""
+        NPC-ticks in the worker net's hours (`worker_ticks`): its choice is the brain's
+        then, though a controller, the fallback walk or an older queued action may
+        still decide what happens that tick."""
         P = self.pop
         act = out
         has = np.flatnonzero(P.post[order] >= 0)
