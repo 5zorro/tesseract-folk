@@ -51,12 +51,12 @@ def dig_off(brain: Brain, dig: int) -> Brain:
 
 def one(task: tuple) -> list[dict]:
     label, path, entry, arm, world, seeds, ticks, founders = task
-    e = load_snapshot(Path(path), log_every=10**9).hall_of_fame[entry]
+    snap = load_snapshot(Path(path), log_every=10**9)
+    e = snap.hall_of_fame[entry]
     brain = e["brain"]
     if arm == "off":
-        sim_actions = load_snapshot(Path(path), log_every=10**9).actions
-        assert sim_actions[-1] == "dig", sim_actions
-        brain = dig_off(brain, len(sim_actions) - 1)
+        assert snap.actions[-1] == "dig", snap.actions
+        brain = dig_off(brain, len(snap.actions) - 1)
     rows = race_brains(f"{arm}|{label}", [{"brain": brain, "merit": merit_of(e)}], world, seeds, ticks, founders)
     for r in rows:
         r["entry"] = entry

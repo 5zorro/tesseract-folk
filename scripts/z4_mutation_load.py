@@ -31,6 +31,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from sim import Config  # noqa: E402
 from sim.brain import Brain  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
 from o2_race import race_brains  # noqa: E402
@@ -38,7 +39,7 @@ from o2_race_loop import brain_means, build_pool, scenario_seeds  # noqa: E402
 import z_calibrate  # noqa: E402
 
 KINDS = (0, 30, 120)          # mutations per child (0 = crossover only)
-SCALE = 0.3                   # Config.mutation_scale's default, which Z3 used (not in its --set)
+BASE = Config()               # mutation_scale and mutation_rate: the defaults Z3 used (not in its --set)
 
 
 def child(p: Brain, q: Brain, i: int, mutations: int) -> Brain:
@@ -46,8 +47,8 @@ def child(p: Brain, q: Brain, i: int, mutations: int) -> Brain:
     kid = Brain.crossover(p, q, np.random.default_rng([74, i]))
     if mutations == 0:
         return kid
-    rate = kid.mutation_rate(0.1, mutations)
-    return kid.mutate(rate, SCALE, np.random.default_rng([75, i]), kid.memory_rate(rate, mutations))
+    rate = kid.mutation_rate(BASE.mutation_rate, mutations)
+    return kid.mutate(rate, BASE.mutation_scale, np.random.default_rng([75, i]), kid.memory_rate(rate, mutations))
 
 
 def play(task: tuple) -> list[dict]:
