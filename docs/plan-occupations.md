@@ -3349,7 +3349,40 @@ Still open:
     ends calibrated; O5c the rounds, recorded here. More task kinds follow, one
     at a time.
   - **The AI-LLM's choices** (station smells, how the script picks the task,
-    timer lengths): written here when made.
+    timer lengths), made in O5a (relay, 2026-11-29); `sim/sandbox.py` holds the rules,
+    `Config.sandbox*` the settings. None changes 5zorro's design above; change freely:
+    - **Area:** `sandbox_width` x `sandbox_depth` (2 x 3) cells along axes 0 and 1, from
+      the post's cell upward; other axes stay at the post's coordinate (N-dimensional, as
+      the posts' ring layout). With sandbox on, "at the post" (wage ticks, the walk, post
+      pain, the within-reach sense) means within reach of the post's cell or anywhere in
+      the area (`work.at_post`).
+    - **Stations:** two, at the area's opposite corners: the post's own cell (bottom left)
+      and the far corner (top right), 3 steps apart in a 2 x 3 area.
+    - **"Smell":** not a diffusing field yet. With sandbox on, the work senses gain 2 +
+      dims inputs: a task is open at my post, its time left (/ `sandbox_task_ticks`),
+      and the direction to its station (/ half the world, like the post's direction).
+      So the worker smells the station that has work, the way it already senses its post.
+      A field per station (a smell that spreads) is a later choice if this proves too easy.
+    - **How the script picks the task:** one task per post at a time, only on shift. The
+      first opens at the shift's first tick; the next `sandbox_gap` (5) ticks after one
+      ends (done or expired); stations alternate (0, 1, 0, ...). No random draws, so the
+      engines need no new keyed purpose.
+    - **Timer (decaying kind):** a task stays open `sandbox_task_ticks` (20) ticks, its
+      opening tick included, then expires. 20 covers the 3-step walk between stations
+      several times over; O5b's calibration may shorten it.
+    - **The action:** `sandbox`, a new output after `dig` (old brains gain it at the low
+      new-output bias, like `eat_pack` and `dig`). It works the open task when the NPC holds
+      that post and stands on the task's station; it resolves with `dig`, after every other
+      action, in the tick's priority order, so the first such NPC gets it (first come, first
+      served); otherwise it's refused (counted).
+    - **Pay:** each task done adds `sandbox_wage` to the worker's next wage payment (a meal
+      break or the shift's end), out of the soil like the wage (mass conserved). Default 0;
+      O5b sets the gap against the plain wage. Needs the graded wage rules ("meal", "pack").
+    - Counters: `sandbox_opened`, `sandbox_done`, `sandbox_expired`, `sandbox_refused`.
+  - **O5a built (2026-11-29):** `sim/sandbox.py`, both engines (state per world `tasks`,
+    `sandbox_done`; the action in the dig phase; senses; `work.at_post`), snapshot fields,
+    `tests/test_sandbox.py` and two `test_engines` cases (2D pack wage; 4D with the worker
+    net and compost holes); off by default.
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.

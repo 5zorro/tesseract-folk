@@ -20,14 +20,15 @@ MAX_EXTRA_STAY = 256
 
 
 def build_actions(dims: int, two_eat_actions: bool = False, off: str = "", extra_stay: int = 0,
-                  eat_pack: bool = False, dig: bool = False) -> list[str]:
+                  eat_pack: bool = False, dig: bool = False, sandbox: bool = False) -> list[str]:
     """Two moves per axis (so 4 in 2D, 8 in 4D), then everything else. With
     two_eat_actions, `eat` becomes `eat_most` and `eat_need`. `off` ("a+b")
     drops optional actions and `extra_stay` adds copies of `stay` named
     `stay1`, `stay2`... that do nothing (Config.actions_off, extra_stay_actions:
     research on outputs vs training time). `eat_pack` comes last, so every
     other output keeps its index (old brains gain it as one new row); `dig`
-    (compost holes, 2026-11-26) comes after it, for the same reason."""
+    (compost holes, 2026-11-26) comes after it, for the same reason, then `sandbox`
+    (plan-occupations O5)."""
     moves = [f"move{sign}{axis}" for axis in range(dims) for sign in ("+", "-")]
     base = list(BASE_ACTIONS)
     if two_eat_actions:
@@ -40,7 +41,7 @@ def build_actions(dims: int, two_eat_actions: bool = False, off: str = "", extra
     if not 0 <= extra_stay <= MAX_EXTRA_STAY:      # a shared snapshot's config sizes the arrays
         raise ValueError(f"extra_stay_actions must be within 0-{MAX_EXTRA_STAY}, got {extra_stay}")
     return (moves + [a for a in base if a not in drop] + [f"stay{i}" for i in range(1, extra_stay + 1)]
-            + (["eat_pack"] if eat_pack else []) + (["dig"] if dig else []))
+            + (["eat_pack"] if eat_pack else []) + (["dig"] if dig else []) + (["sandbox"] if sandbox else []))
 
 
 def queue_fill(actions: list[str], queue_len: int) -> int:

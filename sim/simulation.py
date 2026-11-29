@@ -45,7 +45,7 @@ from .config import Config
 from .deity import Deity
 from .npc import (NPC, build_actions, check_memory_settings, check_queue, checked_action, clear_slot,
                   memory_net_shape, queue_fill, random_memory_net, slot_inputs, write_slot)
-from . import compost
+from . import compost, sandbox
 from .population import NPCView, Population
 from .stats import Stats
 from .world import World, diffuse_mass, wrapped_delta
@@ -56,12 +56,13 @@ N_PHASES = 5
 SOCIAL_PHASE = 2
 DIG_PHASE = 4               # after every poop of the tick (sim/compost.py)
 _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
-           "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE}
+           "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE,
+           "sandbox": DIG_PHASE}
 
 # Settings that shape arrays, actions or senses: equal within a batch.
 STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts", "worker_net",
               "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision",
-              "eat_pack_action", "compost_holes")
+              "eat_pack_action", "compost_holes", "sandbox")
 PRECISIONS = {"float64": np.float64, "float32": np.float32}
 # World arrays stacked by a batch (each World keeps a view of its row).
 WORLD_ARRAYS = ("soil", "food", "poop", "stink", "scent", "capacity", "zones", "need_distance", "profiles",
@@ -86,7 +87,7 @@ class Simulation:
         self.stats = Stats(log_every)
         self.actions = build_actions(self.cfg.dims, self.cfg.two_eat_actions, self.cfg.actions_off,
                                      self.cfg.extra_stay_actions, self.cfg.eat_pack_action,
-                                     self.cfg.compost_holes)
+                                     self.cfg.compost_holes, self.cfg.sandbox)
         self.n_actions = len(self.actions)
         self._stay = queue_fill(self.actions, self.cfg.reaction_queue)
         check_memory_settings(self.cfg)
@@ -96,6 +97,9 @@ class Simulation:
         self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
         compost.check_settings(self.cfg)
         self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
+        sandbox.check_settings(self.cfg)
+        self.tasks = sandbox.fresh_tasks(self.cfg.n_posts)   # sandbox tasks per post (O5)
+        self.sandbox_done: dict[int, int] = {}              # tasks done since last paid, by id
         self.n_inputs = self.sensor_size()
         self.n_outputs = self.n_actions + self.cfg.memory_units
         c = self.cfg
@@ -185,6 +189,7 @@ class Simulation:
         try:
             work.check_work_settings(self.cfg)
             compost.check_settings(self.cfg)
+            sandbox.check_settings(self.cfg)
         except ValueError:
             setattr(self.cfg, name, current)
             raise
@@ -829,6 +834,8 @@ class Batch:
         if self.n_posts:
             self._work()
         for s in self.sims:
+            if s.cfg.sandbox:
+                sandbox.step(s)
             if s.cfg.compost_holes:
                 compost.prune(s)
 
@@ -1069,6 +1076,17 @@ class Batch:
             out[has, 2] = ((start - self.tick) % day) / day
             out[has, 3] = (np.abs(delta).sum(axis=1) <= 1).astype(float)
             out[has, 5:] = delta / half
+        if self.sims[0].cfg.sandbox:              # O5 (structural: on in every world or none)
+            out = np.concatenate([out, np.zeros((slots.size, 2 + d))], axis=1)
+            for i, sim in enumerate(self.sims):
+                mine = np.flatnonzero(has & (wn == i))
+                if not mine.size:
+                    continue
+                post = P.post[slots[mine]]
+                out[mine, 3] = np.maximum(out[mine, 3], sandbox.in_area(sim.cfg, P.pos[slots[mine]],
+                                                                        self._post_cell[i, post]).astype(float))
+                for j, slot in zip(mine.tolist(), slots[mine].tolist()):
+                    out[j, 5 + d:] = sandbox.sense(sim, NPCView(P, slot))
         return out
 
     def _able(self, live: np.ndarray) -> np.ndarray:
@@ -1290,7 +1308,9 @@ class Batch:
             did[rest] = self._rest(order[rest], actions[rest])
         dig = phase == DIG_PHASE
         if dig.any():                 # one NPC at a time, in priority order
-            did[dig] = [compost.dig(self.sims[int(P.world[slot])], P.pos[slot]) for slot in order[dig].tolist()]
+            did[dig] = [sandbox.act(self.sims[int(P.world[slot])], NPCView(P, slot))
+                        if self.actions[int(a)] == "sandbox" else compost.dig(self.sims[int(P.world[slot])], P.pos[slot])
+                        for slot, a in zip(order[dig].tolist(), actions[dig].tolist())]
         P.moved_last[order] = moved
         busy = moved | (did & self._p("busy_resets_idle", P.world[order]))
         P.idle_streak[order] = np.where(busy, 0, P.idle_streak[order] + 1)
@@ -1723,6 +1743,9 @@ class Batch:
         start, day = self._post_start[w, post], self._p("day_length", w)
         off = (self.tick - start) % day >= self._p("shift_length", w)
         reach = np.abs(wrapped_delta(P.pos[s[k]], self._post_cell[w, post], self.size)).sum(axis=1) <= 1
+        if self.sims[0].cfg.sandbox:              # work.at_post: the occupation area counts too (O5)
+            reach |= np.array([bool(sandbox.in_area(self.sims[int(wi)].cfg, P.pos[slot], self._post_cell[wi, pi]))
+                               for wi, pi, slot in zip(w.tolist(), post.tolist(), s[k].tolist())], dtype=bool)
         pain[k] = off & reach
         for i, sim in enumerate(self.sims):
             if sim.relieved:

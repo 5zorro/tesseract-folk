@@ -27,7 +27,7 @@ from .clock import SimClock
 from .config import Config
 from . import keyed
 from . import work
-from . import compost
+from . import compost, sandbox
 from .deity import Deity
 from .npc import (NPC, build_actions, check_memory_settings, check_queue, checked_action, clear_slot,
                   memory_net_shape, queue_fill, random_memory_net, slot_inputs, write_slot)
@@ -41,7 +41,8 @@ N_PHASES = 5
 SOCIAL_PHASE = 2
 DIG_PHASE = 4               # after every poop of the tick (sim/compost.py)
 _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
-           "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE}
+           "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE,
+           "sandbox": DIG_PHASE}
 
 
 def action_phase(name: str) -> int:
@@ -60,7 +61,7 @@ class ReferenceSimulation:
         self.stats = Stats(log_every)
         self.actions = build_actions(self.cfg.dims, self.cfg.two_eat_actions, self.cfg.actions_off,
                                      self.cfg.extra_stay_actions, self.cfg.eat_pack_action,
-                                     self.cfg.compost_holes)
+                                     self.cfg.compost_holes, self.cfg.sandbox)
         self.n_actions = len(self.actions)
         self._phase = [action_phase(a) for a in self.actions]
         self._stay = queue_fill(self.actions, self.cfg.reaction_queue)
@@ -70,6 +71,9 @@ class ReferenceSimulation:
         self.world.quiet = work.quiet_mask(self.cfg, self.posts)
         compost.check_settings(self.cfg)
         self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
+        sandbox.check_settings(self.cfg)
+        self.tasks = sandbox.fresh_tasks(self.cfg.n_posts)   # sandbox tasks per post (O5)
+        self.sandbox_done: dict[int, int] = {}              # tasks done since last paid, by id
         self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
         self._act_index = {name: i for i, name in enumerate(self.actions)}
         self.n_inputs = self.sensor_size()
@@ -121,6 +125,8 @@ class ReferenceSimulation:
         self.deity.step(self.tick, self.world, self.keys, self.stats)
         if cfg.n_posts:
             self._work()
+        if cfg.sandbox:
+            sandbox.step(self)
         if cfg.compost_holes:
             compost.prune(self)
 
@@ -289,6 +295,8 @@ class ReferenceSimulation:
         if cfg.n_posts:
             # Occupations (O1): post, shift, time to the shift, reach, frazzled, direction.
             parts.append(work.sense(cfg, self.tick, npc, self.posts))
+            if cfg.sandbox:
+                parts.append(sandbox.sense(self, npc))      # O5: the open task's "smell"
         obs = np.concatenate(parts, dtype=float)
         assert obs.size == self.n_inputs, (obs.size, self.n_inputs)
         return obs
@@ -454,6 +462,8 @@ class ReferenceSimulation:
             did = self._mate(npc, index, births)
         elif name == "dig":
             did = compost.dig(self, npc.pos)
+        elif name == "sandbox":
+            did = sandbox.act(self, npc)
         elif name == "pray":
             result = self.deity.pray(npc, self.tick)
             self.stats.count({"answered": "prayers_answered", "silent": "prayers_silent",

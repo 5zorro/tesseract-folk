@@ -1,0 +1,167 @@
+"""Sandbox duties at a post (docs/plan-occupations.md slice O5; 5zorro, 2026-11-03 and
+2026-11-29): an occupation area bigger than the post's cell, with stations, and tasks
+that open at the stations on a timer while the post's shift is on. O5a builds the area,
+two stations and the first task kind, a decaying timer: a task opens at a station and
+goes away if nobody works it within `sandbox_task_ticks`.
+
+The rules (the AI-LLM's choices, recorded in the plan's O5 section):
+- **Area:** `sandbox_width` x `sandbox_depth` cells along axes 0 and 1, from the post's
+  cell upward (other axes: the post's own coordinate). With sandbox on, "at the post"
+  (wages, the walk, post pain, the within-reach sense) means within reach of the post's
+  cell or anywhere in the area (`at_post`).
+- **Stations:** two, at the area's opposite corners: the post's cell (station 0, "bottom
+  left") and the far corner (station 1, "top right").
+- **Tasks (a script picks them):** one at a time per post, only on shift. A task opens at
+  the first shift tick, then `sandbox_gap` ticks after the last one ended; stations
+  alternate (the post's tasks so far, mod 2). A task is open for `sandbox_task_ticks`
+  ticks, its opening tick included.
+- **The action:** `sandbox` (a new output after `dig`). It works the open task when the NPC
+  holds that post and stands on the task's station; the first such NPC in the tick's
+  priority order gets it (first come, first served). It resolves with `dig`, after every
+  other action. Anything else is refused (counted).
+- **Pay:** each task done adds `sandbox_wage` to the worker's next wage payment (the meal
+  breaks or the shift's end, graded wage rules "meal" and "pack"), out of the soil like the
+  wage itself (rule 1).
+- **Senses ("smell"):** with sandbox on, the work senses gain 2 + dims: a task is open at my
+  post, its time left (/ sandbox_task_ticks), and the direction to its station (/ half the
+  world, like the post's direction). All zero without a post or an open task.
+
+State per world, shared by both engines through these helpers: `sim.tasks` (per post:
+open station or -1, last open tick, next opening tick, tasks opened so far) and
+`sim.sandbox_done` ({NPC id: tasks done since its last payment}).
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from .world import wrapped_delta
+
+SANDBOX_COUNTERS = ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_refused")
+N_STATIONS = 2
+
+
+def check_settings(cfg) -> None:
+    for name in ("sandbox_width", "sandbox_depth", "sandbox_task_ticks", "sandbox_gap"):
+        v = getattr(cfg, name)
+        if int(v) != v or v < (0 if name == "sandbox_gap" else 1):
+            raise ValueError(f"{name} must be a whole number >= {0 if name == 'sandbox_gap' else 1}, got {v!r}")
+    if not (math.isfinite(cfg.sandbox_wage) and cfg.sandbox_wage >= 0):
+        raise ValueError(f"sandbox_wage must be a number >= 0, got {cfg.sandbox_wage!r}")
+    if not cfg.sandbox:
+        return
+    if not cfg.n_posts:
+        raise ValueError("sandbox needs posts (n_posts > 0)")
+    if cfg.dims < 2:
+        raise ValueError("sandbox needs dims >= 2 (the area spans axes 0 and 1)")
+    if cfg.sandbox_width * cfg.sandbox_depth < 2:
+        raise ValueError("sandbox needs an area of at least 2 cells (two stations)")
+    if max(cfg.sandbox_width, cfg.sandbox_depth) > cfg.size // 2:
+        raise ValueError("sandbox area is wider than half the world")
+    if cfg.wage_rule not in ("meal", "pack"):
+        raise ValueError("sandbox pays with the graded wage: wage_rule must be meal or pack")
+
+
+def inputs(cfg) -> int:
+    """Senses sandbox adds to the work senses (see the module docstring)."""
+    return 2 + cfg.dims if cfg.sandbox else 0
+
+
+def station_cell(cfg, post_cell, k: int) -> tuple:
+    """Station k's cell for a post at `post_cell` (0: the post's cell, 1: the far corner)."""
+    cell = [int(v) for v in post_cell]
+    if k:
+        cell[0] = (cell[0] + cfg.sandbox_width - 1) % cfg.size
+        cell[1] = (cell[1] + cfg.sandbox_depth - 1) % cfg.size
+    return tuple(cell)
+
+
+def in_area(cfg, pos, post_cell) -> np.ndarray:
+    """Whether pos (one cell, or rows of cells) lies in the area of the post at post_cell
+    (rows too). Works on one cell or on arrays (both engines use it)."""
+    d = wrapped_delta(np.asarray(post_cell), np.asarray(pos), cfg.size)   # pos minus the post, wrapped
+    inside = (d[..., 0] >= 0) & (d[..., 0] < cfg.sandbox_width) & (d[..., 1] >= 0) & (d[..., 1] < cfg.sandbox_depth)
+    if d.shape[-1] > 2:
+        inside &= np.all(d[..., 2:] == 0, axis=-1)
+    return inside
+
+
+def fresh_tasks(n_posts: int) -> list[list[int]]:
+    """Per post: [open station or -1, tick it opened, next opening tick, tasks opened]."""
+    return [[-1, 0, 0, 0] for _ in range(n_posts)]
+
+
+def step(sim) -> None:
+    """At the start of a tick, after the workers are tended: per post, close a task whose
+    time is up, then open one if the shift is on and its gap has passed. Off shift no
+    task is open, and the next one opens at the shift's first tick."""
+    cfg = sim.cfg
+    for k, (cell, start) in enumerate(sim.posts):
+        t = sim.tasks[k]
+        if (sim.tick - start) % cfg.day_length >= cfg.shift_length:
+            t[0], t[2] = -1, 0
+            continue
+        if t[0] >= 0 and sim.tick >= t[1] + cfg.sandbox_task_ticks:
+            t[0], t[2] = -1, sim.tick + cfg.sandbox_gap
+            sim.stats.count("sandbox_expired")
+        if t[0] < 0 and sim.tick >= t[2]:
+            t[0], t[1] = t[3] % N_STATIONS, sim.tick
+            t[3] += 1
+            sim.stats.count("sandbox_opened")
+
+
+def act(sim, npc) -> bool:
+    """The sandbox action: work the open task of the NPC's post from its station."""
+    if npc.post < 0:
+        sim.stats.count("sandbox_refused")
+        return False
+    t = sim.tasks[int(npc.post)]
+    if t[0] < 0 or tuple(int(v) for v in npc.pos) != station_cell(sim.cfg, sim.posts[int(npc.post)][0], t[0]):
+        sim.stats.count("sandbox_refused")
+        return False
+    t[0], t[2] = -1, sim.tick + 1 + sim.cfg.sandbox_gap
+    sim.sandbox_done[int(npc.id)] = sim.sandbox_done.get(int(npc.id), 0) + 1
+    sim.stats.count("sandbox_done")
+    return True
+
+
+def bonus(sim, npc) -> float:
+    """The sandbox wage owed to a worker now (its tasks done since its last payment),
+    cleared: the caller pays it with the wage."""
+    if not sim.cfg.sandbox:
+        return 0.0
+    return sim.cfg.sandbox_wage * sim.sandbox_done.pop(int(npc.id), 0)
+
+
+def sense(sim, npc) -> np.ndarray:
+    """One NPC's sandbox senses (see inputs)."""
+    cfg = sim.cfg
+    out = np.zeros(2 + cfg.dims)
+    if npc.post < 0:
+        return out
+    t = sim.tasks[int(npc.post)]
+    if t[0] < 0:
+        return out
+    cell = station_cell(cfg, sim.posts[int(npc.post)][0], t[0])
+    out[0] = 1.0
+    out[1] = (t[1] + cfg.sandbox_task_ticks - sim.tick) / cfg.sandbox_task_ticks
+    out[2:] = wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
+    return out
+
+
+def to_state(sim) -> dict:
+    return {"tasks": [list(t) for t in sim.tasks],
+            "done": [[k, v] for k, v in sorted(sim.sandbox_done.items())]}
+
+
+def from_state(sim, state: dict | None) -> None:
+    sim.tasks = fresh_tasks(sim.cfg.n_posts)
+    sim.sandbox_done = {}
+    if not state:
+        return
+    tasks = [[int(v) for v in t] for t in state.get("tasks", [])]
+    if len(tasks) != sim.cfg.n_posts or any(len(t) != 4 or t[0] < -1 or t[0] >= N_STATIONS for t in tasks):
+        raise ValueError("sandbox state doesn't fit this world's posts")
+    sim.tasks = tasks
+    sim.sandbox_done = {int(k): int(v) for k, v in state.get("done", [])}

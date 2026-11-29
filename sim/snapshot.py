@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import sandbox
 from .clock import SimClock
 from .config import Config
 from .npc import NPC
@@ -39,6 +40,7 @@ LEGACY = {
     "two_eat_actions": False,             # 2026-11-05; old brains have one eat output
     "eat_pack_action": False,             # 2026-11-20; off by default too
     "compost_holes": False,               # 2026-11-26; off by default too
+    "sandbox": False,                     # 2026-11-29 (O5a); off by default too
     "dole_satiation": 1.0,                # 2026-11-26: saved before the gate, the old rule
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06
@@ -77,6 +79,7 @@ def save_snapshot(sim: Simulation, path: str | Path) -> Path:
         "config": sim.cfg.to_dict(),
         "tick": sim.tick,
         "holes": [[*cell, end] for cell, end in sorted(sim.holes.items())],
+        "sandbox": sandbox.to_state(sim) if sim.cfg.sandbox else None,
         "next_id": sim.next_id,
         "shrines": [list(s) for s in sim.world.shrines],
         "clock": sim.clock.to_dict(),
@@ -124,6 +127,7 @@ def load_snapshot(path: str | Path, log_every: int = 100) -> Simulation:
     sim.world_changed()
     sim.tick = state["tick"]
     sim.holes = {tuple(h[:-1]): h[-1] for h in state.get("holes", [])}   # open compost holes
+    sandbox.from_state(sim, state.get("sandbox"))                          # sandbox tasks (O5)
     sim.next_id = state["next_id"]
     sim.clock = SimClock.from_dict(state["clock"])
     sim.deity.load_dict(state["deity"])

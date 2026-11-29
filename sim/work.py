@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import keyed
+from . import keyed, sandbox
 from .world import wrapped_delta
 
 # Counts, except work_unpaid and work_dole, which add up mass.
@@ -41,8 +41,9 @@ POST_LAYOUTS = ("random", "ring")
 def work_inputs(cfg) -> int:
     """Senses for Config.n_posts: has a post, on shift, time until the next
     shift starts (/ day), within reach, frazzled (/ frazzled_ticks), and the
-    direction to the post (dims)."""
-    return 5 + cfg.dims if cfg.n_posts else 0
+    direction to the post (dims); with Config.sandbox, the sandbox senses after them
+    (sim/sandbox.py)."""
+    return 5 + cfg.dims + sandbox.inputs(cfg) if cfg.n_posts else 0
 
 
 MAX_MEAL_BITES = 10_000   # work.meal eats one bite per loop step
@@ -60,7 +61,7 @@ def in_pain(cfg, tick: int, npc, posts, relieved) -> bool:
     if cfg.post_pain <= 0 or npc.post < 0 or npc.to_outhouse or int(npc.id) in relieved:
         return False
     cell, start = posts[npc.post]
-    return (tick - start) % cfg.day_length >= cfg.shift_length and within_reach(npc.pos, cell, cfg.size)
+    return (tick - start) % cfg.day_length >= cfg.shift_length and at_post(cfg, npc.pos, cell)
 
 
 def check_work_settings(cfg) -> None:
@@ -223,6 +224,12 @@ def within_reach(pos, post, size: int) -> bool:
     return int(np.abs(wrapped_delta(pos, post, size)).sum()) <= 1
 
 
+def at_post(cfg, pos, post) -> bool:
+    """Within reach of the post's cell, or, with Config.sandbox, anywhere in its
+    occupation area (sim/sandbox.py)."""
+    return within_reach(pos, post, cfg.size) or bool(cfg.sandbox and sandbox.in_area(cfg, pos, post))
+
+
 def walk_action(action_index: dict, pos, post, size: int) -> int:
     """One step of the fallback walk: along the axis with the farthest to go
     (the lowest such axis on a tie), toward the post."""
@@ -252,7 +259,7 @@ def sense(cfg, tick: int, npc, posts) -> np.ndarray:
         out[0] = 1.0
         out[1] = 1.0 if (tick - start) % cfg.day_length < cfg.shift_length else 0.0
         out[2] = ((start - tick) % cfg.day_length) / cfg.day_length
-        out[3] = 1.0 if np.abs(delta).sum() <= 1 else 0.0
+        out[3] = 1.0 if at_post(cfg, npc.pos, cell) else 0.0
         out[5:] = delta / (cfg.size / 2)
     return out
 
@@ -282,13 +289,14 @@ def tend(sim, npc, posts) -> None:
     cell, start = posts[npc.post]
     offset = (sim.tick - start) % cfg.day_length
     on = offset < cfg.shift_length
-    reach = within_reach(npc.pos, cell, cfg.size)
+    reach = at_post(cfg, npc.pos, cell)
     if offset == cfg.shift_length:                # the first tick off shift
         if cfg.wage > 0:
             if cfg.wage_rule in ("meal", "pack"):
-                if npc.shift_ticks:
+                extra = sandbox.bonus(sim, npc)          # tasks done (O5); 0 with sandbox off
+                if npc.shift_ticks or extra:
                     # never more than the full wage (a stored count can't claim more)
-                    paid = cfg.wage * min(npc.shift_ticks, cfg.shift_length) / cfg.shift_length
+                    paid = cfg.wage * min(npc.shift_ticks, cfg.shift_length) / cfg.shift_length + extra
                     (meal if cfg.wage_rule == "meal" else pack)(sim, npc, paid)
             elif npc.shift_clean:
                 pay(sim, npc)
@@ -301,8 +309,9 @@ def tend(sim, npc, posts) -> None:
     npc.employed = True                  # its first occupation tick ends the unemployment wage
     sim.stats.count("work_shift_ticks")
     if cfg.wage_rule in ("meal", "pack") and cfg.meal_breaks > 1 and offset in meal_offsets(cfg):
-        if npc.shift_ticks and cfg.wage > 0:          # a meal break: pay the ticks so far
-            (meal if cfg.wage_rule == "meal" else pack)(sim, npc, cfg.wage * npc.shift_ticks / cfg.shift_length)
+        extra = sandbox.bonus(sim, npc) if cfg.wage > 0 else 0.0   # tasks done so far (O5)
+        if (npc.shift_ticks or extra) and cfg.wage > 0:   # a meal break: pay the ticks so far
+            (meal if cfg.wage_rule == "meal" else pack)(sim, npc, cfg.wage * npc.shift_ticks / cfg.shift_length + extra)
         npc.shift_ticks = 0
     if offset == 0:
         npc.on_post = npc.shift_clean = reach

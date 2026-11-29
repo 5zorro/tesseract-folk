@@ -102,6 +102,15 @@ CASES = {
                                             workers_per_post=0, outhouses=True, metabolism_rate=0.02,
                                             wage_rule="pack", wage=1.0, carry_body_ratio=0.8, post_pain=0.05,
                                             day_length=30, shift_length=10),
+    "sandbox (O5a), pack wage": dict(n_posts=2, workers_per_post=0, forced_share=0.3, wage_rule="pack", wage=1.5,
+                                     eat_pack_action=True, meal_breaks=3, day_length=40, shift_length=15,
+                                     sandbox=True, sandbox_task_ticks=6, sandbox_gap=1, sandbox_wage=0.5,
+                                     post_pain=0.02, reaction_queue=2),
+    "sandbox, worker net, 4d": dict(dims=4, size=5, food_growth_rate=0.005, old_age=120, n_posts=1,
+                                    workers_per_post=0, wage_rule="meal", wage=1.0, meal_breaks=2, day_length=30,
+                                    shift_length=12, sandbox=True, sandbox_width=2, sandbox_depth=2,
+                                    sandbox_task_ticks=5, sandbox_gap=0, sandbox_wage=0.4, worker_net=True,
+                                    worker_lead_ticks=3, compost_holes=True, compost_hole_ticks=25),
     "trials, absolute": dict(hall_of_fame_trials=1, hall_of_fame_trial_passes=1,
                              hall_of_fame_trial_max_collapses=1, hall_of_fame_trial_parents=1),
 }
@@ -119,6 +128,7 @@ def snapshot(sim) -> dict:
         "gen_lifetime": dict(sim.stats.generation_lifetime),
         "gen_collapses": dict(sim.stats.generation_collapses),
         "holes": dict(sim.holes),
+        "tasks": [list(t) for t in sim.tasks], "sandbox_done": dict(sim.sandbox_done),
     }
 
 
@@ -147,7 +157,7 @@ def test_engines_agree_exactly(case):
         "the case should exercise births and deaths"
 
 
-@pytest.mark.parametrize("case", [None, "worker net (O3)"])   # worker_ticks counted alike (review 2026-11-28)
+@pytest.mark.parametrize("case", [None, "worker net (O3)", "sandbox (O5a), pack wage"])   # worker_ticks counted alike (review 2026-11-28)
 def test_engines_agree_with_controllers(case):
     cfg = Config(**{**BUSY, **(CASES[case] if case else {})})
     ref, arr = ReferenceSimulation(cfg, log_every=50), Simulation(cfg, log_every=50)

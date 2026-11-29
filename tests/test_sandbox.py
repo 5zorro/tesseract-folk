@@ -1,0 +1,166 @@
+"""Sandbox duties (plan-occupations O5a; sim/sandbox.py): an occupation area with two
+stations, decaying-timer tasks a script opens on shift, the `sandbox` action that works
+them, and the wage it adds. Both engines, 2D and 4D."""
+import numpy as np
+import pytest
+
+from sim import Config, Simulation
+from sim import sandbox
+from sim.brain import Brain
+from sim.nursery import add_new_outputs
+from sim.reference import ReferenceSimulation
+from sim.snapshot import load_snapshot, save_snapshot
+from sim.work import work_inputs
+
+ENGINES = [Simulation, ReferenceSimulation]
+BASE = dict(size=12, initial_npcs=1, min_population=0, seed=5, n_posts=1, adult_age=0, workers_per_post=0,
+            day_length=40, shift_length=15, forced_share=0.0, walk_to_shift=False, wage_rule="pack", wage=1.5,
+            meal_breaks=1, eat_pack_action=True, carry_capacity=10.0, sandbox=True, sandbox_task_ticks=4,
+            sandbox_gap=2, sandbox_wage=0.5)
+
+
+class Do:
+    def __init__(self, name):
+        self.name = name
+
+    def decide(self, sim, npc, obs):
+        return sim.actions.index(self.name)
+
+
+def counted(sim, name):
+    return sum(h.get(name, 0) for h in sim.stats.history) + sim.stats.window.get(name, 0)
+
+
+def setup(engine, **extra):
+    sim = engine(Config(**{**BASE, **extra}))
+    npc = sim.npcs[0]
+    npc.pos = tuple(sim.posts[0][0])
+    return sim, npc
+
+
+def act(sim, npc, name):
+    sim.overrides = {npc.id: Do(name)}
+    sim.step()
+
+
+def test_off_by_default():
+    plain = Simulation(Config(size=8, initial_npcs=1, n_posts=1))
+    assert "sandbox" not in plain.actions
+    on = Simulation(Config(**{**BASE, "compost_holes": True}))
+    assert on.actions[-3:] == ["eat_pack", "dig", "sandbox"]
+    assert work_inputs(on.cfg) == work_inputs(plain.cfg) + 2 + on.cfg.dims
+    assert on.n_inputs == Simulation(Config(**{**BASE, "compost_holes": True, "sandbox": False})).n_inputs + 4
+
+
+@pytest.mark.parametrize("bad, match", [(dict(n_posts=0), "needs posts"), (dict(dims=1, size=12), "dims >= 2"),
+                                        (dict(wage_rule="clean"), "wage_rule"),
+                                        (dict(sandbox_width=1, sandbox_depth=1), "at least 2 cells"),
+                                        (dict(sandbox_task_ticks=0), "sandbox_task_ticks"),
+                                        (dict(sandbox_wage=-1.0), "sandbox_wage"),
+                                        (dict(size=5, dims=4, sandbox_depth=3), "wider than half")])
+def test_settings_are_checked(bad, match):
+    with pytest.raises(ValueError, match=match):
+        Simulation(Config(**{**BASE, **bad}))
+
+
+def test_area_and_stations_2d_and_4d():
+    cfg = Config(**BASE)
+    post = (11, 0)
+    assert sandbox.station_cell(cfg, post, 0) == post
+    assert sandbox.station_cell(cfg, post, 1) == (0, 2)             # wraps on axis 0
+    assert sandbox.in_area(cfg, (0, 2), post) and sandbox.in_area(cfg, (11, 1), post)
+    assert not sandbox.in_area(cfg, (10, 0), post) and not sandbox.in_area(cfg, (11, 3), post)
+    rows = sandbox.in_area(cfg, np.array([[0, 2], [1, 2]]), np.array([post, post]))
+    assert rows.tolist() == [True, False]
+    cfg4 = Config(**{**BASE, "dims": 4, "size": 8})
+    p4 = (1, 1, 1, 1)
+    assert sandbox.station_cell(cfg4, p4, 1) == (2, 3, 1, 1)
+    assert sandbox.in_area(cfg4, (2, 3, 1, 1), p4) and not sandbox.in_area(cfg4, (2, 3, 1, 2), p4)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_tasks_open_expire_and_alternate(engine):
+    sim, npc = setup(engine)
+    act(sim, npc, "stay")                          # tick 1: the shift's first tick (tick 0 never runs)
+    assert sim.tasks[0][:2] == [0, 1] and counted(sim, "sandbox_opened") == 1
+    for _ in range(3):
+        act(sim, npc, "stay")                      # ticks 2-4: still open (4 ticks with tick 1)
+    assert sim.tasks[0][0] == 0
+    act(sim, npc, "stay")                          # tick 5: expired; the gap is 2 ticks
+    assert sim.tasks[0][0] == -1 and counted(sim, "sandbox_expired") == 1
+    act(sim, npc, "stay")
+    act(sim, npc, "stay")                          # tick 7: the next one, at station 1
+    assert sim.tasks[0][:2] == [1, 7] and counted(sim, "sandbox_opened") == 2
+    while sim.tick < 15:
+        act(sim, npc, "stay")                      # tick 15 is off shift: nothing open
+    assert sim.tasks[0][0] == -1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_working_a_task_pays_with_the_wage_and_conserves_mass(engine):
+    sim, npc = setup(engine)
+    twin, other = setup(engine, sandbox_wage=0.0)
+    for s, n in ((sim, npc), (twin, other)):
+        act(s, n, "stay")
+        act(s, n, "sandbox")                       # on station 0 with its task open
+    assert counted(sim, "sandbox_done") == 1 and sim.sandbox_done == {npc.id: 1}
+    assert sim.tasks[0][0] == -1 and sim.tasks[0][2] == 2 + 1 + 2   # the gap starts the next tick
+    act(sim, npc, "sandbox")                       # nothing open: refused
+    assert counted(sim, "sandbox_refused") == 1
+    total = sim.total_mass()
+    while sim.tick < 16:                           # tick 16: paid for the shift (15 ticks)
+        act(sim, npc, "stay")
+        act(twin, other, "stay")
+    assert abs(sim.total_mass() - total) < 1e-9
+    assert sim.sandbox_done == {}
+    assert float(npc.inventory.sum()) == pytest.approx(float(other.inventory.sum()) + 0.5, abs=1e-6)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_far_station_is_at_the_post_and_its_task_needs_standing_on_it(engine):
+    sim, npc = setup(engine)
+    act(sim, npc, "stay")
+    act(sim, npc, "stay")
+    far = sandbox.station_cell(sim.cfg, sim.posts[0][0], 1)
+    npc.pos = far                                  # 1 + 2 steps from the post's cell: not within reach
+    for _ in range(5):
+        act(sim, npc, "stay")                      # the station-0 task expires at tick 5
+    assert counted(sim, "work_post_ticks") == 7    # every shift tick so far counted at the post
+    assert sim.tasks[0][:2] == [1, 7]              # station 1's task, opened at tick 7
+    act(sim, npc, "sandbox")                       # tick 8: worked from station 1
+    assert counted(sim, "sandbox_done") == 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_senses_point_to_the_open_task(engine):
+    sim, npc = setup(engine)
+    act(sim, npc, "stay")
+    s = sandbox.sense(sim, npc)
+    assert s[0] == 1.0 and s[1] == pytest.approx((1 + 4 - 1) / 4) and np.all(s[2:] == 0)   # standing on it
+    npc.pos = (int(npc.pos[0]) + 3) % 12, int(npc.pos[1])
+    s = sandbox.sense(sim, npc)
+    assert s[2:].tolist() == [-3 / 6, 0.0]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_snapshot_resumes_with_a_task_open(engine, tmp_path):
+    if engine is ReferenceSimulation:
+        pytest.skip("snapshots save the array engine")
+    sim, npc = setup(engine, initial_npcs=6, min_population=4, seed=9)
+    sim.run(30)
+    sim.sandbox_done[sim.npcs[0].id] = 2
+    save_snapshot(sim, tmp_path / "s")
+    back = load_snapshot(tmp_path / "s")
+    assert back.tasks == sim.tasks and back.sandbox_done == sim.sandbox_done
+    sim.run(60)
+    back.run(60)
+    assert back.tasks == sim.tasks and back.sandbox_done == sim.sandbox_done
+    assert sorted(n.to_dict()["body"] for n in back.npcs) == sorted(n.to_dict()["body"] for n in sim.npcs)
+
+
+def test_a_brain_from_before_gains_the_sandbox_output():
+    off = Simulation(Config(**{**BASE, "sandbox": False}))
+    on = Simulation(Config(**BASE))
+    old = Brain.random(off.n_inputs, 6, off.brain_spec()[2], np.random.default_rng(1))
+    new = add_new_outputs(old, on)
+    assert new.n_out == on.brain_spec()[2] and np.all(new.w2[on.actions.index("sandbox")] == 0)

@@ -336,6 +336,18 @@ class Config:
     compost_holes: bool = False
     compost_city_radius: float = 4.0
     compost_hole_ticks: int = 300
+    # Sandbox duties (plan-occupations O5, 5zorro 2026-11-29; sim/sandbox.py): an
+    # occupation area of sandbox_width x sandbox_depth cells (axes 0 and 1) from each
+    # post's cell, two stations at its corners, one task at a time on shift that a
+    # script opens at alternating stations and that expires after sandbox_task_ticks;
+    # the `sandbox` output (after dig) works it from its station, for sandbox_wage
+    # more in the next wage payment. Off by default. Settings: the AI-LLM's (O5a).
+    sandbox: bool = False
+    sandbox_width: int = 2
+    sandbox_depth: int = 3
+    sandbox_task_ticks: int = 20
+    sandbox_gap: int = 5
+    sandbox_wage: float = 0.0
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

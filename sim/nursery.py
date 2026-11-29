@@ -22,7 +22,7 @@ from .work import work_inputs
 # Outputs added after the base actions, newest last (eat_pack 2026-11-20, dig
 # 2026-11-26): a brain from before them gains each missing one as a row with
 # zero weights and the low new_output_bias.
-TRAILING_ACTIONS = ("eat_pack", "dig")
+TRAILING_ACTIONS = ("eat_pack", "dig", "sandbox")
 
 
 def queue_start(sim) -> int:
