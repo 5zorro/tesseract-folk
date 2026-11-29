@@ -101,6 +101,10 @@ decides whether lateness should cost more.
     attend more than one brain in rung C's loop (round 3: 2D 0.61 vs 0.48, 4D 0.66 vs 0.52, fed no
     lower), mostly because the frozen forager keeps the start pool's attending, which one-brain
     nurseries erode (plan-occupations slice O3, "O3b").
+  - Z (third leg, 5zorro's zero-food test: mutation 120 -> 30, hunger laddered up): in 2D attendance
+    0.22 -> 0.73, and its pool beats the fixed-hunger loop's best at the hard end (0.82 vs 0.67,
+    collapses 0.07 vs 1.69); 4D lost to fixed hunger (0.33 vs 0.57). The 4D follow-up is 5zorro's call
+    (plan-occupations "Item Z").
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**

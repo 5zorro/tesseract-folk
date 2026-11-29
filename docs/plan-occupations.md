@@ -3367,6 +3367,13 @@ recorded here.
     - **Prediction check:** 2D held; 4D missed on round-5 attendance and the hard-end race; the
       collapse correlation missed for the brains arm in both dims. The relay consulted the
       neuroevolution expert before a last 4D attempt (private predictions log, "item Z3").
+    - **Why 4D lost, one cause ruled out:** the expert's mechanism (120 mutations spread the kept
+      pool past 4D's crossover break, research-tuning "A crossover child breaks") doesn't hold.
+      Mean pairwise distance of the brains arm's kept pools (`scripts/pool_distance.py`), rounds
+      0-5: Z3 4D 0.50, 0.65, 0.62, 0.50, 0.21, 0.29; fixed-hunger loop 4D 0.54, 0.62, 0.47, 0.37;
+      Z3 2D 0.99, 0.94, 0.79, 0.63, 0.63, 0.30 (2D thrived at the widest spread). Left: no collapse
+      pressure in 4D's easy rounds. Either last attempt changes part of 5zorro's design for 4D,
+      so the choice is 5zorro's (relay Shelf, private).
 
 ## Rules this touches
 Both engines (rule 7), fingerprints unchanged with `n_posts = 0`, mass
