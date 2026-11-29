@@ -753,6 +753,18 @@ relationships here."
   (1D, 2D L>=24, 3D L>=13) never turn negative. The steady-stink reading (K ~ threshold x
   decay) mostly holds: halving the threshold lands within one bin of halving the decay in
   3D L=10 and 4D L=4-7, but not in 4D L=8 (0.056-0.18 vs 0.010-0.032) or 3D L=8.
+- **Would compost holes raise K if used? Barely (measured 2026-11-28, `runs/relay-I/`;
+  `scripts/probe_digger.py`, a hand-built digger over the brains: a brain's poop becomes dig,
+  then poop; 97% of poops buried in its smoke world; same curve design, 3D and 4D,
+  `compost_holes=true`).** K, control (the brains' own digs) -> digger: 3D L=8 0.032-0.10 ->
+  0.056-0.18, 3D L=10 0.056-0.18 (same), 4D L=4 0.056-0.18 -> 0.018-0.056 (down), 4D L=5
+  0.056-0.18 -> 0.10-0.32, 4D L=6 0.003-0.010 (holes-off 0.10-0.32) -> 0.18-0.56, 4D L=7
+  0.10-0.32 -> 0.18-0.56: at most ~1 bin, against 4-6 bins for decay 0.2. Mean population
+  does rise (4D L=7 160 -> 520, 3D L=10 21 -> 35; collapses per life down 2-4x), but stink
+  still causes 54-100% of deaths. Hypothesis (model-generated, untested): the stink left
+  comes from poop the digger never touches, the accidents and the dead (`sim/compost.py`:
+  both "still drop poop"), so deaths feed stink that feeds deaths. Test: count poop mass by
+  source (poop action, accident, death) in the digger worlds.
 - **Stink decay and idle hunger (measured, `runs/queue-o2/summary.txt`, same design).**
   Stink decay is the strongest lever measured: from 0.0125 to 0.2, 2D L=16 30 -> 130,
   3D L=8 30 -> 259 (e 1.51), 3D L=10 30 -> 280, 4D L=6 35 -> 349, 4D L=7 52 -> 460
