@@ -109,8 +109,9 @@ decides whether lateness should cost more.
     off changes neither fed nor collapses, so D3's rise wasn't selected for burying's own payoff, and
     the zero-food potty rounds were skipped (plan-occupations "Potty rounds"). Z4: 120 mutations a child
     cost 4D attending only 0.007 more than 30; Z3's 4D easy rounds left the nurseries' hall of fame
-    nearly blind (no collapses to rank by), so 4D's last attempt, Z5, ladders hunger from x0.7
-    ("Item Z"). O3c: an NPC assembled from an M2 forager and Z3's 2D worker nets attends and feeds
+    nearly blind (no collapses to rank by), so 4D's last attempt, Z5, laddered hunger from x0.7:
+    it worked (0.12 -> 0.77; at x1.0 its pool `snapshots/z5-best-4d` attends 0.82 vs the fixed
+    loop's best 0.64), so 4D's easy end needs a few collapses ("Item Z"). O3c: an NPC assembled from an M2 forager and Z3's 2D worker nets attends and feeds
     better than either half alone, below O3b's pool trained in that world (slice O3). O5a: sandbox
     duties built (`sim/sandbox.py`, both engines, off by default; the AI-LLM's choices in slice O5).
 - Predictions and HIT/MISS: the private predictions log.

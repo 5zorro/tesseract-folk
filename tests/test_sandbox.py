@@ -164,3 +164,64 @@ def test_a_brain_from_before_gains_the_sandbox_output():
     old = Brain.random(off.n_inputs, 6, off.brain_spec()[2], np.random.default_rng(1))
     new = add_new_outputs(old, on)
     assert new.n_out == on.brain_spec()[2] and np.all(new.w2[on.actions.index("sandbox")] == 0)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_sandbox_senses_end_the_work_senses(engine):
+    sim, npc = setup(engine)
+    act(sim, npc, "stay")
+    npc.pos = (int(npc.pos[0]) + 1) % 12, int(npc.pos[1]) + 2
+    work = Simulation(Config(**BASE)).sense_layout()["work"]
+    obs = sim.sense(npc, sim._spatial_index())
+    assert np.array_equal(obs[work][-4:], sandbox.sense(sim, npc)) and obs[work][-4] == 1.0
+
+
+@pytest.mark.parametrize("extra", [{}, dict(reaction_queue=2), dict(worker_net=True)])
+def test_a_posts_pool_without_sandbox_seeds_a_sandbox_world(extra):
+    from sim.nursery import seed_brains
+    old = Simulation(Config(**{**BASE, **extra, "sandbox": False, "initial_npcs": 4}))
+    pool = [{"brain": n.brain, "fitness": 0.0, "generation": 0} for n in old.npcs]
+    new = Simulation(Config(**{**BASE, **extra, "initial_npcs": 4}))
+    seed_brains(new, pool)
+    brain = new.npcs[0].brain
+    assert brain.n_in == new.n_inputs and brain.n_out == new.brain_spec()[2]
+    assert np.all(brain.w1[:, -4:] == 0)              # the sandbox senses come in at zero weight
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_bonus_pays_at_wage_zero(engine):
+    sim, npc = setup(engine, wage=0.0)
+    act(sim, npc, "stay")
+    act(sim, npc, "sandbox")
+    total = sim.total_mass()
+    while sim.tick < 16:
+        act(sim, npc, "stay")
+    assert sim.sandbox_done == {} and float(npc.inventory.sum()) == pytest.approx(0.5, abs=1e-6)
+    assert abs(sim.total_mass() - total) < 1e-9
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_task_open_at_the_shifts_end_is_counted_unfinished(engine):
+    sim, npc = setup(engine, sandbox_task_ticks=30)
+    while sim.tick < 15:
+        act(sim, npc, "stay")
+    assert counted(sim, "sandbox_unfinished") == 1 and counted(sim, "sandbox_opened") == 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_tallies_of_the_dead_are_dropped(engine):
+    sim, npc = setup(engine)
+    sim.sandbox_done[10_000] = 3                      # nobody alive has this id
+    while sim.tick < 40:
+        act(sim, npc, "stay")
+    assert 10_000 not in sim.sandbox_done
+
+
+@pytest.mark.parametrize("state, match", [({"tasks": [[0, 1, 2]], "done": []}, "doesn't fit"),
+                                          ({"tasks": [[-1, 0, 0, 0]], "done": [[1, -1]]}, "tallies"),
+                                          ({"tasks": [[-1, 0, 0, 0]], "done": [[1]]}, "malformed"),
+                                          ({"tasks": [[2, 0, 0, 0]], "done": []}, "doesn't fit")])
+def test_a_bad_sandbox_state_is_refused(state, match):
+    sim, _ = setup(Simulation)
+    with pytest.raises(ValueError, match=match):
+        sandbox.from_state(sim, state)

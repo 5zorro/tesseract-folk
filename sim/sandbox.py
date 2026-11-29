@@ -38,8 +38,13 @@ import numpy as np
 
 from .world import wrapped_delta
 
-SANDBOX_COUNTERS = ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_refused")
+# sandbox_unfinished: still open when the shift ended (so opened = done + expired + unfinished,
+# plus one if a task is open now)
+SANDBOX_COUNTERS = ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_unfinished", "sandbox_refused")
 N_STATIONS = 2
+# A post's task record (sim.tasks[post]) is a list of four whole numbers, indexed by:
+STATION, OPENED, NEXT, COUNT = range(4)   # open station (-1: none), tick it opened, next opening tick, opened so far
+MAX_TALLY = 10_000   # tasks one NPC may be owed pay for in a loaded snapshot (far above any real shift)
 
 
 def check_settings(cfg) -> None:
@@ -88,7 +93,7 @@ def in_area(cfg, pos, post_cell) -> np.ndarray:
 
 
 def fresh_tasks(n_posts: int) -> list[list[int]]:
-    """Per post: [open station or -1, tick it opened, next opening tick, tasks opened]."""
+    """Per post: a task record (STATION, OPENED, NEXT, COUNT)."""
     return [[-1, 0, 0, 0] for _ in range(n_posts)]
 
 
@@ -97,17 +102,23 @@ def step(sim) -> None:
     time is up, then open one if the shift is on and its gap has passed. Off shift no
     task is open, and the next one opens at the shift's first tick."""
     cfg = sim.cfg
+    if sim.tick % cfg.day_length == 0 and sim.sandbox_done:
+        # once a day: drop the tallies of NPCs that died before being paid (they'd pile up)
+        alive = {int(n.id) for n in sim.npcs if n.alive}
+        sim.sandbox_done = {k: v for k, v in sim.sandbox_done.items() if k in alive}
     for k, (cell, start) in enumerate(sim.posts):
         t = sim.tasks[k]
         if (sim.tick - start) % cfg.day_length >= cfg.shift_length:
-            t[0], t[2] = -1, 0
+            if t[STATION] >= 0:
+                sim.stats.count("sandbox_unfinished")
+            t[STATION], t[NEXT] = -1, 0
             continue
-        if t[0] >= 0 and sim.tick >= t[1] + cfg.sandbox_task_ticks:
-            t[0], t[2] = -1, sim.tick + cfg.sandbox_gap
+        if t[STATION] >= 0 and sim.tick >= t[OPENED] + cfg.sandbox_task_ticks:
+            t[STATION], t[NEXT] = -1, sim.tick + cfg.sandbox_gap
             sim.stats.count("sandbox_expired")
-        if t[0] < 0 and sim.tick >= t[2]:
-            t[0], t[1] = t[3] % N_STATIONS, sim.tick
-            t[3] += 1
+        if t[STATION] < 0 and sim.tick >= t[NEXT]:
+            t[STATION], t[OPENED] = t[COUNT] % N_STATIONS, sim.tick
+            t[COUNT] += 1
             sim.stats.count("sandbox_opened")
 
 
@@ -117,10 +128,11 @@ def act(sim, npc) -> bool:
         sim.stats.count("sandbox_refused")
         return False
     t = sim.tasks[int(npc.post)]
-    if t[0] < 0 or tuple(int(v) for v in npc.pos) != station_cell(sim.cfg, sim.posts[int(npc.post)][0], t[0]):
+    if t[STATION] < 0 or tuple(int(v) for v in npc.pos) != station_cell(sim.cfg, sim.posts[int(npc.post)][0],
+                                                                         t[STATION]):
         sim.stats.count("sandbox_refused")
         return False
-    t[0], t[2] = -1, sim.tick + 1 + sim.cfg.sandbox_gap
+    t[STATION], t[NEXT] = -1, sim.tick + 1 + sim.cfg.sandbox_gap
     sim.sandbox_done[int(npc.id)] = sim.sandbox_done.get(int(npc.id), 0) + 1
     sim.stats.count("sandbox_done")
     return True
@@ -137,15 +149,15 @@ def bonus(sim, npc) -> float:
 def sense(sim, npc) -> np.ndarray:
     """One NPC's sandbox senses (see inputs)."""
     cfg = sim.cfg
-    out = np.zeros(2 + cfg.dims)
+    out = np.zeros(inputs(cfg))
     if npc.post < 0:
         return out
     t = sim.tasks[int(npc.post)]
-    if t[0] < 0:
+    if t[STATION] < 0:
         return out
-    cell = station_cell(cfg, sim.posts[int(npc.post)][0], t[0])
+    cell = station_cell(cfg, sim.posts[int(npc.post)][0], t[STATION])
     out[0] = 1.0
-    out[1] = (t[1] + cfg.sandbox_task_ticks - sim.tick) / cfg.sandbox_task_ticks
+    out[1] = (t[OPENED] + cfg.sandbox_task_ticks - sim.tick) / cfg.sandbox_task_ticks
     out[2:] = wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
     return out
 
@@ -160,8 +172,15 @@ def from_state(sim, state: dict | None) -> None:
     sim.sandbox_done = {}
     if not state:
         return
-    tasks = [[int(v) for v in t] for t in state.get("tasks", [])]
-    if len(tasks) != sim.cfg.n_posts or any(len(t) != 4 or t[0] < -1 or t[0] >= N_STATIONS for t in tasks):
+    try:     # a shared snapshot is untrusted input (docs/SAFETY.md section 4)
+        tasks = [[int(v) for v in t] for t in state.get("tasks", [])]
+        done = {int(k): int(v) for k, v in state.get("done", [])}
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"sandbox state is malformed: {e}") from e
+    if len(tasks) != sim.cfg.n_posts or any(len(t) != 4 or not -1 <= t[STATION] < N_STATIONS
+                                            or min(t[OPENED], t[NEXT], t[COUNT]) < 0 for t in tasks):
         raise ValueError("sandbox state doesn't fit this world's posts")
+    if any(not 0 <= v <= MAX_TALLY for v in done.values()):
+        raise ValueError(f"sandbox tallies must be within 0-{MAX_TALLY}")
     sim.tasks = tasks
-    sim.sandbox_done = {int(k): int(v) for k, v in state.get("done", [])}
+    sim.sandbox_done = done

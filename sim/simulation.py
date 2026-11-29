@@ -1077,7 +1077,7 @@ class Batch:
             out[has, 3] = (np.abs(delta).sum(axis=1) <= 1).astype(float)
             out[has, 5:] = delta / half
         if self.sims[0].cfg.sandbox:              # O5 (structural: on in every world or none)
-            out = np.concatenate([out, np.zeros((slots.size, 2 + d))], axis=1)
+            out = np.concatenate([out, np.zeros((slots.size, sandbox.inputs(self.sims[0].cfg)))], axis=1)
             for i, sim in enumerate(self.sims):
                 mine = np.flatnonzero(has & (wn == i))
                 if not mine.size:

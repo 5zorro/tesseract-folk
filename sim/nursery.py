@@ -14,13 +14,13 @@ import json
 import math
 from pathlib import Path
 
-from . import keyed
+from . import keyed, sandbox
 from .brain import Brain
 from .npc import NPC, random_memory_net, slot_inputs
 from .work import work_inputs
 
-# Outputs added after the base actions, newest last (eat_pack 2026-11-20, dig
-# 2026-11-26): a brain from before them gains each missing one as a row with
+# Outputs added after the base actions, newest last (eat_pack 2026-11-20, dig 2026-11-26,
+# sandbox 2026-11-29): a brain from before them gains each missing one as a row with
 # zero weights and the low new_output_bias.
 TRAILING_ACTIONS = ("eat_pack", "dig", "sandbox")
 
@@ -119,12 +119,15 @@ def seed_brains(sim, pool: list[dict]) -> None:
     # uses them. A brain may lack any trailing run of these groups. A brain
     # without a memory net gets a new one (keyed by its pool index) when this
     # world has slots.
-    # A brain from before eat_pack (5zorro, 2026-11-20) or dig (2026-11-26) lacks
-    # those outputs, the last actions: it gains a row each, and their queue inputs
-    # (add_new_outputs). That comes first: widening first would shift the inputs.
+    # A brain from before eat_pack (5zorro, 2026-11-20), dig (2026-11-26) or sandbox
+    # (O5, 2026-11-29) lacks those outputs, the last actions: it gains a row each, and their
+    # queue inputs (add_new_outputs). That comes first: widening first would shift the inputs.
+    # The sandbox senses follow the other work senses as their own trailing group, so a brain
+    # from a posts world without sandbox gains just them (fresh review 2026-11-29, F1).
     pool = [{**e, "brain": add_new_outputs(e["brain"], sim)} for e in pool]
+    extra = sandbox.inputs(sim.cfg) if sim.cfg.n_posts else 0
     groups = [g for g in (sim.cfg.reaction_queue * sim.n_actions, slot_inputs(sim.cfg),
-                          work_inputs(sim.cfg)) if g]
+                          work_inputs(sim.cfg) - extra, extra) if g]
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]

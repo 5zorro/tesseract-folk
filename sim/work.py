@@ -291,7 +291,7 @@ def tend(sim, npc, posts) -> None:
     on = offset < cfg.shift_length
     reach = at_post(cfg, npc.pos, cell)
     if offset == cfg.shift_length:                # the first tick off shift
-        if cfg.wage > 0:
+        if cfg.wage > 0 or (cfg.sandbox and cfg.sandbox_wage > 0):   # O5: the bonus pays even at wage 0
             if cfg.wage_rule in ("meal", "pack"):
                 extra = sandbox.bonus(sim, npc)          # tasks done (O5); 0 with sandbox off
                 if npc.shift_ticks or extra:
@@ -309,8 +309,10 @@ def tend(sim, npc, posts) -> None:
     npc.employed = True                  # its first occupation tick ends the unemployment wage
     sim.stats.count("work_shift_ticks")
     if cfg.wage_rule in ("meal", "pack") and cfg.meal_breaks > 1 and offset in meal_offsets(cfg):
-        extra = sandbox.bonus(sim, npc) if cfg.wage > 0 else 0.0   # tasks done so far (O5)
-        if (npc.shift_ticks or extra) and cfg.wage > 0:   # a meal break: pay the ticks so far
+        # A meal break pays the ticks so far and the tasks done so far (O5); the shift's end pays
+        # the rest, as the wage itself is split. Both go through sandbox.bonus, which clears the tally.
+        extra = sandbox.bonus(sim, npc)
+        if (npc.shift_ticks and cfg.wage > 0) or extra:
             (meal if cfg.wage_rule == "meal" else pack)(sim, npc, cfg.wage * npc.shift_ticks / cfg.shift_length + extra)
         npc.shift_ticks = 0
     if offset == 0:

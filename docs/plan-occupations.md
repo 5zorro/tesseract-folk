@@ -3378,11 +3378,21 @@ Still open:
     - **Pay:** each task done adds `sandbox_wage` to the worker's next wage payment (a meal
       break or the shift's end), out of the soil like the wage (mass conserved). Default 0;
       O5b sets the gap against the plain wage. Needs the graded wage rules ("meal", "pack").
-    - Counters: `sandbox_opened`, `sandbox_done`, `sandbox_expired`, `sandbox_refused`.
+    - Counters: `sandbox_opened`, `sandbox_done`, `sandbox_expired`, `sandbox_unfinished` (still
+      open when the shift ended), `sandbox_refused`; opened = done + expired + unfinished (+ one
+      open now).
   - **O5a built (2026-11-29):** `sim/sandbox.py`, both engines (state per world `tasks`,
     `sandbox_done`; the action in the dig phase; senses; `work.at_post`), snapshot fields,
     `tests/test_sandbox.py` and two `test_engines` cases (2D pack wage; 4D with the worker
-    net and compost holes); off by default.
+    net and compost holes); off by default. Checked 2026-11-29: the full suite passes and
+    `scripts/fingerprint.py`'s six hashes are unchanged (the ones recorded in plan-m3-births).
+    Review fixes the same day (fresh review): a brain from a posts world without sandbox
+    now warm-starts a sandbox world through `seed_brains` (the sandbox senses are their own
+    trailing input group; before, it was refused); the bonus pays at wage 0; tasks still open
+    at a shift's end are counted; tallies of the dead are dropped once a day; a loaded
+    snapshot's sandbox state is range-checked. Logged, not fixed (private open items): the
+    array engine's per-NPC sandbox loops (~10-15% slower per tick with sandbox on, measured by
+    the review), and "at the post" written in three places.
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
