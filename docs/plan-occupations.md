@@ -3311,12 +3311,18 @@ Still open:
   - **The pressure:** sandboxing on post pays a better wage than only standing at
     the post. Then hunger rises round by round until only those who sandbox
     survive (item Z's pattern).
-  - **Choosing the task:** at first a script picks the task. The net chooses
-    "stay" or "sandbox", or moves by the station smells. The net choosing among
-    tasks is a later rung.
+  - **Choosing the task:** at first a script picks which task is open; the
+    worker net chooses "stay" or "sandbox", and walks between stations by
+    their smells. The net choosing among tasks is a later rung.
   - **Rest reuses this:** a rest area is an occupation zone with no shift, and
-    sandboxing on a bed switches rest on (`openitems.md`, 5zorro's subnet
-    designs).
+    sandboxing on a bed switches rest on (5zorro, 2026-11-29).
+  - **Transition points:** O5a the area, its stations and the first task kind
+    (a decaying timer; 2D, a 2x3 area, two stations) built in both engines, off
+    by default, tests and fingerprints passing; O5b the wage gap and the hunger
+    ends calibrated; O5c the rounds, recorded here. More task kinds follow, one
+    at a time.
+  - **The AI-LLM's choices** (station smells, how the script picks the task,
+    timer lengths): written here when made.
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
