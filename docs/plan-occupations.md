@@ -3291,7 +3291,32 @@ Still open:
   barks, the LLM pawn's "assign occupation" seam (no frazzled), the
   player-delays-a-worker case from 5zorro's examples.
 - **O5. Sandbox duties.** Task tiles at a post that open on timers, first
-  come, first served (5zorro, 2026-11-03).
+  come, first served (5zorro, 2026-11-03). Refined by 5zorro (2026-11-29):
+  - **Today a post is one cell.** "At the post" means within reach: Manhattan
+    distance 1 or less (the cell and its axis neighbours; `within_reach` in
+    `sim/work.py`).
+  - **An occupation area is bigger, with stations.** For example, a 2x3 area in
+    2D with the grindstone in the bottom left and the forge in the top right.
+  - **Each station has an occupation-specific smell** that the worker can detect
+    on shift. Sandboxing then means moving between stations.
+  - **Three kinds of task:**
+    - decaying timers: an order at a restaurant until the customer leaves, or
+      shaping the metal before the heat leaves;
+    - counting up: "this has to be hammered at exactly tick x, or it goes bad";
+    - filler when nothing else is open: "you should do the accounting books
+      sometime".
+  - **Partial success counts:** an NPC that handles all the kinds is great; one
+    that handles only one is better than nothing. So the rungs can add the kinds
+    one at a time.
+  - **The pressure:** sandboxing on post pays a better wage than only standing at
+    the post. Then hunger rises round by round until only those who sandbox
+    survive (item Z's pattern).
+  - **Choosing the task:** at first a script picks the task. The net chooses
+    "stay" or "sandbox", or moves by the station smells. The net choosing among
+    tasks is a later rung.
+  - **Rest reuses this:** a rest area is an occupation zone with no shift, and
+    sandboxing on a bed switches rest on (`openitems.md`, 5zorro's subnet
+    designs).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
