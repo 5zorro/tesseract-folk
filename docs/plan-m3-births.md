@@ -716,6 +716,26 @@ relationships here."
     ticks, 100% adult). The few tries fail as n100's do (no one in reach 56%). So it's the
     brains, not reach or condition: the persist nursery never selected the mate output in
     that pool. n102 and n103 not probed.
+- **K against stink decay (measured 2026-11-28, `runs/relay-A/decay-*-report.txt`; the
+  physics queue's curve-full design, floor 0, founders 5-405, 3 seeds x 20k, plus
+  `--set stink_decay=X`; 0.05 is curve-full itself).** K = the density band (NPCs per cell)
+  where growth turns negative; "never" = it doesn't turn negative in well-sampled bins.
+
+  | tile | 0.025 | 0.05 | 0.1 | 0.2 |
+  |---|---|---|---|---|
+  | 3D L=8 | 0.010-0.032 | 0.032-0.10 | 0.10-0.32 | 0.32-1.0 |
+  | 3D L=10 | 0.018-0.056 | 0.056-0.18 | 0.10-0.32 | 0.18-0.56 |
+  | 4D L=6 | 0.032-0.10 | 0.10-0.32 | 0.32-1.0 | 0.32-1.0 |
+  | 4D L=7 | 0.032-0.10 | 0.10-0.32 | never | never |
+  | 4D L=3 / 4 / 5 | never / 0.032-0.10 / 0.032-0.10 | 0.056-0.18 (all) | 0.10-0.32 / 0.18-0.56 / 0.32-1.0 | 0.56-1.8 (all) |
+  | 3D L=5 / 6, 2D L=16 | never | never | 0.056-0.18 / 0.10-0.32 / 0.10-0.32 | 0.18-0.56 / 0.18-0.56 / 0.32-1.0 |
+
+  An 8x rise in decay (0.025 -> 0.2) raises K ~10x at 3D L=10 and 4D L=6 and ~32x at 3D
+  L=8 (+-1 quarter-decade bin at each end): K is roughly proportional to decay or steeper
+  (e ~1.1-1.7), where stink binds. 1D, 2D L>=24 and 3D L>=13 never turn negative at any
+  decay (reach binds, not stink). 4D L=7-8 go to "never" at high decay: K is above the
+  densities sampled (405 founders), not gone. Small tiles that never turned negative at low
+  decay (2D L=12-16, 3D L=5-6) gain a K at 0.1-0.2.
 - **Stink decay and idle hunger (measured, `runs/queue-o2/summary.txt`, same design).**
   Stink decay is the strongest lever measured: from 0.0125 to 0.2, 2D L=16 30 -> 130,
   3D L=8 30 -> 259 (e 1.51), 3D L=10 30 -> 280, 4D L=6 35 -> 349, 4D L=7 52 -> 460
