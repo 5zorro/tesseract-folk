@@ -81,3 +81,43 @@ def test_off_means_no_counter(engine):
 def test_bad_settings_are_refused(bad):
     with pytest.raises(ValueError):
         Simulation(Config(**{**BASE, **bad}))
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_new_poop_restarts_the_count(engine):
+    sim = engine(Config(**BASE))
+    npc = sim.npcs[0]
+    npc.bowel = 0.2
+    act(sim, npc, "poop")
+    act(sim, npc, "stay")
+    assert npc.potty == BASE["potty_pain_ticks"] - 2
+    npc.bowel = 0.2
+    act(sim, npc, "poop")
+    assert npc.potty == BASE["potty_pain_ticks"] - 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_an_outhouse_poop_doesnt_hurt(engine):
+    import numpy as np
+    sim = engine(Config(**{**BASE, "n_posts": 1, "outhouses": True, "workers_per_post": 0}))
+    npc = sim.npcs[0]
+    quiet = np.argwhere(sim.world.quiet)
+    assert len(quiet)
+    npc.pos = tuple(int(v) for v in quiet[0])
+    npc.bowel = 0.2
+    act(sim, npc, "poop")
+    assert npc.potty == 0 and potty_damage(npc) == 0.0
+
+
+def test_a_fractional_snapshot_count_is_refused():
+    from sim.snapshot import load_snapshot, save_snapshot
+    import json, tempfile
+    from pathlib import Path
+    sim = Simulation(Config(**BASE))
+    with tempfile.TemporaryDirectory() as d:
+        save_snapshot(sim, d)
+        state = json.loads((Path(d) / "state.json").read_text())
+        state["npcs"][0]["potty"] = 2.5
+        (Path(d) / "state.json").write_text(json.dumps(state))
+        with pytest.raises(ValueError):
+            load_snapshot(d)

@@ -10,7 +10,8 @@ as in the lever ladders) and reports, over the late half:
 - idle share: alive NPC-ticks with `idle_streak` past the grace, so hunger runs at the
   multiplier;
 - the multiplier's share of all nutrient loss: idle x (m - 1) / (1 + idle x (m - 1));
-- idle streaks past the grace: how many start per 1,000 NPC-ticks and their mean ticks past the grace.
+- idle streaks past the grace: how many start per 1,000 NPC-ticks and their mean ticks past the grace
+  (streaks that began before the late half add ticks but no start, so the mean is a little high).
 
     python scripts/probe_idle.py                       # 2D L=16, 3D L=10, 4D L=7 and L=8
     python scripts/probe_idle.py --tiles 3:8 4:6 --seeds 2 --ticks 6000

@@ -298,7 +298,10 @@ class Config:
     # lands in the poop pool on a cell that isn't an outhouse (a `poop` action
     # with no open hole, or a bowel accident) gives the pooper potty_pain damage
     # per tick (cause "potty") for potty_pain_ticks ticks, counting the tick of
-    # the poop; a new poop restarts the count. 0 = off.
+    # the poop; a new poop restarts the count. 0 = off. Unconfirmed reading (the
+    # AI-LLM's, for 5zorro): accidents count, since otherwise never pooping escapes
+    # it. A collapse doesn't clear the count (like frazzled); a count left when
+    # potty_pain is set to 0 does no damage but holds off healing until it runs out.
     potty_pain: float = 0.0
     potty_pain_ticks: int = 20
     # Unemployment wage (5zorro, 2026-11-21: newcomers fed "just enough to

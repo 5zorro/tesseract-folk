@@ -12,6 +12,10 @@ a world without posts has none) or where a hole is already open. The next `poop`
 action on that cell goes straight into its soil (buried: no poop pool, so no
 stink) and closes the hole. Accidents and the dead still drop poop as before.
 
+Potty pain (Config.potty_pain, relay item D) is the consequence that makes a hole
+worth digging; its settings are checked here with the holes', though it applies
+with holes off too (then every poop outside an outhouse hurts).
+
 Holes live per world in `sim.holes` ({cell: tick it closes}), shared by both
 engines through these helpers. `dig` resolves in its own phase after every other
 action, so a poop never lands in a hole dug the same tick.

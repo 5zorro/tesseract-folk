@@ -1,7 +1,11 @@
 """Would compost holes raise K if they were used? (relay item I, 2026-11-28.) A
 hand-built digger on top of the brains: whenever a brain picks `poop` on a cell
 with no open hole, it digs there instead, and on its next decision it poops (into
-the hole). Every other choice stays the brain's, including its own digs. A probe,
+the hole). Every other choice stays the brain's, including its own digs. The poop
+lands in the pool instead when the dig was refused (within the city radius of a
+post, or a hole already there) or the NPC collapsed (and moved) in between, and
+accidents are never buried: so it buries ~97% of poops in a density world without
+posts, but only 29-58% in the potty run's worlds (plan-occupations, "Potty pain"). A probe,
 not a rule: this is a controller in a script, not a world rule (AGENT_CONVENTIONS
 rule 6), and holes stay off by default.
 
@@ -27,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sim.simulation import Batch  # noqa: E402
 
 _decide = Batch.decide_all
-_pending: set = set()                  # (world, NPC id) that dug last decision: poop next
+_pending: set = set()                  # (batch, world, NPC id) that dug last decision: poop next
 
 
 def digging(self, order: np.ndarray) -> np.ndarray:
@@ -40,7 +44,7 @@ def digging(self, order: np.ndarray) -> np.ndarray:
     for i, slot in enumerate(order.tolist()):
         if not P.alive[slot]:
             continue
-        key = (int(P.world[slot]), int(P.id[slot]))
+        key = (id(self), int(P.world[slot]), int(P.id[slot]))     # id(self): no stale keys from an earlier batch
         if key in _pending:
             _pending.discard(key)
             acts[i] = poop

@@ -201,6 +201,8 @@ def check_worker(npc, n_posts: int) -> None:
         raise ValueError(f"NPC {npc.id}: frazzled must be >= 0")
     if int(npc.shift_ticks) < 0:
         raise ValueError(f"NPC {npc.id}: shift_ticks must be >= 0")
+    if npc.potty != int(npc.potty) or int(npc.potty) < 0:    # a fraction would split the engines
+        raise ValueError(f"NPC {npc.id}: potty must be a whole number >= 0")
     if bool(npc.to_outhouse) and post < 0:
         raise ValueError(f"NPC {npc.id}: to_outhouse without a post")
 

@@ -8,11 +8,12 @@ Races the potty run's starting brains (rung B again's best,
 run's world (`snapshots/potty-{2d,4d}`, rung B settings plus compost holes) with
 potty_pain x potty_pain_ticks on, two arms per cell:
 
-- **loafer:** the brains as they are (they almost never dig: buried share ~0.0003);
+- **loafer:** the brains as they are (they almost never dig: buried share 0.0001-0.0005 in the
+  potty run, plan-occupations "Potty training");
 - **digger:** the same brains under `probe_digger.py`'s hand-built digger (a poop on
   a cell with no hole becomes dig, then poop).
 
-Per cell: fed to mate, collapses per 1,000 founder ticks, buried share, and the
+Per cell: fed to mate, collapses (every cause, not only potty) per 1,000 founder NPC-ticks, buried share, and the
 digger's edge (digger minus loafer) over brains x scenarios. Selection can only
 favour burying where the edge is clearly positive; a cell where loafers collapse
 far more than in the 0 cell is crushing, not nudging.
@@ -42,7 +43,7 @@ from o2_race import SEED_BASE, race_brains, world_of  # noqa: E402
 WORLD = {2: "snapshots/potty-2d/brains/r3-n0", 4: "snapshots/potty-4d/brains/r3-n0"}
 START = {2: "snapshots/o2-loopBZ-best-2d", 4: "snapshots/o2-loopBZ-best-4d"}
 DAMAGE = [0.005, 0.01, 0.02, 0.04]      # stink_damage's default is 0.02
-TICKS = [3, 10, 30]                     # smoke (2026-11-28): at 30-100 both arms sit in pain (the digger's accidents and city poops aren't buried)
+TICKS = [3, 10, 30]       # 100 dropped after a smoke run (2026-11-28): at 30-100 both arms sat in pain (the digger's accidents and city poops aren't buried)
 
 
 def job(task: tuple) -> list[dict]:

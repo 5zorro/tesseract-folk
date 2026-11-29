@@ -727,6 +727,7 @@ relationships here."
   | 3D L=10 | 0.018-0.056 | 0.056-0.18 | 0.10-0.32 | 0.18-0.56 |
   | 4D L=6 | 0.032-0.10 | 0.10-0.32 | 0.32-1.0 | 0.32-1.0 |
   | 4D L=7 | 0.032-0.10 | 0.10-0.32 | never | never |
+  | 4D L=8 | 0.010-0.032 | never | never | never |
   | 4D L=3 / 4 / 5 | never / 0.032-0.10 / 0.032-0.10 | 0.056-0.18 (all) | 0.10-0.32 / 0.18-0.56 / 0.32-1.0 | 0.56-1.8 (all) |
   | 3D L=5 / 6, 2D L=16 | never | never | 0.056-0.18 / 0.10-0.32 / 0.10-0.32 | 0.18-0.56 / 0.18-0.56 / 0.32-1.0 |
 
@@ -758,8 +759,11 @@ relationships here."
   then poop; 97% of poops buried in its smoke world; same curve design, 3D and 4D,
   `compost_holes=true`).** K, control (the brains' own digs) -> digger: 3D L=8 0.032-0.10 ->
   0.056-0.18, 3D L=10 0.056-0.18 (same), 4D L=4 0.056-0.18 -> 0.018-0.056 (down), 4D L=5
-  0.056-0.18 -> 0.10-0.32, 4D L=6 0.003-0.010 (holes-off 0.10-0.32) -> 0.18-0.56, 4D L=7
-  0.10-0.32 -> 0.18-0.56: at most ~1 bin, against 4-6 bins for decay 0.2. Mean population
+  0.056-0.18 -> 0.10-0.32, 4D L=6 0.003-0.010 -> 0.18-0.56, 4D L=7 0.10-0.32 -> 0.18-0.56:
+  at most ~1 bin against the control in five of six tiles, against 4-6 bins for decay 0.2.
+  4D L=6's control (0.003-0.010) is ~1.5 decades below holes off (0.10-0.32) in every
+  other run: unexplained, so that tile is left out of the reading (against holes off the
+  digger is +1 bin there). Mean population
   does rise (4D L=7 160 -> 520, 3D L=10 21 -> 35; collapses per life down 2-4x), but stink
   still causes 54-100% of deaths. Hypothesis (model-generated, untested): the stink left
   comes from poop the digger never touches, the accidents and the dead (`sim/compost.py`:

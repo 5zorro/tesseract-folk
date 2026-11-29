@@ -77,7 +77,25 @@ working costs 4D foraging, and 2D posts-arm nurseries stopped breeding.
 Reading: lateness is nearly free to selection. Next: measure what a shift
 costs a worker and test a hand-built stay-at-post controller, then 5zorro
 decides whether lateness should cost more.
-**Pick up here (2026-11-28): one branch again; debugging the extreme-stink crash**
+**Pick up here (2026-11-28, evening): the unattended relay's first working leg**
+- The relay (private: `relay/goal.md` holds its items, status and shelf) worked items E, S,
+  H, C, A, B, I and D1-D2 on main (commits 7580cf6..3a7cc8a). Results, each in its plan:
+  - E: 4D pool n101 never breeds because its brains almost never choose "mate" (plan-m3,
+    lever-ladder note); H: idle hunger moves nothing because brains are idle past the
+    grace in <= 1% of NPC-ticks (`scripts/probe_idle.py`; plan-m3 "Stink decay and idle
+    hunger").
+  - A, B: K rises with stink decay (~10-32x for 8x) and with the stink threshold (~5.6-10x
+    for 4x) where stink binds (plan-m3 "K against stink decay" / "K against the stink
+    threshold"); I: a hand-built digger (`scripts/probe_digger.py`) lifts K by at most ~1
+    bin, stink still 54-100% of deaths (plan-m3 "Would compost holes raise K if used?").
+  - C: O2's attendance parts fail in 2D after rung C rounds 4-7 (plan-occupations "Rung C,
+    rounds 4-7"); next step is 5zorro's.
+  - D1: new rule `potty_pain` / `potty_pain_ticks` (both engines, off by default,
+    fingerprints unchanged; `tests/test_potty.py`); D2: its ladder
+    (`scripts/potty_ladder.py`; plan-occupations "Potty pain"). Next: D3, potty rounds.
+- Predictions and HIT/MISS: the private predictions log.
+
+**Before that (2026-11-28): one branch again; debugging the extreme-stink crash**
 - `compost-hole` is merged into main (471c067); branch and worktree removed. Work on main
   only from now on (5zorro, 2026-11-28). The potty runs and snapshots moved here:
   `runs/queue-potty/`, `snapshots/potty-{2d,4d}` (run 1's bit-identical copies as `run1-*`).

@@ -2237,7 +2237,8 @@ arms brains / halls / control), round 0 from `snapshots/o2-loopZ-best-{2d,4d}`. 
   while control falls to 0.214; 2D's brains arm holds near 0.48 (control 0.39). Coming
   back on their own for the shift is partly learnable in 4D within 4 rounds.
 - **Rung C, rounds 4-7 (2026-11-28, resumed with `--rounds 8`, same settings and csv; judged
-  by nursery: mean of the 6 nurseries' mean attendance, paired by nursery index):** against
+  by nursery: mean of the 6 nurseries' mean attendance, paired by nursery index;
+  `scripts/o2_by_nursery.py`):** against
   O2's definition of done (attendance above control in every round from round 4 on, in 2D
   and 4D, and plateaued), **the attendance parts fail in 2D**, so O2 isn't done.
   - 4D passes the first part: brains 0.642 / 0.661 / 0.693 / 0.625 vs control 0.199 /
@@ -2955,9 +2956,8 @@ Luck removed, attending pays in the zero-food world (Spearman with fed
   - Outhouse trigger: built as "just in time" (ticks to overflow <= way +
     2), not the proposed fixed 80%; 5zorro hasn't confirmed.
   - 4D: 3 of 4 pools (n101-n103) never breed in any arm, even fed and
-    gathered. Why, for n101 (measured 2026-11-28, `probe_births.py`, plan-m3's
-    lever-ladder note): its brains almost never choose "mate" (0.7 tries per 1,000
-    NPC-ticks vs n100's 81.3), though they live to old age. n102-n103 not probed.
+    gathered. Why, for n101: its brains almost never choose "mate" (measured
+    2026-11-28; numbers in plan-m3's lever-ladder note). n102-n103 not probed.
 - **Rungs after A:** B (all optional, still delivered), C (no walk), then
   outhouse visits optional (5zorro: "one of the last ones that becomes
   optional"); brains would need an outhouse sense (direction) first.
@@ -3287,7 +3287,10 @@ senses 5zorro first proposed are deferred).
     ticks; loafer = the brains as they are, digger = `probe_digger.py` over them).** The
     digger buries only 55-58% of poops in 2D and 29-44% in 4D: accidents, and poops within
     4 of a post (no digging in the city, and these worlds have no outhouses), stay in the
-    pool. Collapses per 1,000 ticks, loafer vs digger (edge in SE):
+    pool. Collapses (every cause; races don't split them, so burying's lower stink is in
+    here too) per 1,000 founder NPC-ticks, loafer vs digger; in brackets the edge divided
+    by its SE (by hand from the report's edge and SE columns); selected cells of the
+    2 x 13 grid (the full grid: `potty_ladder.py --report-only --csv runs/relay-D/ladder.json`):
     2D 0 cell 1.17 vs 1.26; 0.01 x 3: 1.55 vs 1.33 (2.8 SE); 0.02 x 3: 3.82 vs 1.50
     (8.6 SE); 0.02 x 10: 12.4 vs 5.9; 0.04 x 3: 10.9 vs 2.3; 0.04 x 30: 54 vs 44.
     4D 0 cell 0.01 vs 0.00; 0.01 x 10: 0.14 vs 0.07 (2.7 SE); 0.02 x 3: 0.12 vs 0.07
