@@ -49,6 +49,7 @@ from sim.simulation import Batch  # noqa: E402
 from sim.nursery import add_new_outputs  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
 from sim.stats import CAUSES  # noqa: E402
+from sim.sandbox import SANDBOX_COUNTERS  # noqa: E402
 from arena import components, spearman, tests_for  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
 from mr1_ladder import read_meta  # noqa: E402
@@ -98,9 +99,12 @@ def play(task: tuple) -> list[dict]:
 
 
 def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], ticks: int,
-                founders: int) -> list[dict]:
+                founders: int, watch=None) -> list[dict]:
     """Race brains (dicts with "brain" and "merit") on the shared scenarios,
-    each in clonal worlds: one batch per brain."""
+    each in clonal worlds: one batch per brain. `watch(sim)`, if given, makes a
+    watcher per world with `after_tick()` (called after every tick) and `result()
+    -> dict` (added to the world's row after the race): extra measures for one
+    script (o5b_calibrate's groups, o3c_two_halls' attendance split)."""
     base = {**world, "collapse_age_penalty": 0, "initial_npcs": founders}
     rows = []
     for k, entry in enumerate(entries):
@@ -114,13 +118,16 @@ def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], 
             sims.append(sim)
         attends = [Attend(s, 0) for s in sims]
         intakes = [Intake(s, 0) for s in sims]
+        watchers = [watch(s) for s in sims] if watch else []
         batch = Batch(sims)
         for _ in range(ticks):
             batch.step()
             for a, i in zip(attends, intakes):
                 a.after_tick()
                 i.after_tick()
-        for seed, sim, a, i in zip(seeds, sims, attends, intakes):
+            for w in watchers:
+                w.after_tick()
+        for n, (seed, sim, a, i) in enumerate(zip(seeds, sims, attends, intakes)):
             first = [n for n in sim.npcs if n.origin == ""]
             shift = sum(h.get("work_shift_ticks", 0) for h in sim.stats.history) + \
                 sim.stats.window.get("work_shift_ticks", 0)
@@ -136,10 +143,12 @@ def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], 
                          + sim.stats.window.get("eats_pack", 0),
                          # compost holes and potty pain (measured, never scored: rule 6): poop actions,
                          # those buried, accidents; NPC-ticks in the worker net's hours (O3, every NPC); collapses by cause are world totals (every NPC in the
-                         # world, newborns too), unlike "collapses" above (founders only)
+                         # world, newborns too), unlike "collapses" above (founders only); sandbox task
+                         # counts (O5) are world totals too (0 with sandbox off)
                          **{k: sum(h.get(k, 0) for h in sim.stats.history) + sim.stats.window.get(k, 0)
-                            for k in ("poops", "hole_poops", "holes_dug", "accidents", "worker_ticks")
-                            + tuple(f"collapse_{c}" for c in CAUSES)}})
+                            for k in ("poops", "hole_poops", "holes_dug", "accidents", "worker_ticks", "work_paid", "work_unpaid")
+                            + tuple(f"collapse_{c}" for c in CAUSES) + SANDBOX_COUNTERS},
+                         **(watchers[n].result() if watchers else {})})
     return rows
 
 

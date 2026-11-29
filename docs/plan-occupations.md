@@ -3313,7 +3313,32 @@ Still open:
       never met wages, packs or posts), so the forager half is the weaker one.
     - One forager for all 20 beats 20 different ones (fed 0.366 vs 0.296), so the single best forager
       carries the feeding.
-    - 4D waits on item Z giving 4D a working worker hall (relay item Z5).
+    - **4D (measured 2026-11-29; `o3c_two_halls.py --dims 4 --report-only`, rows `runs/relay-O3/o3c-4d*.json`).**
+      Worker hall: Z5's `snapshots/z5-best-4d`; forager hall (the AI-LLM's pick): the M3 pools the plans warm-start
+      4D from (`arena-fixed/persist-n100..n103-r35`, 40 each), best racer n103 entry 32 (fed 0.950 on set 9). O3b's
+      4D world (wild food 0.0022, wage 3.49, size 10). Mean over 20 (SE), set 10:
+
+      | pool | attendance | fed | collapses per 1,000 |
+      |---|---|---|---|
+      | assembled: the best forager + each of Z5's 20 | 0.353 (0.017) | 0.926 (0.006) | 0.001 |
+      | assembled-20 (paired by rank) | 0.306 (0.023) | 0.863 (0.012) | 0.007 |
+      | Z5's 20 alone | 0.450 (0.022) | 0.476 (0.032) | 2.79 |
+      | the hall's 20 best foragers alone | 0.069 (0.003) | 0.904 (0.007) | 0.012 |
+      | O3b's round-3 pool | 0.759 (0.006) | 0.976 (0.001) | 0.009 |
+      | assembled, worker memory clamped (below) | 0.571 (0.014) | 0.983 (0.002) | 0.000 |
+      | Z5 alone, memory clamped | 0.491 (0.018) | 0.496 (0.031) | 2.93 |
+
+      - **As built, the assembled 4D NPC feeds (0.93, nearly 2x Z5 alone) but attends 0.10 less than Z5 alone**,
+        unlike 2D. Not lateness (`--lead 30`: 0.350), not newborns or the body's fed state (`--split`: fed founders
+        attend 0.37 assembled vs 0.75 in Z5's own worlds).
+      - **The cause: memory.** The engine keeps the forager writing the 2 memory units every tick, also while the
+        worker net acts (`Simulation.decide_all`), so an assembled worker net reads memory it never wrote. Clamping
+        each worker net's memory inputs at its own mean on-shift memory (folded into its hidden biases;
+        `--clamp-worker-memory`, the neuroevolution expert's design, its notes §4.9) lifts the assembled NPC to 0.571
+        attending and 0.983 fed: above each half alone, as in 2D.
+      - **For the manager net** (5zorro's subnets from their own halls): a frozen subnet taken from another hall needs
+        its own memory (written while it acts, perhaps with a short burn-in), a clamp like this one, or co-training
+        with the net that writes the memory (O3b's case). Which is 5zorro's design call; it's on the relay's Shelf.
 - **O4. Switch events and controller assignment.** The event stream for
   barks, the LLM pawn's "assign occupation" seam (no frazzled), the
   player-delays-a-worker case from 5zorro's examples.
@@ -3393,6 +3418,29 @@ Still open:
     snapshot's sandbox state is range-checked. Logged, not fixed (private open items): the
     array engine's per-NPC sandbox loops (~10-15% slower per tick with sandbox on, measured by
     the review), and "at the post" written in three places.
+  - **O5b, the wage gap and the hunger ends (2D, measured 2026-11-29; `scripts/o5b_calibrate.py --report-only --csv
+    runs/relay-O5/calib-2d.json`).** Z's zero-food world (`z_calibrate.py`'s rules) with `sandbox=true`; the plain wage
+    cut to f x 4.0, each task done paying `sandbox_wage` s. Z3's 2D hall (`snapshots/z3-best-2d`, 20) raced clonal
+    (`brain`: they never sandbox, their sandbox senses start at zero weight) and in **mixed** worlds, where every 5th
+    founder also runs a hand-built sandboxer (a probe in the script, not a rule). Why mixed: one task at a time per
+    post, so ~15 clonal sandboxers share it (~0.3 tasks each a shift), while a nursery's first sandboxers are rare and
+    get most of the tasks. The AI-LLM's choices, change freely: f and s; the script ignores the brain's
+    eat_most/eat_need (no ground food: these brains use them to stand still) and fills the reaction queue with its
+    choice (else it runs 3 ticks late); race attendance (`o2_rung_a.Attend`) now counts the area as "at the post", as
+    wages do (unchanged with sandbox off). Collapses per 1,000 founder ticks, clonal / mixed sandboxers / mixed others:
+
+    | hunger x | 0.2 | 0.25 | 0.3 | 0.35 | 0.45 | 0.6 |
+    |---|---|---|---|---|---|---|
+    | f 0.25, s 0.4 | 0.15 / 0.09 / 0.15 | 0.45 / 0.30 / 0.43 | 1.27 / 0.62 / 1.26 | 1.82 / 0.81 / 1.77 | 2.60 / 1.54 / 2.60 | 9.94 / 3.58 / 9.15 |
+    | f 0.5, s 0.4 | 0.02 / 0.02 / 0.02 | 0.04 / 0.10 / 0.04 | 0.10 / 0.25 / 0.08 | 0.28 / 0.39 / 0.30 | 1.25 / 0.84 / 1.17 | 3.12 / 2.10 / 2.83 |
+
+    - Sandboxers do ~65 of ~77 tasks per world and collapse about half as often as the others once collapses
+      appear (ratio 1.7-2.8x at f 0.25). s above ~0.4 is mostly lost to pack room (s 0.8: 28 unpaid vs 7).
+    - **Ends:** f 0.25, s 0.4: easy end x0.3 (clonal 1.27: a few collapses to rank by, Z5's lesson); **no hard end**
+      by Z2's thresholds (no scale with non-sandboxers >= 5 and sandboxers <= 1.7). The steepest gradient on the grid
+      is x0.6 (9.2 vs 3.6). f 0.5: easy end x0.45, no hard end. So "until only those who sandbox survive" isn't
+      reached with this pay: sandboxing halves collapses, it doesn't end them. Whether O5c runs with this gradient
+      or the gap is widened first (more tasks, more pack room for the bonus) is 5zorro's call (relay Shelf, O5b).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.

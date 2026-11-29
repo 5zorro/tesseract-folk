@@ -43,7 +43,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sim import Config, Simulation, work  # noqa: E402
+from sim import Config, Simulation, sandbox, work  # noqa: E402
 from sim.config import parse_overrides  # noqa: E402
 from sim.nursery import load_brain_pool, seed_brains  # noqa: E402
 from sim.simulation import Batch  # noqa: E402
@@ -67,8 +67,9 @@ METRICS = (("optional", "optional"), ("forced", "forced"), ("wage share", "wage_
 
 class Attend:
     """Worker-ticks on shift after `since`, split into the forced and the
-    optional part, and how many of each were within reach of the post (read
-    after each tick, from where the workers ended it)."""
+    optional part, and how many of each were within reach of the post (or,
+    with sandbox, in its area; read after each tick, from where the workers
+    ended it)."""
 
     def __init__(self, sim, since: int):
         self.sim, self.since = sim, since
@@ -116,6 +117,8 @@ class Attend:
         on = offset < cfg.shift_length
         forced = offset < work.forced_ticks(cfg)
         near = np.abs(wrapped_delta(P.pos[w], self.cells[post], cfg.size)).sum(axis=1) <= 1
+        if cfg.sandbox:          # O5: "at the post" includes the occupation area, as for wages (work.at_post)
+            near |= sandbox.in_area(cfg, P.pos[w], self.cells[post])
         for part, mask in (("forced", on & forced), ("optional", on & ~forced)):
             self.ticks[part] += int(mask.sum())
             self.near[part] += int((mask & near).sum())
