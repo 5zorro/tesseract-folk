@@ -2236,6 +2236,25 @@ arms brains / halls / control), round 0 from `snapshots/o2-loopZ-best-{2d,4d}`. 
   (-0.18), 4D 0.316 vs 0.635 (-0.32). Selection then lifts 4D's brains arm 0.316 -> 0.515
   while control falls to 0.214; 2D's brains arm holds near 0.48 (control 0.39). Coming
   back on their own for the shift is partly learnable in 4D within 4 rounds.
+- **Rung C, rounds 4-7 (2026-11-28, resumed with `--rounds 8`, same settings and csv; judged
+  by nursery: mean of the 6 nurseries' mean attendance, paired by nursery index):** against
+  O2's definition of done (attendance above control in every round from round 4 on, in 2D
+  and 4D, and plateaued), **the attendance parts fail in 2D**, so O2 isn't done.
+  - 4D passes the first part: brains 0.642 / 0.661 / 0.693 / 0.625 vs control 0.199 /
+    0.209 / 0.169 / 0.168, ahead in 6 of 6 nurseries every round. Not plateaued yet: gains
+    +0.127, +0.019, +0.032, -0.068 (one round under 0.02, not two in a row).
+  - 2D fails: brains 0.463 / 0.535 / 0.514 / 0.514 vs control 0.469 / 0.478 / 0.483 / 0.565
+    (at or below control in rounds 4 and 7; ahead in 2, 4, 4, 1 of 6 nurseries). 2D's
+    brains arm has plateaued near 0.5 (gains -0.022, 0.000).
+  - Why (measured, `runs/relay-C/report-2d.txt`): in 2D selection on fed + collapses buys
+    foraging, not attendance. The brains arm is better fed (0.41-0.46 vs control's
+    0.32-0.39) and collapses less (1.9-2.2 vs 3.1-3.5 a life) at the same attendance, and
+    attendance's link to fed weakens over the rounds (Spearman, brains arm: +0.77, +0.39,
+    +0.74, +0.24). Control's attendance drifts up while its fed falls. In 4D the two go
+    together (fed 0.96-0.98 vs 0.90-0.93).
+  - Foraging cost (the third part) not measured: races don't record food types per life,
+    and there's no no-post control trained the same way. Next steps are 5zorro's call
+    (`relay/goal.md` Shelf, private).
 - Crossover children lose more fed the further apart their parents' weights are (2D rung
   C: 57% lose > 0.1 above distance 0.8). 4D rung C pairs barely lose (6% at 0.4-0.6, none
   of 5 pairs at 0.6-0.8) because few are that far apart: no test of 4D's threshold beyond
