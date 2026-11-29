@@ -3515,4 +3515,16 @@ senses 5zorro first proposed are deferred).
       Attendance still goes with fed (Spearman +0.75 to +0.92).
     - Reading: with pain, selection beats luck for burying in 2D (brains arm vs control),
       but at 0.2% of poop actions it's far from potty training, and accidents (which can't
-      be buried) stay. What next is 5zorro's (relay shelf D-b).
+      be buried) stay. 5zorro chose a dig knock-out race next (relay shelf D-b).
+  - **Dig knock-out race (measured 2026-11-29, relay item D4; `scripts/d4_dig_knockout.py`, report:
+    `--report-only`, rows `runs/relay-D/d4/knockout-2d.json`).** D3's 16 round-3 2D brains-arm brains
+    that bury (buried > 0.005) raced on round 3's own 8 scenarios, intact and with the dig output
+    forced off (its row's weights zeroed, bias -1e9: no holes dug, 0 vs 1,607 intact). The intact race
+    reproduces D3's saved brain means exactly. Off minus intact, mean over the 16 brains (SE): fed
+    -0.0003 (0.0022), founders' collapses +0.005 (0.028) per 1,000 ticks, the world's potty collapses
+    -0.14 (0.32) per race, attendance -0.001 (0.003); hole poops 2.4 -> 0 per race, against ~509
+    accidents and ~369 poop actions. Reading (the item's rule, 2 SE): burying is not selected for its
+    own payoff: at 2.4 buried poops in ~880 it spares too little pain to show, and switching it off
+    costs nothing in fed either. So D3's rise rode on something else (a linked trait or drift; this
+    test doesn't split those). Potty rounds in the zero-food setup (relay item D5) were to run only if
+    burying were selected for itself, so they are skipped.
