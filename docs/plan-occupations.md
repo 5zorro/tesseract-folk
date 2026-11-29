@@ -3486,6 +3486,21 @@ recorded here.
   snapshots/o2-loopZ-best-4d snapshots/o2-rungB-start-4d --scales 1.0 --csv
   runs/relay-Z/hard-z5-4d.json`). Prediction (private log, "item Z5"): Z5's pool attends at least 0.587
   at x1.0 (`o2-loopZ-best-4d` 0.637 minus 0.05).
+  - **Results (2026-11-29, 171 min; `o2_race_loop.py --report-only --csv runs/relay-Z/z5-4d.json`,
+    `o2_by_nursery.py`).** Brains arm attendance by nursery, rounds 0-5: 0.124 (shared), 0.299, 0.423,
+    0.591, 0.711, 0.768 (control 0.188 -> 0.280), ahead of control in 6 of 6 nurseries every round. Z3's
+    4D reached 0.325, the fixed-hunger loop 0.565 by round 3.
+  - **Hard-end race at x1.0 (`runs/relay-Z/hard-z5-4d.json`), per pool of 20:** Z5 (`snapshots/z5-best-4d`)
+    attends 0.819 (SE 0.014), collapses 0.18 per 1,000, fed 0.882; the fixed-hunger loop's best 0.637 /
+    0.44 / 0.740; the start pool 0.076 / 10.4 / 0.002 (the reference pools exactly as in Z3's race). The
+    prediction held: **with the ladder started where non-attenders collapse, 4D's zero-food ladder beats
+    fixed hunger**, as 2D's did.
+  - **Why it worked (measured):** in rounds 0-2 the nurseries' hall-of-fame merit spread 0.18, 0.08, 0.37
+    (Spearman with attendance -0.19 to -0.36), against Z3's 0.007-0.03; race collapses 1.0-1.4 per 1,000
+    against Z3's 0-0.3. A nursery ranks lives by excess collapses, so an easy end where nobody collapses
+    leaves it nothing to select on. For 5zorro's pattern (part 4, "from a level where basically everyone
+    survives"): in 4D the easy end needs a few collapses among the non-attenders (x0.7: 2.4 per 1,000 in
+    Z2's calibration), not none.
 
 ## Rules this touches
 Both engines (rule 7), fingerprints unchanged with `n_posts = 0`, mass
