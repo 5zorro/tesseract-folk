@@ -3339,6 +3339,34 @@ recorded here.
     arm attendance 2D >= 0.47, 4D >= 0.665 (the zero-food loop's round 3 + 0.1); at the hard end Z's
     pool attends >= 0.05 more than `o2-loopZ-best` in 2D, within 0.05 in 4D, collapses no higher;
     attendance and collapses correlate (Spearman <= -0.5) in the last round's race.
+  - **Results (2026-11-29; 2D 126 min, 4D 163 min; `o2_race_loop.py --report-only --csv
+    runs/relay-Z/z3-{2d,4d}.json`, `o2_by_nursery.py`).** Attendance, mean over nurseries; the
+    zero-food loop (fixed x1.0 hunger, 30 mutations) in brackets:
+
+    | round | hunger 2D / 4D | mutations | 2D brains | 2D control | 4D brains | 4D control | 4D halls |
+    |---|---|---|---|---|---|---|---|
+    | 0 | 0.2 / 0.45 | 120 | 0.220 (0.221) | | 0.079 (0.102) | | |
+    | 1 | 0.224 / 0.528 | 91 | 0.391 (0.279) | 0.380 | 0.108 (0.257) | 0.085 | 0.084 |
+    | 2 | 0.25 / 0.619 | 69 | 0.498 (0.290) | 0.425 | 0.194 (0.414) | 0.107 | 0.134 |
+    | 3 | 0.28 / 0.726 | 52 | 0.591 (0.370) | 0.477 | 0.256 (0.565) | 0.173 | 0.204 |
+    | 4 | 0.313 / 0.852 | 40 | 0.678 | 0.528 | 0.273 | 0.182 | 0.349 |
+    | 5 | 0.35 / 1.0 | 30 | 0.734 | 0.568 | 0.325 | 0.231 | 0.519 |
+
+    - **2D: the ladder works.** Attendance rises every round, ahead of control in 6 of 6 nurseries
+      from round 3. Raced at the hard end (x0.35, `z_calibrate.py`, `runs/relay-Z/hard-2d.json`), the
+      kept pool attends 0.821 with 0.07 collapses per 1,000 ticks and fed 0.805, against the
+      zero-food loop's best 0.668 / 1.69 / 0.660 and the start pool 0.150 / 4.68 / 0.071. At x1.0
+      it still leads (0.590 / 10.0 vs 0.521 / 11.7).
+    - **4D: the ladder loses to fixed hunger.** 0.08 -> 0.33 in 6 rounds, against the zero-food
+      loop's 0.10 -> 0.57 in 3. At x1.0 the kept pool attends 0.356 (collapses 0.40, fed 0.395)
+      against that loop's best 0.637 (0.44, 0.740). At the easy end (x0.45-0.53) 4D race
+      collapses are ~0 for every brain, while mutation is at its highest. The halls arm (whole halls
+      kept) does better than the brains arm from round 4 (0.519 at round 5).
+    - Attending pays in fed throughout (Spearman with fed +0.6 to +0.99); with collapses only
+      weakly in the brains arm (round 5: 2D -0.37, 4D -0.12; control -0.76, -0.74).
+    - **Prediction check:** 2D held; 4D missed on round-5 attendance and the hard-end race; the
+      collapse correlation missed for the brains arm in both dims. The relay consulted the
+      neuroevolution expert before a last 4D attempt (private predictions log, "item Z3").
 
 ## Rules this touches
 Both engines (rule 7), fingerprints unchanged with `n_posts = 0`, mass
