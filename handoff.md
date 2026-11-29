@@ -114,6 +114,10 @@ decides whether lateness should cost more.
     loop's best 0.64), so 4D's easy end needs a few collapses ("Item Z"). O3c: an NPC assembled from an M2 forager and Z3's 2D worker nets attends and feeds
     better than either half alone, below O3b's pool trained in that world (slice O3). O5a: sandbox
     duties built (`sim/sandbox.py`, both engines, off by default; the AI-LLM's choices in slice O5).
+  - Fifth leg (2026-11-29): O3c in 4D: the assembled NPC feeds (0.93) but attends less than Z5's workers alone, because
+    its worker net reads memory only the forager writes; clamping that memory lifts it to 0.57 attending (slice O3, "O3c").
+    O5b, 2D: a scripted sandboxer collapses about half as often as workers who only stand at the post; no hunger level
+    reaches "only sandboxers survive" (slice O5, "O5b"). Both next steps are 5zorro's (relay Shelf O5b, O3c-m).
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**
