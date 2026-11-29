@@ -25,6 +25,13 @@ Each round, per arm:
    round's 3 best-racing halls, raced like their parents. Reported: child
    minus parents' mean fed to mate, and the parents' weight distance.
 
+Schedules (relay item Z, 5zorro's Shelf C1 answer, 2026-11-29: "a lot of mutation at the
+beginning and less over time", "ladder up hunger from a level where basically everyone survives
+to eventually only those who do their occupations survive"): --hunger scales the world's hunger
+(`nutrient_decay` and `metabolism_rate` together, as `anneal.HUNGER`) and --mutations sets
+`mutations_per_birth`, one value per round, the last holding for later rounds; nurseries and
+races both use the round's values.
+
 Results go to --csv after every round; a rerun with the same settings picks up
 after the last round saved. Nurseries are saved under --out and reused only
 if trained exactly as asked (`mr1_ladder.reusable`).
@@ -59,6 +66,7 @@ from mr1_ladder import META, nursery_rules, reusable  # noqa: E402
 from o2_check import QUEUE, work_rules  # noqa: E402
 from o2_race import SEED_BASE, race_brains, world_of  # noqa: E402
 from sim.stats import CAUSES  # noqa: E402
+from anneal import HUNGER  # noqa: E402
 
 ARMS = ("brains", "halls", "control")
 CROSS_FROM = 3                  # crossover parents come from the round's best-racing halls
@@ -69,6 +77,24 @@ SCORES = ("fed", "fed+collapses")   # what the race selects on: fed to mate (5zo
 # ================================================================ pure parts (tested)
 def nursery_seed(rnd: int, k: int) -> int:
     return 300 + 10 * rnd + k
+
+
+def at_round(values: list | None, rnd: int):
+    """A schedule's value for round `rnd` (the last value holds), or None without one."""
+    return values[min(rnd, len(values) - 1)] if values else None
+
+
+def round_overrides(rules: dict, rnd: int, s: dict) -> dict:
+    """The round's schedule as rule overrides on top of `rules` (the nursery's): hunger
+    scales both hunger keys of the world's own values; mutations sets mutations_per_birth."""
+    out = {}
+    h = at_round(s.get("hunger"), rnd)
+    if h is not None:
+        out.update({k: rules[k] * h for k in HUNGER})
+    m = at_round(s.get("mutations"), rnd)
+    if m is not None:
+        out["mutations_per_birth"] = float(m)
+    return out
 
 
 def scenario_seeds(rnd: int, n: int) -> list[int]:
@@ -198,6 +224,7 @@ def train(task: tuple) -> str:
     path = Path(path)
     extra = {**work_rules(dims, "naive", s["food"], s["posts"], s["wage"], True, s["meal_breaks"]), **s["extra"]}
     rules = nursery_rules(dims, QUEUE, nseed, extra)
+    rules.update(round_overrides(rules, s.get("round", 0), s))
     if reusable(path, rules, label, s["train_ticks"]):
         return f"kept {path.name}"
     sim = Simulation(Config(**rules), log_every=1000)
@@ -253,7 +280,7 @@ def run_round(rnd: int, a, s: dict, pools: dict, ex: ProcessPoolExecutor) -> dic
                 pool, label = sources[k % len(sources)], sources[k % len(sources)]
             else:
                 pool, label = pools[arm]["pool"], f"{arm} r{rnd} pool {pools[arm]['tag']}"
-            trains.append((dims, str(path), label, nursery_seed(rnd, k), pool, s))
+            trains.append((dims, str(path), label, nursery_seed(rnd, k), pool, {**s, "round": rnd}))
             paths[(arm, k)] = path
     t0 = time.time()
     for msg in ex.map(train, trains):
@@ -264,7 +291,8 @@ def run_round(rnd: int, a, s: dict, pools: dict, ex: ProcessPoolExecutor) -> dic
     tasks = [(label, path, world, seeds, a.race_ticks, a.founders) for label, path in labels.items()]
     rows = [r for part in ex.map(race, tasks) for r in part]
     brains = brain_means(rows)
-    record = {"round": rnd, "paths": labels, "brains": brains, "arms": {}}
+    record = {"round": rnd, "paths": labels, "brains": brains, "arms": {},
+              "schedule": {"hunger": at_round(s.get("hunger"), rnd), "mutations": at_round(s.get("mutations"), rnd)}}
     for arm in arms:
         mine = [b for b in brains if b["nursery"].startswith(f"{arm} ")]
         rng = np.random.default_rng([dims, rnd, (ARMS + ("shared",)).index(arm)])
@@ -325,6 +353,9 @@ def report(saved: dict) -> None:
           f"{'best hall opt':>13s} | {'kept: opt':>9s} {'fed':>6s} | cross (child - parents fed, distance, n)")
     for rec in saved["rounds"]:
         arms = ["shared"] if rec["round"] == 0 else list(ARMS)
+        sched = rec.get("schedule") or {}
+        if any(v is not None for v in sched.values()):
+            print(f"{rec['round']:>5} schedule: hunger x{sched.get('hunger')}, mutations_per_birth {sched.get('mutations')}")
         for arm in arms:
             mine = [b for b in rec["brains"] if b["nursery"].startswith(f"{arm} ")]
             s = summary(mine)
@@ -440,6 +471,10 @@ def main() -> None:
                     "instead of the M2 pools, e.g. a pool written by --export")
     ap.add_argument("--export", nargs=2, metavar=("ARM", "DIR"),
                     help="with --report-only: write the last round's pool kept by ARM to DIR")
+    ap.add_argument("--hunger", type=float, nargs="+", default=None,
+                    help="per-round scale on the world's hunger (nutrient_decay and metabolism_rate); last holds")
+    ap.add_argument("--mutations", type=float, nargs="+", default=None,
+                    help="per-round mutations_per_birth; last holds")
     ap.add_argument("--out", default="snapshots/o2-loop")
     ap.add_argument("--csv", default="runs/o2-loop.json")
     ap.add_argument("--jobs", type=int, default=None)
@@ -458,8 +493,11 @@ def main() -> None:
         settings.pop("score")
     if not a.start:
         settings.pop("start")
+    for k in ("hunger", "mutations"):     # runs from before the schedules keep matching their files
+        if getattr(a, k) is None:
+            settings.pop(k)
     s = {"food": a.food, "posts": a.posts, "wage": a.wage, "meal_breaks": a.meal_breaks,
-         "extra": parse_overrides(a.set), "train_ticks": a.train_ticks}
+         "extra": parse_overrides(a.set), "train_ticks": a.train_ticks, "hunger": a.hunger, "mutations": a.mutations}
     saved = {"settings": settings, "rounds": []}
     if csv.exists():
         old = json.loads(csv.read_text())

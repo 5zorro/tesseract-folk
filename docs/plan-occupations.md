@@ -3296,6 +3296,27 @@ Still open:
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
 
+## Item Z: zero food, mutation down, hunger up (5zorro, 2026-11-29)
+5zorro's answer to the relay's question after rung C (private Shelf, card C1): for occupations to
+have selection pressure, the workers should have no food from foraging. The discriminating test:
+(1) zero food, (2) occupations and mating, (3) a lot of mutation at the beginning and less over
+time, (4) hunger laddered up from a level where basically everyone survives to one where only
+those who do their occupations survive (the pattern used to train the foragers, `scripts/anneal.py`
+`--mode ramp`). Parts 1-2 ran once as the zero-food race loop above, with fixed mutation and hunger.
+Design (the AI-LLM's choices, change freely):
+- The zero-food race loop's settings and start pool (`o2-rungB-start-{2d,4d}`, "Zero-food race
+  loop" above), so that loop (`runs/o2-loopZ-{2d,4d}.json`, same nursery and scenario seeds) is the
+  fixed-schedule comparison.
+- Per-round schedules in `o2_race_loop.py`: `--hunger` scales the world's `nutrient_decay` and
+  `metabolism_rate` together (the anneal's one hunger dial); `--mutations` sets
+  `mutations_per_birth` (lineage-adaptive scaling stays on). Nurseries and races use the round's
+  values; the last value holds.
+- The ladder's ends from a calibration (`scripts/z_calibrate.py`): race the start pool and the
+  zero-food loop's best at several hunger scales; thresholds in its docstring.
+Transition points (relay): **Z1** schedules built and tested, committed; **Z2** calibration run,
+ends chosen, recorded here; **Z3** the scheduled loop run, compared with the zero-food loop, and
+recorded here.
+
 ## Rules this touches
 Both engines (rule 7), fingerprints unchanged with `n_posts = 0`, mass
 conservation for wages (rule 1), N-dimensional posts and walks (rule 2), no

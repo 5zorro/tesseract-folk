@@ -596,3 +596,28 @@ def test_race_loop_worker_ticks_means():
     assert b["worker_ticks"] == 200.0
     old, = loop.brain_means([base])
     assert math.isnan(old["worker_ticks"])
+
+
+def test_race_loop_round_schedules():
+    """Relay item Z: --hunger scales both hunger keys of the world's own values, --mutations
+    sets mutations_per_birth, one value per round with the last holding; none, no overrides."""
+    import scripts.o2_race_loop as loop
+    rules = {"nutrient_decay": 0.002, "metabolism_rate": 0.01, "seed": 1}
+    s = {"hunger": [0.5, 2.0], "mutations": [120, 60, 30]}
+    assert loop.round_overrides(rules, 0, s) == {"nutrient_decay": 0.001, "metabolism_rate": 0.005,
+                                                 "mutations_per_birth": 120.0}
+    assert loop.round_overrides(rules, 5, s) == {"nutrient_decay": 0.004, "metabolism_rate": 0.02,
+                                                 "mutations_per_birth": 30.0}
+    assert loop.round_overrides(rules, 2, {"hunger": None, "mutations": None}) == {}
+    assert loop.at_round([1, 2], 1) == 2 and loop.at_round(None, 3) is None
+
+
+def test_z_calibrate_ends():
+    """z_calibrate.ends: the easy end is the highest scale whose least-attending quarter barely
+    collapses; the hard end the lowest where it collapses a lot and the most-attending doesn't."""
+    import scripts.z_calibrate as z
+    q = {0.1: {"low_collapses": 0.2, "high_collapses": 0.1}, 0.2: {"low_collapses": 0.5, "high_collapses": 0.2},
+         0.4: {"low_collapses": 6.0, "high_collapses": 2.0}, 0.7: {"low_collapses": 9.0, "high_collapses": 1.5},
+         1.0: {"low_collapses": 12.0, "high_collapses": 1.0}}
+    assert z.ends(q) == (0.2, 0.7)
+    assert z.ends({1.0: {"low_collapses": 3.0, "high_collapses": 3.0}}) == (None, None)
