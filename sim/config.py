@@ -292,6 +292,15 @@ class Config:
     # its own post while its shift is off takes this damage per tick (cause
     # "pain"), except on its way to or in the outhouse. 0 = off.
     post_pain: float = 0.0
+    # Potty pain (5zorro, 2026-11-28, relay item D: "pooping outside a hole or
+    # outhouse causes the pooper damage for a number of ticks, whatever the stink
+    # around it"; a consequence like post_pain, not a fitness reward). A poop that
+    # lands in the poop pool on a cell that isn't an outhouse (a `poop` action
+    # with no open hole, or a bowel accident) gives the pooper potty_pain damage
+    # per tick (cause "potty") for potty_pain_ticks ticks, counting the tick of
+    # the poop; a new poop restarts the count. 0 = off.
+    potty_pain: float = 0.0
+    potty_pain_ticks: int = 20
     # Unemployment wage (5zorro, 2026-11-21: newcomers fed "just enough to
     # survive" until their first occupation tick): an NPC that hasn't yet had a
     # tick of its first shift, within dole_margin of a starvation line (lowest

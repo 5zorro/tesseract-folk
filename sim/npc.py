@@ -11,7 +11,7 @@ BASE_ACTIONS = ["stay", "eat", "pick_up", "give", "poop", "mate", "pray", "worsh
 
 # Everything that can lower health. A collapse or death is blamed on whichever
 # cause did the most damage since the NPC was last at full health.
-DAMAGE_CAUSES = ["nutrient_starve", "body_starve", "stink", "smite", "elder", "pain"]
+DAMAGE_CAUSES = ["nutrient_starve", "body_starve", "stink", "smite", "elder", "pain", "potty"]
 
 
 # Actions Config.actions_off may switch off (moves, eating and poop stay).
@@ -212,6 +212,7 @@ class NPC:
     shift_ticks: int = 0
     to_outhouse: bool = False      # being walked to the outhouse (Config.outhouses)
     employed: bool = False         # had a tick of its first shift (Config.unemployment_dole)
+    potty: int = 0                 # ticks of potty pain left (Config.potty_pain)
 
     def __post_init__(self):
         if self.eaten is None:

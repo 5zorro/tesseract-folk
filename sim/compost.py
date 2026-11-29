@@ -32,6 +32,10 @@ def check_settings(cfg) -> None:
         raise ValueError(f"compost_city_radius must be a number >= 0, got {cfg.compost_city_radius!r}")
     if int(cfg.compost_hole_ticks) != cfg.compost_hole_ticks or cfg.compost_hole_ticks < 1:
         raise ValueError(f"compost_hole_ticks must be a whole number >= 1, got {cfg.compost_hole_ticks!r}")
+    if not (math.isfinite(cfg.potty_pain) and cfg.potty_pain >= 0):
+        raise ValueError(f"potty_pain must be a number >= 0, got {cfg.potty_pain!r}")
+    if int(cfg.potty_pain_ticks) != cfg.potty_pain_ticks or cfg.potty_pain_ticks < 1:
+        raise ValueError(f"potty_pain_ticks must be a whole number >= 1, got {cfg.potty_pain_ticks!r}")
 
 
 def in_city(cfg, posts, cell) -> bool:

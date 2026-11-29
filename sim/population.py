@@ -31,6 +31,7 @@ SCALARS = {
     "kid_excess_sum": np.float64, "trial_of": np.int64,
     "post": np.int64, "walking": np.bool_, "frazzled": np.int64, "on_post": np.bool_,
     "shift_clean": np.bool_, "shift_ticks": np.int64, "to_outhouse": np.bool_, "employed": np.bool_,
+    "potty": np.int64,
 }
 VECTORS = ("nutrients", "satiation", "inventory", "memory", "eaten")   # float rows
 INT_VECTORS = ("queue",)                                               # whole-number rows
@@ -42,7 +43,7 @@ CAUSE = {c: i for i, c in enumerate(DAMAGE_CAUSES)}
 # Within one tick, damage is taken in this order (smiting comes from praying,
 # before metabolism; then metabolism's causes in its order). Used to rebuild a
 # damage dict's insertion order, which picks the main cause when two tie.
-_CAUSE_RANK = {"smite": 0, "nutrient_starve": 1, "body_starve": 2, "stink": 3, "pain": 4, "elder": 5}
+_CAUSE_RANK = {"smite": 0, "nutrient_starve": 1, "body_starve": 2, "stink": 3, "pain": 4, "potty": 5, "elder": 6}
 
 
 class Population:

@@ -3272,5 +3272,14 @@ senses 5zorro first proposed are deferred).
   - Untested ways it might take hold: a payoff the digger keeps (its own stink
     exposure), a sense for holes (the deferred occupation-area senses), many more
     rounds.
-- **Not yet measured:** whether holes lift the stink ceiling the density ladders
-  measure (plan-m3 "What limits each world": stink sets K).
+- **Holes and the stink ceiling (measured 2026-11-28):** a hand-built digger burying ~97%
+  of poops lifts K by at most ~1 bin (plan-m3, "Would compost holes raise K if used?").
+- **Potty pain (5zorro's design, 2026-11-28; built 2026-11-28, both engines, off by default,
+  fingerprints unchanged):** `potty_pain` (damage per tick, cause "potty") for
+  `potty_pain_ticks` ticks after a poop lands in the poop pool outside an outhouse: a
+  `poop` action with no open hole, or a bowel accident; a new poop restarts the count. A
+  consequence like `post_pain`, not a fitness reward: today a loafer faces no more
+  selection pressure than a potty-trained brain. Accidents count because they are poops
+  outside a hole too (otherwise never pooping and having accidents escapes it); that
+  reading is 5zorro's to confirm. Tests: `tests/test_potty.py`, two `test_engines` cases.
+  Next: ladder damage x duration, then potty rounds with a hall-of-fame race.

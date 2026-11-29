@@ -437,6 +437,7 @@ class ReferenceSimulation:
                 if buried is None:
                     self.world.poop[npc.pos] += npc.bowel
                     npc.bowel = 0.0
+                    self._potty(npc)
                 else:
                     npc.bowel -= buried               # exact transfer: what the soil gained
                 self.stats.count("poops")
@@ -638,6 +639,7 @@ class ReferenceSimulation:
             w.poop[npc.pos] += npc.bowel
             npc.bowel = 0.0
             self.stats.count("accidents")
+            self._potty(npc)
 
         idle = npc.idle_streak > cfg.idle_grace_ticks
         decay = cfg.nutrient_decay * (cfg.idle_hunger_multiplier if idle else 1.0)
@@ -666,6 +668,9 @@ class ReferenceSimulation:
         if work.in_pain(cfg, self.tick, npc, self.posts, self.relieved):
             damage["pain"] = cfg.post_pain
             self.stats.count("work_pain_ticks")
+        if npc.potty > 0:                        # potty pain: pooped outside a hole or outhouse
+            damage["potty"] = cfg.potty_pain
+            npc.potty -= 1
         if npc.age > cfg.old_age:
             damage["elder"] = cfg.elder_decline * (npc.age - cfg.old_age) / cfg.old_age
 
@@ -677,6 +682,13 @@ class ReferenceSimulation:
             if npc.health >= 1.0:
                 npc.damage.clear()
 
+
+    def _potty(self, npc: NPC) -> None:
+        """A poop just landed in the poop pool: unless the cell is an outhouse,
+        potty pain for potty_pain_ticks ticks (Config.potty_pain)."""
+        w = self.world
+        if self.cfg.potty_pain > 0 and not (w.quiet is not None and w.quiet[npc.pos]):
+            npc.potty = int(self.cfg.potty_pain_ticks)
 
     def _fall(self, npc: NPC) -> None:
         """Health ran out: elders die, the young collapse."""

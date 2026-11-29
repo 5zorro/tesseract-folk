@@ -76,6 +76,13 @@ CASES = {
                                            compost_hole_ticks=40, eat_pack_action=True, wage_rule="pack"),
     "compost holes, 4d, no posts": dict(dims=4, size=5, food_growth_rate=0.005, old_age=120,   # deaths by age
                                         compost_holes=True, compost_hole_ticks=25),
+    "potty pain, compost holes": dict(compost_holes=True, compost_hole_ticks=40, potty_pain=0.02,
+                                      potty_pain_ticks=15),
+    "potty pain, holes, outhouses, 4d": dict(dims=4, size=5, food_growth_rate=0.005, old_age=120, n_posts=1,
+                                             workers_per_post=0, outhouses=True, metabolism_rate=0.02,
+                                             wage_rule="meal", wage=1.0, day_length=30, shift_length=10,
+                                             compost_holes=True, compost_hole_ticks=25, potty_pain=0.03,
+                                             potty_pain_ticks=8),
     "zero food, unemployment dole, 4d": dict(dims=4, size=5, old_age=250, food_growth_rate=0.0,
                                              initial_food_fraction=0.0, n_posts=2, workers_per_post=0,
                                              forced_share=0.0, wage_rule="pack", wage=2.0, meal_breaks=2,

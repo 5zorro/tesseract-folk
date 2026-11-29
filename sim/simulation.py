@@ -1567,6 +1567,7 @@ class Batch:
             np.add.at(self.poop.reshape(-1), wn[into] * self.cells + flat[into], P.bowel[slots[into]])  # priority order
             s = slots[poop]
             P.bowel[slots[into]] = 0.0
+            self._potty(slots[into])
             self._count("poops", wn[poop])
             did[poop] = True
         names = {"answered": "prayers_answered", "silent": "prayers_silent",
@@ -1605,6 +1606,7 @@ class Batch:
             np.add.at(self.poop.reshape(-1), g[accident], P.bowel[a])     # in priority order
             P.bowel[a] = 0.0
             self._count("accidents", wn[accident])
+            self._potty(a)
 
         idle = P.idle_streak[s] > p("idle_grace_ticks")
         decay = p("nutrient_decay")
@@ -1649,14 +1651,30 @@ class Batch:
         if pain.any():
             P.add_damage(s[pain], "pain", p("post_pain")[pain], self.tick)
             self._count("work_pain_ticks", wn[pain])
+        potty = P.potty[s] > 0                  # potty pain: pooped outside a hole or outhouse
+        if potty.any():
+            P.add_damage(s[potty], "potty", p("potty_pain")[potty], self.tick)
+            P.potty[s[potty]] -= 1
         P.add_damage(s[elder], "elder",
                      p("elder_decline")[elder] * (P.age[s[elder]] - old[elder]) / old[elder], self.tick)
-        heal = ~(starving | thin | stinky | pain | elder) & (lowest > 0.4)
+        heal = ~(starving | thin | stinky | pain | potty | elder) & (lowest > 0.4)
         h = s[heal]
         P.health[h] = np.minimum(1.0, P.health[h] + p("heal_rate")[heal])
         whole = h[P.health[h] >= 1.0]
         P.damage[whole] = 0.0
         P.damage_seq[whole] = 0
+
+    def _potty(self, slots: np.ndarray) -> None:
+        """Reference._potty for many: these NPCs' poops just landed in the poop
+        pool; unless on an outhouse cell, potty pain for potty_pain_ticks ticks."""
+        if not slots.size:
+            return
+        P = self.pop
+        wn = P.world[slots]
+        on = self._p("potty_pain", wn) > 0
+        if self._quiet is not None:
+            on &= ~self._quiet.reshape(-1)[wn * self.cells + self._flat(P.pos[slots])]
+        P.potty[slots[on]] = self._p("potty_pain_ticks", wn[on]).astype(np.int64)
 
     def _pain(self, s: np.ndarray, wn: np.ndarray) -> np.ndarray:
         """work.in_pain for many: within reach of its own post while its shift
