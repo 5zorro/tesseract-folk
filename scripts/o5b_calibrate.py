@@ -70,10 +70,13 @@ MODES = ("brain", "mixed")
 
 _decide = Batch.decide_all
 SCRIPTED = False      # set per task in each worker process (a task runs start to end in one process)
+FOUNDERS = 0          # founders per world (set per task): only founders run the script, as `groups` counts
+HELD: set = set()     # slots the script steered last tick (reset per task)
 
 
 def scripted(npc_id: int) -> bool:
-    return SCRIPTED and npc_id % SHARE == 0
+    # A founder's id is below FOUNDERS (each world numbers from 0); children and top-ups come after.
+    return SCRIPTED and npc_id < FOUNDERS and npc_id % SHARE == 0
 
 
 def decide(self, order: np.ndarray) -> np.ndarray:
@@ -83,14 +86,18 @@ def decide(self, order: np.ndarray) -> np.ndarray:
     idx = {a: i for i, a in enumerate(self.sims[0].actions)}
     keep = {idx[k] for k in KEEP if k in idx}
     P = self.pop
+    held = set()
     for i, slot in enumerate(order.tolist()):
         if not P.alive[slot] or P.post[slot] < 0 or int(acts[i]) in keep or not scripted(int(P.id[slot])):
+            release(P, slot, acts[i])
             continue
         sim = self.sims[int(P.world[slot])]
         post = int(P.post[slot])
         t = sim.tasks[post]
         if t[sandbox.STATION] < 0:
+            release(P, slot, acts[i])
             continue
+        held.add(slot)
         station = sandbox.station_cell(sim.cfg, sim.posts[post][0], t[sandbox.STATION])
         pos = tuple(int(v) for v in P.pos[slot])
         acts[i] = idx["sandbox"] if pos == station else work.walk_action(idx, np.array(pos), np.array(station),
@@ -99,7 +106,17 @@ def decide(self, order: np.ndarray) -> np.ndarray:
             # the reaction queue would run this 3 ticks late, from a stale position: the script fills
             # the queue with its choice so it runs now (a controller may rewrite its queue, MR1 seams)
             P.queue[slot] = acts[i]
+    HELD.clear()
+    HELD.update(held)
     return acts
+
+
+def release(P, slot: int, act) -> None:
+    """Hand a slot the script steered last tick back to its brain at once: its queue still holds the
+    script's last choice, which would otherwise run for the next ticks (a refused `sandbox` off the
+    station). Review of 4bf9ade, 2026-11-29 (F4)."""
+    if slot in HELD and P.queue.shape[1]:
+        P.queue[slot] = act
 
 
 Batch.decide_all = decide        # a no-op unless SCRIPTED (this script's processes only)
@@ -137,9 +154,11 @@ def world(dims: int, a, scale: float, fraction: float, sandbox_wage: float) -> d
 
 
 def play(task: tuple) -> list[dict]:
-    global SCRIPTED
+    global SCRIPTED, FOUNDERS
     pool, k, rules, seeds, ticks, founders, cell = task
     SCRIPTED = cell["mode"] == "mixed"
+    FOUNDERS = founders
+    HELD.clear()
     entry = load_brain_pool(ROOT / pool)[k]
     rows = race_brains(Path(pool).name, [{"brain": entry["brain"], "merit": float("nan")}], rules, seeds,
                        ticks, founders, watch=Groups)

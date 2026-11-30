@@ -3418,29 +3418,37 @@ Still open:
     snapshot's sandbox state is range-checked. Logged, not fixed (private open items): the
     array engine's per-NPC sandbox loops (~10-15% slower per tick with sandbox on, measured by
     the review), and "at the post" written in three places.
-  - **O5b, the wage gap and the hunger ends (2D, measured 2026-11-29; `scripts/o5b_calibrate.py --report-only --csv
-    runs/relay-O5/calib-2d.json`).** Z's zero-food world (`z_calibrate.py`'s rules) with `sandbox=true`; the plain wage
-    cut to f x 4.0, each task done paying `sandbox_wage` s. Z3's 2D hall (`snapshots/z3-best-2d`, 20) raced clonal
-    (`brain`: they never sandbox, their sandbox senses start at zero weight) and in **mixed** worlds, where every 5th
-    founder also runs a hand-built sandboxer (a probe in the script, not a rule). Why mixed: one task at a time per
-    post, so ~15 clonal sandboxers share it (~0.3 tasks each a shift), while a nursery's first sandboxers are rare and
-    get most of the tasks. The AI-LLM's choices, change freely: f and s; the script ignores the brain's
-    eat_most/eat_need (no ground food: these brains use them to stand still) and fills the reaction queue with its
-    choice (else it runs 3 ticks late); race attendance (`o2_rung_a.Attend`) now counts the area as "at the post", as
-    wages do (unchanged with sandbox off). Collapses per 1,000 founder ticks, clonal / mixed sandboxers / mixed others:
+  - **O5b, the wage gap and the hunger ends (2D, measured 2026-11-29, rerun the same day after two fixes;
+    `scripts/o5b_calibrate.py --report-only --csv runs/relay-O5/calib-2d-fixed.json`).** Z's zero-food world
+    (`z_calibrate.py`'s rules) with `sandbox=true`; the plain wage cut to f x 4.0, each task done paying `sandbox_wage`
+    s. Z3's 2D hall (`snapshots/z3-best-2d`, 20) raced clonal (`brain`: they never sandbox, their sandbox senses start
+    at zero weight) and in **mixed** worlds, where every 5th founder also runs a hand-built sandboxer (a probe in the
+    script, not a rule). Why mixed: one task at a time per post, so ~15 clonal sandboxers share it (~0.3 tasks each a
+    shift), while a nursery's first sandboxers are rare and get most of the tasks. The AI-LLM's choices, change freely:
+    f and s; the script ignores the brain's eat_most/eat_need (no ground food: these brains use them to stand still)
+    and fills the reaction queue with its choice (else it runs 3 ticks late); race attendance (`o2_rung_a.Attend`) now
+    counts the area as "at the post", as wages do (unchanged with sandbox off). Collapses per 1,000 founder ticks,
+    clonal / mixed sandboxers / mixed others:
 
     | hunger x | 0.2 | 0.25 | 0.3 | 0.35 | 0.45 | 0.6 |
     |---|---|---|---|---|---|---|
-    | f 0.25, s 0.4 | 0.15 / 0.09 / 0.15 | 0.45 / 0.30 / 0.43 | 1.27 / 0.62 / 1.26 | 1.82 / 0.81 / 1.77 | 2.60 / 1.54 / 2.60 | 9.94 / 3.58 / 9.15 |
-    | f 0.5, s 0.4 | 0.02 / 0.02 / 0.02 | 0.04 / 0.10 / 0.04 | 0.10 / 0.25 / 0.08 | 0.28 / 0.39 / 0.30 | 1.25 / 0.84 / 1.17 | 3.12 / 2.10 / 2.83 |
+    | f 0.25, s 0.4 | 0.15 / 0.01 / 0.17 | 0.45 / 0.02 / 0.42 | 1.27 / 0.07 / 1.19 | 1.82 / 0.14 / 1.72 | 2.60 / 0.52 / 2.62 | 9.94 / 1.53 / 9.72 |
+    | f 0.5, s 0.4 | 0.02 / 0.01 / 0.03 | 0.04 / 0.01 / 0.02 | 0.10 / 0.04 / 0.10 | 0.28 / 0.06 / 0.26 | 1.25 / 0.20 / 1.19 | 3.12 / 1.16 / 3.06 |
 
-    - Sandboxers do ~65 of ~77 tasks per world and collapse about half as often as the others once collapses
-      appear (ratio 1.7-2.8x at f 0.25). s above ~0.4 is mostly lost to pack room (s 0.8: 28 unpaid vs 7).
-    - **Ends:** f 0.25, s 0.4: easy end x0.3 (clonal 1.27: a few collapses to rank by, Z5's lesson); **no hard end**
-      by Z2's thresholds (no scale with non-sandboxers >= 5 and sandboxers <= 1.7). The steepest gradient on the grid
-      is x0.6 (9.2 vs 3.6). f 0.5: easy end x0.45, no hard end. So "until only those who sandbox survive" isn't
-      reached with this pay: sandboxing halves collapses, it doesn't end them. Whether O5c runs with this gradient
-      or the gap is widened first (more tasks, more pack room for the bonus) is 5zorro's call (relay Shelf, O5b).
+    - **The first run was wrong (fixed 2026-11-29, attended review of 4bf9ade).** Its script (F4) left its last
+      choice in the reaction queue when it handed a founder back, so stale actions ran for the next ticks (a refused
+      `sandbox` off the station, the brain's own eat_pack delayed), and (F5) it also steered newborns whose id was a
+      multiple of 5. That run (`runs/relay-O5/calib-2d.json`) showed sandboxers collapsing only about half as often,
+      with no hard end. Clonal worlds are identical in both runs (they never run the script). The rerun doesn't split
+      F4's share from F5's. ~50-70 refused `sandbox` a mixed world remain (~1 clonal), cause not yet traced.
+    - Scripted sandboxers do 66-71 of the 78-81 tasks opened per world (clonal worlds do 0, the founders that don't
+      run the script none recorded: the script keeps no per-group task counts). Once collapses appear (x0.3 and up)
+      they collapse **5-17x less** than the other founders in the same worlds (f 0.25: x0.3 17x, x0.45 5x, x0.6 6.4x).
+      s above ~0.4 is mostly lost to pack room (the first run's note from an s 0.8 run that wasn't saved).
+    - **Ends:** f 0.25, s 0.4: easy end x0.3 (clonal 1.27: a few collapses to rank by, Z5's lesson); **hard end x0.6**
+      by Z2's thresholds (clonal 9.94 >= 5, sandboxers 1.53 <= 1.7). f 0.5: easy end x0.45, no hard end. So with f 0.25
+      the ladder x0.3 -> x0.6 does reach "only those who sandbox survive" in Z2's sense. Starting O5c is 5zorro's call
+      (relay Shelf, O5b).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
