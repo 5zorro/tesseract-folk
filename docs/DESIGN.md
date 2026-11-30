@@ -274,6 +274,14 @@ re-derive. So:
 - **Two kinds of movers** (5zorro, 2026-11-04): land walkers can't fly, so they
   live on 3D surfaces (`--dims 3`); 4D fish and birds move freely in 4D. Both
   have to work, so M2 is judged in 3D and in 4D.
+- **Why most work runs in 2D and 4D, and the final runs** (5zorro, 2026-11-29):
+  2D is closest to a game like Skyrim (walkers on a surface) and the easiest to
+  debug; 4D is the hardest brain and the hardest to debug. So the work is built
+  on 2D and 4D to uncover the relationships underneath, and kept general enough
+  for a mod in most games. Then the final runs: 2D, to see whether it all comes
+  together; 3D, for creatures that move freely in a 3D volume (e.g. fish people);
+  and 4D Miner's land walkers (3D brains, the NPCs players deal with most) and
+  flyers (4D brains, the bird model whose relationships were found first).
 - Port order: brain forward pass and JSON loading, then world fields, then NPC
   loop, then rendering and the 4D body.
 - Risks: the framework is reverse-engineered (game updates can break mods),
