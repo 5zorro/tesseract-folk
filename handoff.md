@@ -120,6 +120,11 @@ decides whether lateness should cost more.
     less than workers who only stand at the post, and the ladder x0.3 -> x0.6 has a hard end, barely (slice O5, "O5b";
     the first run's "about half as often" was the script's bugs). Next on O5 is card O5r on the relay Shelf (a memory
     gym first, relay item G1); card O3c-m stays open.
+  - Sixth leg (2026-11-30): G1a, the memory gym. New rule `sandbox_chime` / `sandbox_chime_delay` (`sim/sandbox.py` "The
+    chime", both engines, off by default, fingerprints unchanged): a one-tick chime names a random station, workable only
+    after the delay. `scripts/g1_gym.py` measures whether workers stand on the named station. Z3's 2D hall with random
+    chime weights shows no skill at delays 1-8, and 6 race-loop rounds in that world gave 0 tasks done and no skill
+    (plan-memory-reaction "MR3: memory gym"). Next is 5zorro's (relay Shelf card G1-a).
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**

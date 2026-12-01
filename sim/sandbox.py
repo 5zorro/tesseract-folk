@@ -49,6 +49,8 @@ import numpy as np
 from . import keyed
 from .world import wrapped_delta
 
+# With the chime, "opened" counts chimes: a task chimed but not yet workable when the shift ends
+# counts as unfinished.
 # sandbox_unfinished: still open when the shift ended (so opened = done + expired + unfinished,
 # plus one if a task is open now)
 SANDBOX_COUNTERS = ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_unfinished", "sandbox_refused")
@@ -66,6 +68,8 @@ def check_settings(cfg) -> None:
             raise ValueError(f"{name} must be a whole number >= {low}, got {v!r}")
     if cfg.sandbox_chime and not cfg.sandbox:
         raise ValueError("sandbox_chime needs sandbox")
+    if cfg.sandbox_chime and cfg.sandbox_chime_delay >= cfg.shift_length:
+        raise ValueError("sandbox_chime_delay must be shorter than shift_length (else no task can be worked)")
     if not (math.isfinite(cfg.sandbox_wage) and cfg.sandbox_wage >= 0):
         raise ValueError(f"sandbox_wage must be a number >= 0, got {cfg.sandbox_wage!r}")
     if not cfg.sandbox:

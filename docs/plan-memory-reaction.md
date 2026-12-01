@@ -757,6 +757,7 @@ collapses 10.66 vs 10.76 per 1,000 ticks, attendance 0.54 vs 0.54) as the hunger
 collapses 1.5 -> 10.7 and cut attendance 0.80 -> 0.54. Reading (model): pay for a chimed task
 needs three changes at once (press `sandbox`, on the named station, after the delay), the start
 brains never press `sandbox` (O5b), and nothing pays a part of it, so selection sees nothing.
+4D wasn't run (the item says 2D first; with 2D at zero there was nothing for 4D to compare).
 G1b (the memory options for card O3c-m) needs a brain that uses memory first; what to do next
 is 5zorro's (relay Shelf, card G1-a). Prediction and HIT: the private predictions log, "item
 G1a rounds".

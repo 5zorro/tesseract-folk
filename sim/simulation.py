@@ -184,6 +184,8 @@ class Simulation:
             raise ValueError(f"{name} can't change mid-run")
         if self.cfg.n_posts and name in ("day_length", "outhouses"):
             raise ValueError(f"{name} can't change mid-run: the posts and outhouses follow from it")
+        if name == "sandbox_chime_delay":     # a waiting task's chime tick is OPENED - delay (sim/sandbox.py)
+            raise ValueError(f"{name} can't change mid-run: a task waiting out its delay would chime again or never")
         value = type(current)(value)
         setattr(self.cfg, name, value)
         try:

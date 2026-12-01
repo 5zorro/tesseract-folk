@@ -290,3 +290,11 @@ def test_the_chime_survives_a_snapshot(tmp_path):
     save_snapshot(sim, tmp_path / "s")
     back = load_snapshot(tmp_path / "s")
     assert back.tasks == sim.tasks and back.cfg.sandbox_chime and sandbox.chiming(back, 0)
+
+
+def test_the_chime_delay_must_fit_the_shift_and_cannot_change_mid_run():
+    with pytest.raises(ValueError, match="shorter than shift_length"):
+        Simulation(Config(**{**BASE, **CHIME, "sandbox_chime_delay": BASE["shift_length"]}))
+    sim = Simulation(Config(**{**BASE, **CHIME}))
+    with pytest.raises(ValueError, match="sandbox_chime_delay"):
+        sim.set_rule("sandbox_chime_delay", 2)

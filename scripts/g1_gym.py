@@ -116,6 +116,8 @@ class ChimeWatch(MemWatch):
 
 
 def world(a, delay: int) -> dict:
+    if "worker_net" in a.set:      # fit would copy the forager into a worker net before the chime weights are set
+        raise SystemExit("g1_gym wires the chime into the forager only: worker_net isn't supported (G1b's job)")
     ns = argparse.Namespace(**{**vars(a), "set": f"{a.set},sandbox_chime=true,sandbox_chime_delay={delay},"
                                                  f"sandbox_task_ticks={a.window}"})
     return o5b_calibrate.world(a.dims, ns, a.scale, a.wage_fraction, a.sandbox_wage)
@@ -134,6 +136,8 @@ def versions(pool: str, rules: dict, n_variants: int, trained: bool = False) -> 
     for k, entry in enumerate(load_brain_pool(ROOT / pool)):
         base = fit(entry["brain"], probe)
         if trained:
+            if not base.w1[:, chime].any():
+                print(f"warning: entry {k} has no chime weights (deaf and as trained are the same)", flush=True)
             deaf = base.w1.copy()
             deaf[:, chime] = 0.0
             out += [(k, 0, Brain(deaf, base.b1.copy(), base.w2.copy(), base.b2.copy(), base.memory, base.worker)),
@@ -199,7 +203,7 @@ def report(saved: dict) -> None:
                   f"{(skill(held) if held and arm == 'memory' else float('nan')):>+7.3f}")
     print("deaf/random: mean skill of the deaf and the random-chime versions; sd: spread of the random ones; "
           "lift: a random version minus its own entry's deaf one (mean); >2se: random versions whose lift is "
-          "above 2 sqrt(2) / sqrt(their events) (a crude bound that ignores events sharing a world); bestA: the best random version on half A of "
+          "above 2 sqrt(2) / sqrt(the mean events of a version) (a crude bound that ignores events sharing a world); bestA: the best random version on half A of "
           "the scenarios, itsB: the same version on half B, heldB: on half B with its memory held")
 
 
@@ -257,7 +261,10 @@ def main() -> None:
             mem_slice = Simulation(Config(**{**rules, "initial_npcs": 1})).sense_layout()["memory"]
             held = []
             for k, v, b in vs:
+                # clamp_memory reads rows by their entry's index in its brain list: one brain here, so entry 0
                 own = [dict(r, entry=0) for r in mem if (r["entry"], r["version"]) == (k, v)]
+                if not sum(r["mem_n"] for r in own):
+                    raise SystemExit(f"entry {k} version {v}: no on-shift worker ticks to clamp memory at")
                 held.append((k, v, clamp_memory([b], own, mem_slice)[0]))
             cell = {"delay": delay, "arm": "held"}
             rows += [r for part in ex.map(play, [(k, v, b, rules, seeds, a.ticks, a.founders, cell)

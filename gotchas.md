@@ -48,6 +48,9 @@ Traps that already bit us, by area. Add to this when something surprises you.
   and `shift_length` 6, post 0's first-day shift is ticks 1-5 and tick 6 is
   pay day. Tests that count shift ticks after `run(n)` must count from 1
   (tests/test_zero_food.py guards it).
+- **Race founders start at age 0 and take a post only at `adult_age` (300).** A race or probe shorter than ~300 ticks
+  measures no work at all (attendance nan, no workers on shift); the race scripts default to 900-1,200 ticks. Status:
+  known, guarded by each script's default `--ticks`. Found in: the G1a gym's first smoke (2026-11-30, `scripts/g1_gym.py`).
 - **Generation 0 is gone by the late window.** By halfway through a 10,000-tick
   run, every generation-0 NPC has died. So late-window comparisons start at g1–2,
   and a "-" in the g0 column there is expected, not a bug.
