@@ -20,7 +20,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt
 python -m pytest                                   # all tests should pass
 python scripts/run_headless.py --ticks 3000        # stats table, no graphics
-python scripts/view.py                             # watch it in 2D (needs pygame)
+python scripts/view.py                             # watch it live (needs pygame)
 ```
 
 More:
@@ -35,8 +35,18 @@ python scripts/run_headless.py --brains-from snapshots/nursery-1 --ticks 5000   
 python scripts/ladder.py --help                     # train nurseries and score them in 1D-4D worlds
 ```
 
-Viewer keys: SPACE pause, A toggle AFK (aging pauses), F turn the clock
-(+500 ticks), S reveal secrets, +/- speed.
+Watch the worlds the experiments measured (needs a brain pool in `snapshots/`, which git
+doesn't hold), in 2D or as a 4D projection or slice:
+
+```bash
+python scripts/view.py --world zero-food --pool snapshots/z3-best-2d --scale 0.3
+python scripts/view.py --world sandbox --pool snapshots/z3-best-2d --scale 0.3 --fraction 0.25
+python scripts/view.py --world zero-food --dims 4 --pool snapshots/z5-best-4d
+```
+
+Viewer keys: click an NPC to inspect it, SPACE pause, `.` one tick, +/- speed, A toggle AFK
+(aging pauses), F turn the clock (+500 ticks), S reveal secrets, and in 4D TAB (which two axes)
+and P (projection or slice). The colours are listed in `scripts/view.py`'s docstring.
 
 ## Layout
 

@@ -205,7 +205,8 @@ def report(saved: dict) -> None:
               f"{HARD_LOW_MIN}, mixed scripted <= {HARD_HIGH_MAX}): {hard}")
 
 
-def main() -> None:
+def parser() -> argparse.ArgumentParser:
+    """The command line, also read by scripts/view.py for this world's defaults."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dims", type=int, default=2)
     ap.add_argument("--pools", nargs="+", default=["snapshots/z3-best-2d"])
@@ -216,8 +217,7 @@ def main() -> None:
     ap.add_argument("--food", type=float, default=0.0)
     ap.add_argument("--posts", type=int, default=2)
     ap.add_argument("--meal-breaks", type=int, default=5)
-    ap.add_argument("--set", default="wage_rule=pack,eat_pack_action=true,forced_share=0,initial_food_fraction=0,"
-                                     "carry_body_ratio=1,post_pain=0.01,unemployment_dole=true",
+    ap.add_argument("--set", default=z_calibrate.ZERO_FOOD_SET,
                     help="the zero-food race loop's rules (z_calibrate's default); sandbox is added")
     ap.add_argument("--scenarios", type=int, default=8)
     ap.add_argument("--ticks", type=int, default=1200)
@@ -226,6 +226,11 @@ def main() -> None:
     ap.add_argument("--csv", default=None)
     ap.add_argument("--jobs", type=int, default=None)
     ap.add_argument("--report-only", action="store_true")
+    return ap
+
+
+def main() -> None:
+    ap = parser()
     a = ap.parse_args()
     if len(a.wage_fractions) != len(a.sandbox_wages):
         ap.error("--sandbox-wages pairs with --wage-fractions, one each")

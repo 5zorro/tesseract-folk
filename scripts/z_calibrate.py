@@ -43,6 +43,10 @@ from o2_race_loop import brain_means, round_overrides, scenario_seeds  # noqa: E
 EASY_MAX = 0.5        # least-attending quarter's collapses per 1,000 ticks at the easy end
 HARD_LOW_MIN = 5.0    # ... at least this at the hard end
 HARD_HIGH_MAX = 1.7   # while the most-attending quarter collapses at most this
+# The zero-food race loop's rules on top of work_rules (plan-occupations, "Zero-food race loop");
+# also o5b_calibrate's and the viewer's default.
+ZERO_FOOD_SET = ("wage_rule=pack,eat_pack_action=true,forced_share=0,initial_food_fraction=0,"
+                 "carry_body_ratio=1,post_pain=0.01,unemployment_dole=true")
 
 
 def world(dims: int, a, scale: float) -> dict:
@@ -111,8 +115,7 @@ def main() -> None:
     ap.add_argument("--wage", type=float, default=4.0)
     ap.add_argument("--posts", type=int, default=2)
     ap.add_argument("--meal-breaks", type=int, default=5)
-    ap.add_argument("--set", default="wage_rule=pack,eat_pack_action=true,forced_share=0,initial_food_fraction=0,"
-                                     "carry_body_ratio=1,post_pain=0.01,unemployment_dole=true",
+    ap.add_argument("--set", default=ZERO_FOOD_SET,
                     help="the zero-food race loop's rules (plan-occupations, \"Zero-food race loop\")")
     ap.add_argument("--scenarios", type=int, default=8)
     ap.add_argument("--ticks", type=int, default=1200)

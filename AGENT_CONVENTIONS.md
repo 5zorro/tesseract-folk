@@ -23,7 +23,8 @@ for the full design and `docs/ROADMAP.md` for milestones.
 - Headless run: `python scripts/run_headless.py --ticks 3000`
 - Until stable + save baseline: `python scripts/run_headless.py --until-stable --max-ticks 20000 --save snapshots/baseline`
   (honestly fails until M3; the default `--max-ticks` of 100,000 takes ~5 minutes to say so)
-- Viewer (2D only): `python scripts/view.py`
+- Viewer (2D, and 4D as a projection or slice): `python scripts/view.py --help` (the measured
+  worlds: `--world zero-food|sandbox --pool snapshots/...`)
 - Compare configs over seeds: `python scripts/sweep.py --seeds 5 --ticks 10000 --variant metabolism_rate=0.008`
   (uses every CPU core; `--jobs N` to limit). Tuning claims come from here, not single runs.
 - Nursery: `python scripts/run_headless.py --set collapse_age_penalty=600 --ticks 20000 --save snapshots/nursery-1`,

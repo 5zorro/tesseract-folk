@@ -98,6 +98,19 @@ def play(task: tuple) -> list[dict]:
     return race_brains(label, hall(Path(brains_from)), world, seeds, ticks, founders)
 
 
+def clonal_world(world: dict, seed: int, founders: int, brain, log_every: int = 100) -> Simulation:
+    """One race world: `world`'s rules with no collapse age penalty, `founders` NPCs, and
+    every founder running `brain` (fitted to the world). race_brains' worlds, and the
+    viewer's (scripts/view.py), so what is watched is what was measured."""
+    sim = Simulation(Config(**{**world, "collapse_age_penalty": 0, "initial_npcs": founders, "seed": seed}),
+                     log_every=log_every)
+    brain = fit(brain, sim)                    # naive M2 brains lack the work senses (and eat_pack)
+    for npc in sim.npcs:                       # a clonal world: every founder is this brain
+        npc.brain = brain
+        npc.source = -1
+    return sim
+
+
 def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], ticks: int,
                 founders: int, watch=None) -> list[dict]:
     """Race brains (dicts with "brain" and "merit") on the shared scenarios,
@@ -105,17 +118,9 @@ def race_brains(label: str, entries: list[dict], world: dict, seeds: list[int], 
     watcher per world with `after_tick()` (called after every tick) and `result()
     -> dict` (added to the world's row after the race): extra measures for one
     script (o5b_calibrate's groups, o3c_two_halls' attendance split)."""
-    base = {**world, "collapse_age_penalty": 0, "initial_npcs": founders}
     rows = []
     for k, entry in enumerate(entries):
-        sims = []
-        for seed in seeds:
-            sim = Simulation(Config(**{**base, "seed": seed}), log_every=max(ticks, 1))
-            brain = fit(entry["brain"], sim)       # naive M2 brains lack the work senses (and eat_pack)
-            for npc in sim.npcs:                   # a clonal world: every founder is this brain
-                npc.brain = brain
-                npc.source = -1
-            sims.append(sim)
+        sims = [clonal_world(world, seed, founders, entry["brain"], log_every=max(ticks, 1)) for seed in seeds]
         attends = [Attend(s, 0) for s in sims]
         intakes = [Intake(s, 0) for s in sims]
         watchers = [watch(s) for s in sims] if watch else []
