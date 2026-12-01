@@ -732,7 +732,19 @@ a choice made on the chime's tick, so "memory held" doesn't remove every way to 
 measured and recorded here; T3 the memory-units arm (2 / 4 / 8) and, if a version shows a lift,
 the series of races; T4 G1b.
 
-**Results:** (pending, G1a's first race)
+**Results, G1a's first race (2026-11-30, `runs/relay-G1/gym-2d.json`, 22 min; read with
+`python scripts/g1_gym.py --report-only --csv runs/relay-G1/gym-2d.json`).** Measured: small random
+chime weights give the warm brains no skill at any delay. Mean lift of a random version over its
+own entry's deaf version, delays 1 / 2 / 4 / 8: +0.001 / +0.002 / -0.002 / +0.001 (the 80 random
+versions spread 0.007-0.011, about the noise); none above the 2-standard-error bound; the best
+version on half of the scenarios falls back on the other half (largest: delay 2, +0.025 -> +0.019
+with the deaf version at 0.000, and +0.007 with its memory held). Workers stand on a given station
+in ~12% of the worker-events. The deaf floor drifts to +0.011 at delay 8 (not explained; likely
+events in one world sharing the same workers). Reading: in a race, this hall wired at random to a
+chime has nothing for selection to pick, so "races first" finds nothing here; the item's
+fallback is rounds. The memory-units arm (2 / 4 / 8) was not run: with no version above noise
+there is nothing for more memory to improve (it waits for a brain with skill). Prediction and
+HIT: the private predictions log, "item G1a".
 
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
