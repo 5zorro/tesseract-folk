@@ -348,6 +348,12 @@ class Config:
     sandbox_task_ticks: int = 20
     sandbox_gap: int = 5
     sandbox_wage: float = 0.0
+    # The chime (relay item G1, 5zorro 2026-11-30, "chime first"; sim/sandbox.py): a memory gym.
+    # With it on, a task's station is drawn at random (keyed), a chime names it to the post's
+    # workers for one tick, and the task can be worked only sandbox_chime_delay ticks later;
+    # the task senses stay dark, so the worker must hold "which station" itself. Off by default.
+    sandbox_chime: bool = False
+    sandbox_chime_delay: int = 1
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

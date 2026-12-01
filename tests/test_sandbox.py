@@ -225,3 +225,68 @@ def test_a_bad_sandbox_state_is_refused(state, match):
     sim, _ = setup(Simulation)
     with pytest.raises(ValueError, match=match):
         sandbox.from_state(sim, state)
+
+
+# The chime (relay item G1; sim/sandbox.py "The chime"): a random station, named for one tick,
+# workable only after the delay, the task senses dark.
+CHIME = dict(sandbox_chime=True, sandbox_chime_delay=3)
+
+
+def test_the_chime_adds_two_senses_and_needs_sandbox():
+    plain = Simulation(Config(**BASE))
+    on = Simulation(Config(**{**BASE, **CHIME}))
+    assert on.n_inputs == plain.n_inputs + sandbox.N_STATIONS
+    assert work_inputs(on.cfg) == work_inputs(plain.cfg) + sandbox.N_STATIONS
+    with pytest.raises(ValueError, match="needs sandbox"):
+        Simulation(Config(**{**BASE, **CHIME, "sandbox": False}))
+    with pytest.raises(ValueError, match="sandbox_chime_delay"):
+        Simulation(Config(**{**BASE, **CHIME, "sandbox_chime_delay": -1}))
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_chime_names_the_station_once_and_the_task_opens_after_the_delay(engine):
+    sim, npc = setup(engine, **CHIME)
+    d = sim.cfg.dims
+    act(sim, npc, "stay")                          # tick 1: drawn, chimed; workable from tick 4
+    station = sim.tasks[0][sandbox.STATION]
+    assert sim.tasks[0][sandbox.OPENED] == 4 and sandbox.chiming(sim, 0) and not sandbox.workable(sim, 0)
+    s = sandbox.sense(sim, npc)
+    assert np.all(s[:2 + d] == 0) and s[2 + d + station] == 1.0 and s.sum() == 1.0
+    npc.pos = sandbox.station_cell(sim.cfg, sim.posts[0][0], station)
+    act(sim, npc, "sandbox")                       # tick 2: too early, refused
+    assert counted(sim, "sandbox_refused") == 1 and not sandbox.chiming(sim, 0)
+    assert np.all(sandbox.sense(sim, npc) == 0)    # nothing marks the task after the chime
+    act(sim, npc, "stay")
+    act(sim, npc, "sandbox")                       # tick 4: workable, from its station
+    assert counted(sim, "sandbox_done") == 1 and sim.tasks[0][sandbox.STATION] == -1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_chimed_task_expires_task_ticks_after_it_opens(engine):
+    sim, npc = setup(engine, **CHIME)
+    npc.pos = tuple((int(v) + 5) % 12 for v in npc.pos)   # away from both stations
+    for _ in range(7):
+        act(sim, npc, "stay")                      # ticks 1-7: open (workable 4-7)
+    assert sim.tasks[0][sandbox.STATION] >= 0
+    act(sim, npc, "stay")                          # tick 8: expired
+    assert sim.tasks[0][sandbox.STATION] == -1 and counted(sim, "sandbox_expired") == 1
+
+
+def test_chimed_stations_are_random_and_keyed():
+    seen = []
+    for seed in range(40):
+        sim, npc = setup(Simulation, seed=seed, **CHIME)
+        act(sim, npc, "stay")
+        twin, other = setup(ReferenceSimulation, seed=seed, **CHIME)
+        act(twin, other, "stay")
+        assert sim.tasks[0] == twin.tasks[0]
+        seen.append(sim.tasks[0][sandbox.STATION])
+    assert 8 <= sum(seen) <= 32                    # both stations, about half each
+
+
+def test_the_chime_survives_a_snapshot(tmp_path):
+    sim, npc = setup(Simulation, **CHIME)
+    act(sim, npc, "stay")
+    save_snapshot(sim, tmp_path / "s")
+    back = load_snapshot(tmp_path / "s")
+    assert back.tasks == sim.tasks and back.cfg.sandbox_chime and sandbox.chiming(back, 0)

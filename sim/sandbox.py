@@ -29,6 +29,16 @@ The rules (the AI-LLM's choices, recorded in the plan's O5 section):
 State per world, shared by both engines through these helpers: `sim.tasks` (per post:
 open station or -1, last open tick, next opening tick, tasks opened so far) and
 `sim.sandbox_done` ({NPC id: tasks done since its last payment}).
+
+**The chime** (`sandbox_chime`, relay item G1, 5zorro 2026-11-30: a memory gym, "chime
+first"; the AI-LLM's choices, recorded in docs/plan-memory-reaction.md "MR3"): when a task
+is due, its station is drawn at random (keyed on the post, purpose CHIME), not alternated,
+so the last task says nothing about the next. A chime names the station to the post's
+workers on that tick only (2 more senses, a one-hot of the station, after the others), and
+the task can be worked only `sandbox_chime_delay` ticks later; it then stays open
+`sandbox_task_ticks` ticks. The other task senses stay dark (zero) with the chime on, so
+nothing marks the task after the chime. The record's OPENED is the tick the task can be
+worked from (the chime sounded `sandbox_chime_delay` ticks before it).
 """
 from __future__ import annotations
 
@@ -36,6 +46,7 @@ import math
 
 import numpy as np
 
+from . import keyed
 from .world import wrapped_delta
 
 # sandbox_unfinished: still open when the shift ended (so opened = done + expired + unfinished,
@@ -48,10 +59,13 @@ MAX_TALLY = 10_000   # tasks one NPC may be owed pay for in a loaded snapshot (f
 
 
 def check_settings(cfg) -> None:
-    for name in ("sandbox_width", "sandbox_depth", "sandbox_task_ticks", "sandbox_gap"):
+    for name in ("sandbox_width", "sandbox_depth", "sandbox_task_ticks", "sandbox_gap", "sandbox_chime_delay"):
         v = getattr(cfg, name)
-        if int(v) != v or v < (0 if name == "sandbox_gap" else 1):
-            raise ValueError(f"{name} must be a whole number >= {0 if name == 'sandbox_gap' else 1}, got {v!r}")
+        low = 0 if name in ("sandbox_gap", "sandbox_chime_delay") else 1
+        if int(v) != v or v < low:
+            raise ValueError(f"{name} must be a whole number >= {low}, got {v!r}")
+    if cfg.sandbox_chime and not cfg.sandbox:
+        raise ValueError("sandbox_chime needs sandbox")
     if not (math.isfinite(cfg.sandbox_wage) and cfg.sandbox_wage >= 0):
         raise ValueError(f"sandbox_wage must be a number >= 0, got {cfg.sandbox_wage!r}")
     if not cfg.sandbox:
@@ -69,8 +83,11 @@ def check_settings(cfg) -> None:
 
 
 def inputs(cfg) -> int:
-    """Senses sandbox adds to the work senses (see the module docstring)."""
-    return 2 + cfg.dims if cfg.sandbox else 0
+    """Senses sandbox adds to the work senses (see the module docstring): the open task's
+    2 + dims, then the chime's N_STATIONS with sandbox_chime."""
+    if not cfg.sandbox:
+        return 0
+    return 2 + cfg.dims + (N_STATIONS if cfg.sandbox_chime else 0)
 
 
 def station_cell(cfg, post_cell, k: int) -> tuple:
@@ -117,9 +134,25 @@ def step(sim) -> None:
             t[STATION], t[NEXT] = -1, sim.tick + cfg.sandbox_gap
             sim.stats.count("sandbox_expired")
         if t[STATION] < 0 and sim.tick >= t[NEXT]:
-            t[STATION], t[OPENED] = t[COUNT] % N_STATIONS, sim.tick
+            if cfg.sandbox_chime:      # a random station, named now, workable after the delay
+                station = int(sim.keys.uniform(sim.tick, k, keyed.CHIME)[0] * N_STATIONS)
+                t[STATION], t[OPENED] = station, sim.tick + int(cfg.sandbox_chime_delay)
+            else:
+                t[STATION], t[OPENED] = t[COUNT] % N_STATIONS, sim.tick
             t[COUNT] += 1
             sim.stats.count("sandbox_opened")
+
+
+def chiming(sim, post: int) -> bool:
+    """Whether post's chime sounds this tick (its task was drawn this tick)."""
+    t = sim.tasks[post]
+    return bool(sim.cfg.sandbox_chime) and t[STATION] >= 0 and sim.tick == t[OPENED] - sim.cfg.sandbox_chime_delay
+
+
+def workable(sim, post: int) -> bool:
+    """Whether post has a task that can be worked now (open, and past the chime's delay)."""
+    t = sim.tasks[post]
+    return t[STATION] >= 0 and sim.tick >= t[OPENED]
 
 
 def act(sim, npc) -> bool:
@@ -128,8 +161,8 @@ def act(sim, npc) -> bool:
         sim.stats.count("sandbox_refused")
         return False
     t = sim.tasks[int(npc.post)]
-    if t[STATION] < 0 or tuple(int(v) for v in npc.pos) != station_cell(sim.cfg, sim.posts[int(npc.post)][0],
-                                                                         t[STATION]):
+    if not workable(sim, int(npc.post)) or tuple(int(v) for v in npc.pos) != station_cell(
+            sim.cfg, sim.posts[int(npc.post)][0], t[STATION]):
         sim.stats.count("sandbox_refused")
         return False
     t[STATION], t[NEXT] = -1, sim.tick + 1 + sim.cfg.sandbox_gap
@@ -154,6 +187,10 @@ def sense(sim, npc) -> np.ndarray:
         return out
     t = sim.tasks[int(npc.post)]
     if t[STATION] < 0:
+        return out
+    if cfg.sandbox_chime:              # only the chime, on its tick; the task senses stay dark
+        if chiming(sim, int(npc.post)):
+            out[2 + cfg.dims + t[STATION]] = 1.0
         return out
     cell = station_cell(cfg, sim.posts[int(npc.post)][0], t[STATION])
     out[0] = 1.0

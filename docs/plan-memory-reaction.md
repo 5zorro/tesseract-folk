@@ -695,6 +695,45 @@ every layout, so soil doesn't limit the rich cores.)
     stepped every few minutes with keyed randomness; belongs to the game
     layer (openitems, LOD note 2026-11-09 and 2026-11-11), not MR.
 
+## MR3: memory gym (relay item G1, 5zorro 2026-11-30)
+
+**Question (5zorro, card O5r step 0 and card O3c-m):** does short-term memory get used when a
+sense requires it? No brain so far has used memory beyond noise (MR0, MR2), and in today's worlds
+every cue is sensed every tick, so memory has no job. 5zorro's bet: a series of races (no
+nursery rounds) may find it in the existing warm brains. The chime comes first; sight-only food
+behind an obstruction is later, not this slice. G1b (card O3c-m's four memory options, raced in
+the chime world on two-net NPCs) follows G1a.
+
+**The chime rule** (`sandbox_chime`, `sandbox_chime_delay`; `sim/sandbox.py` "The chime"; off by
+default; fingerprints unchanged; `tests/test_sandbox.py`, `tests/test_engines.py` cases "sandbox
+chime"). The AI-LLM's choices, within 5zorro's "a chime sounds for one tick and says which
+station; nothing marks it after that":
+- the station is drawn at random (keyed, purpose CHIME), not alternated as in O5a, so the last
+  task says nothing about the next one (with alternation, remembering where one last worked
+  would also predict it: a different memory test);
+- the chime is two senses, a one-hot of the station, on the chime's tick only, heard by every
+  worker of the post wherever it is (like O5a's task senses, which are per post);
+- with the chime on, O5a's task senses (open, time left, direction to the station) stay zero;
+- the **delay** is the ticks from the chime until the task can be worked; it then stays open
+  `sandbox_task_ticks`. A `sandbox` action before that is refused.
+
+**G1a, the gym** (`scripts/g1_gym.py`; its docstring has the method): O5b's world (zero food,
+plain wage x0.25, 0.4 a task, hunger x0.3) with the chime; Z3's 2D hall (20 entries), each in a
+deaf version and 4 with small random chime weights; delays 1, 2, 4, 8; a task stays workable 4
+ticks (`--window`; short, so a worker can't find it by shuttling between the stations); memory
+working, then held at its own mean (O3c's clamp). The measure is per worker and chime: stood on
+the named station minus stood on the other one, while the task could be worked. Measured only,
+never scored: the gym ranks nothing (rule 6). Two choices to know when reading it: shared tasks
+stay as built (one task a post, first come first served), which doesn't touch this measure (it
+counts where each worker stands, not who works it); and the reaction queue (3 ticks) also carries
+a choice made on the chime's tick, so "memory held" doesn't remove every way to hold the chime.
+
+**Transition points** (relay rule 7): T1 the chime rule built and committed; T2 G1a's first race
+measured and recorded here; T3 the memory-units arm (2 / 4 / 8) and, if a version shows a lift,
+the series of races; T4 G1b.
+
+**Results:** (pending, G1a's first race)
+
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
 2. ~~Keep today's 2 recurrent units?~~ MR0 (2026-11-10): keep; ablating
