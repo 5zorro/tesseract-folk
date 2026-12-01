@@ -746,6 +746,21 @@ fallback is rounds. The memory-units arm (2 / 4 / 8) was not run: with no versio
 there is nothing for more memory to improve (it waits for a brain with skill). Prediction and
 HIT: the private predictions log, "item G1a".
 
+**Results, G1a's fallback rounds (2026-12-01, `runs/relay-G1/rounds-2d.json`, 2 h; the final
+brains-arm pool `snapshots/g1-rounds-best-2d` in the gym: `runs/relay-G1/gym-rounds-2d.json`).**
+The AI-LLM's settings: `o2_race_loop.py` from Z3's 2D hall in the gym's world (chime delay 2,
+window 4; plain wage 1.0, 0.4 a task), 6 rounds, hunger x0.3 -> x0.6 (O5b's ends at this wage,
+geometric steps) and mutations 120 -> 30 (Z3's schedule), scored fed + collapses. Measured: no
+worker in the final pool worked a single task (0 of 9,600 opened), and its gym skill at delay 2
+is -0.001 over its deaf version. The brains arm tracked control in every round (round 5:
+collapses 10.66 vs 10.76 per 1,000 ticks, attendance 0.54 vs 0.54) as the hunger ladder raised
+collapses 1.5 -> 10.7 and cut attendance 0.80 -> 0.54. Reading (model): pay for a chimed task
+needs three changes at once (press `sandbox`, on the named station, after the delay), the start
+brains never press `sandbox` (O5b), and nothing pays a part of it, so selection sees nothing.
+G1b (the memory options for card O3c-m) needs a brain that uses memory first; what to do next
+is 5zorro's (relay Shelf, card G1-a). Prediction and HIT: the private predictions log, "item
+G1a rounds".
+
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
 2. ~~Keep today's 2 recurrent units?~~ MR0 (2026-11-10): keep; ablating

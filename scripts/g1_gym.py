@@ -121,9 +121,11 @@ def world(a, delay: int) -> dict:
     return o5b_calibrate.world(a.dims, ns, a.scale, a.wage_fraction, a.sandbox_wage)
 
 
-def versions(pool: str, rules: dict, n_variants: int) -> list[tuple[int, int, Brain]]:
+def versions(pool: str, rules: dict, n_variants: int, trained: bool = False) -> list[tuple[int, int, Brain]]:
     """(entry, version, brain) for every entry of the pool: version 0 deaf, the rest with small
-    random chime weights (the last two inputs: the work senses are last, the chime last in them)."""
+    random chime weights (the last two inputs: the work senses are last, the chime last in them).
+    `trained` (a pool trained with the chime): version 0 deaf (its chime weights zeroed), version 1
+    as trained."""
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
     sl = probe.sense_layout()["work"]
     chime = slice(sl.stop - sandbox.N_STATIONS, sl.stop)
@@ -131,6 +133,12 @@ def versions(pool: str, rules: dict, n_variants: int) -> list[tuple[int, int, Br
     out = []
     for k, entry in enumerate(load_brain_pool(ROOT / pool)):
         base = fit(entry["brain"], probe)
+        if trained:
+            deaf = base.w1.copy()
+            deaf[:, chime] = 0.0
+            out += [(k, 0, Brain(deaf, base.b1.copy(), base.w2.copy(), base.b2.copy(), base.memory, base.worker)),
+                    (k, 1, base)]
+            continue
         assert not base.w1[:, chime].any()
         for v in range(n_variants):
             w1 = base.w1.copy()
@@ -201,6 +209,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--pool", default="snapshots/z3-best-2d")
     ap.add_argument("--variants", type=int, default=5, help="versions per entry, the first deaf")
     ap.add_argument("--delays", type=int, nargs="+", default=[1, 2, 4, 8])
+    ap.add_argument("--trained", action="store_true",
+                    help="a pool trained with the chime: version 0 deaf, version 1 as trained (--variants ignored)")
     ap.add_argument("--window", type=int, default=4, help="sandbox_task_ticks: ticks a task stays workable")
     ap.add_argument("--scale", type=float, default=0.3, help="hunger scale (O5b's easy end at wage x0.25)")
     ap.add_argument("--base-wage", type=float, default=4.0)
@@ -228,6 +238,8 @@ def main() -> None:
         return
     if not (a.smoke or a.csv):
         ap.error("--csv is needed (except with --smoke)")
+    if a.trained:
+        a.variants = 2                            # deaf and as trained (versions); the report's header reads it
     if a.smoke:
         a.variants, a.delays, a.scenarios, a.ticks = 2, [2], 2, 450
     seeds = scenario_seeds(0, a.scenarios)
@@ -235,7 +247,7 @@ def main() -> None:
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         for delay in a.delays:
             rules = world(a, delay)
-            vs = versions(a.pool, rules, a.variants)
+            vs = versions(a.pool, rules, a.variants, a.trained)
             if a.smoke:
                 vs = [x for x in vs if x[0] < 2]
             cell = {"delay": delay, "arm": "memory"}
