@@ -5,43 +5,56 @@ Worlds (--world):
     sandbox    O5's world: the same with sandbox duties (o5b_calibrate.world), plain wage
                cut to --fraction of the loop's, each task done paying --sandbox-wage
     plain      the default Config (no posts), random brains: the default, and the only one a fresh
-               clone can show (brain pools live in snapshots/, which git ignores)
-    --load     a snapshot instead (any of the above are ignored)
+               clone can show (brain pools live in snapshots/, which git ignores). It uses only
+               --dims and --seed; the world options below are for zero-food and sandbox
+    --load     a snapshot instead (every world option is ignored)
 
 zero-food and sandbox are clonal worlds built as the races build them (o2_race.clonal_world):
---founders NPCs, every one running entry --entry of the brain pool --pool. So what you watch is
-what was measured (no rule changes here; the viewer only reads the world, and records each NPC's
-last actions by wrapping Batch.resolve).
+--founders NPCs, every one running entry --entry of the brain pool --pool (by default z3-best-2d
+in 2D, z5-best-4d in 4D). So what you watch is what was measured: no rule changes here. The
+viewer only reads the world, and records each NPC's last actions by wrapping its world's own
+batch `resolve` (see Recorder). Defaults: the rules, founders and sandbox wage are
+o5b_calibrate's own; --fraction 0.25 and --scale 0.3 are the world Card O5b proposes for O5c's
+rounds (plain wage x0.25, whose easy end is hunger x0.3: runs/relay-O5/calib-2d-fixed.json).
 
-    python scripts/view.py --world zero-food --pool snapshots/z3-best-2d --scale 0.3
-    python scripts/view.py --world sandbox --pool snapshots/z3-best-2d --scale 0.3 --fraction 0.25
-    python scripts/view.py --world zero-food --dims 4 --pool snapshots/z5-best-4d --scale 0.3
+    python scripts/view.py --world zero-food --scale 0.3
+    python scripts/view.py --world sandbox --scale 0.3 --fraction 0.25
+    python scripts/view.py --world zero-food --dims 4 --scale 0.3
 
 Controls:
-    click   select an NPC (its details in the panel; in 4D the slice follows it)
-    SPACE   pause / resume        .  one tick while paused
+    click   select an NPC (its details in the panel; in 4D the view follows it). If it dies,
+            the selection is dropped and a 4D view stays where it was
+    SPACE   pause / resume
+    .       one tick while paused
     + / -   more / fewer ticks per frame
     A       toggle player AFK (aging pauses while AFK)
     F       turn the clock: fast-forward 500 ticks with aging on
     S       reveal / hide the deity's secrets (gold rings)
     TAB     4D: next pair of axes to show (the other two stay at the followed NPC's)
-    P       4D: projection (everyone, squashed onto the shown axes; the default) or slice (only
-            the followed NPC's plane, as 4D Miner shows it: ~1 NPC in 30 is on it)
-    ESC     quit, or drop the selection
+    P       4D: projection (everyone, squashed onto the shown axes; the default) or slice (the
+            followed NPC's plane, as 4D Miner shows it, plus faint dots one step off it; ~1 NPC
+            in 30 is on the plane)
+    ESC     drop the selection, or quit if nothing is selected
 
-Drawn (the legend is in the panel): food as red/green/blue (types 0/1/2), poop as brown, stink as a
-haze; posts as squares (filled while on shift); the sandbox area as a tint, its two stations as
-diamonds, an open task as an orange diamond with a bar for its time left; compost holes as dark rings.
-NPC colours by state: collapsed within the last COLLAPSE_SHOW ticks (red), last action `sandbox`
-(magenta), holding a post on shift (amber; posts are handed out after the first day), foraging
-(green to blue by health); grey rim = elder. The panel names the net in charge (forager or worker).
+Drawn (the legend is in the panel): food as red/green/blue (types 0/1/2), poop as brown, stink as
+a haze; shrines as white crosses; posts as white squares (filled while on shift); the sandbox area
+as a tint, its two stations as diamonds, an open task as an orange diamond with a bar for its time
+left; compost holes as dark rings. NPC colours by state, first match wins:
+    red      collapsed within the last COLLAPSE_SHOW ticks
+    magenta  its last chosen action was `sandbox`: tried, not done (the sim refuses it off the
+             task's station or with no task open; a refusal can't be seen from here)
+    amber    holds a post whose shift is on (it may be away from the post). Posts are handed
+             out to adults (Config.adult_age, 300 ticks, one day by default)
+    green to blue  foraging, by health (blue = hurt)
+A grey rim marks an elder. In 4D projection, NPCs off the followed NPC's plane are smaller, and a
+number counts NPCs drawn on the same cell. The panel names the net in charge (forager or worker).
 """
 from __future__ import annotations
 
 import argparse
 import itertools
 import sys
-from collections import deque
+from collections import Counter, deque
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -59,8 +72,9 @@ PANEL = 330           # pixels for the side panel
 HISTORY = 8           # last actions kept per NPC
 COLLAPSE_SHOW = 40    # ticks an NPC stays red after a collapse
 WORLDS = ("zero-food", "sandbox", "plain")
+POOLS = {2: "snapshots/z3-best-2d", 4: "snapshots/z5-best-4d"}   # default --pool by dims
 
-COLOURS = {"collapsed": (235, 60, 60), "sandboxing": (230, 80, 230), "on shift": (255, 180, 40),
+COLOURS = {"collapsed": (235, 60, 60), "tried sandbox": (230, 80, 230), "on shift": (255, 180, 40),
            "foraging": (60, 220, 255)}
 
 
@@ -78,22 +92,31 @@ def build(a) -> Simulation:
     d = o5b_calibrate.parser().parse_args([])       # the measured worlds' defaults, from their own script
     d.set = a.set if a.set is not None else d.set
     if a.world == "sandbox":
-        rules = o5b_calibrate.world(a.dims, d, a.scale, a.fraction, a.sandbox_wage)
+        wage = a.sandbox_wage if a.sandbox_wage is not None else d.sandbox_wages[0]
+        rules = o5b_calibrate.world(a.dims, d, a.scale, a.fraction, wage)
     else:
         d.wage = d.base_wage
         rules = z_calibrate.world(a.dims, d, a.scale)
-    if not (ROOT / a.pool / "state.json").exists():
-        sys.exit(f"No brain pool at {a.pool} (snapshots/ is not in git: train one, or use --world plain)")
-    pool = load_brain_pool(ROOT / a.pool)
+    pool_path = a.pool or POOLS.get(a.dims)
+    if pool_path is None or not (ROOT / pool_path / "state.json").exists():
+        sys.exit(f"No brain pool at {pool_path} (snapshots/ is not in git: train one, or use --world plain)")
+    pool = load_brain_pool(ROOT / pool_path)
     if not 0 <= a.entry < len(pool):
-        sys.exit(f"--entry must be within 0-{len(pool) - 1} for {a.pool}")
-    return clonal_world(rules, a.seed, a.founders, pool[a.entry]["brain"])
+        sys.exit(f"--entry must be within 0-{len(pool) - 1} for {pool_path}")
+    try:
+        return clonal_world(rules, a.seed, a.founders if a.founders is not None else d.founders, pool[a.entry]["brain"])
+    except ValueError as e:      # a brain's arrays don't fit this world's (measured: a 2D pool in 4D)
+        sys.exit(f"{pool_path}'s brains don't fit a {a.dims}D {a.world} world ({e}): "
+                 f"a pool from another number of dimensions?")
 
 
 class Recorder:
-    """Each NPC's last HISTORY actions and the tick of its last collapse, by id. Wraps this
-    world's own batch's resolve (read only: the actions pass through unchanged; the class and
-    other worlds are untouched)."""
+    """Each NPC's last HISTORY actions and the tick of its last collapse, by id.
+
+    It wraps this world's own batch's `resolve` (read only: the actions pass through
+    unchanged; the class and other worlds are untouched). Why not a hook in sim/: a rule-free
+    observer there would need both engines and a test for no viewer at all; here a change to
+    resolve's signature fails tests/test_view.py loudly (it checks every NPC has actions)."""
 
     def __init__(self, sim: Simulation):
         self.sim = sim
@@ -110,11 +133,18 @@ class Recorder:
 
         batch.resolve = resolve
 
-    def after_tick(self) -> None:
+    def after_tick(self, flash: bool = True) -> None:
+        """Note new collapses (shown red unless `flash` is off: after a fast-forward their
+        tick is unknown), and once a day forget NPCs no longer alive."""
+        alive = set()
         for n in self.sim.npcs:
+            alive.add(n.id)
             seen = self.collapses.get(n.id)
             if seen is None or n.collapses != seen[0]:
-                self.collapses[n.id] = (n.collapses, self.sim.tick if seen is not None else -10**9)
+                self.collapses[n.id] = (n.collapses, self.sim.tick if seen is not None and flash else -10**9)
+        if self.sim.tick % self.sim.cfg.day_length == 0:
+            self.actions = {k: v for k, v in self.actions.items() if k in alive}
+            self.collapses = {k: v for k, v in self.collapses.items() if k in alive}
 
     def last(self, npc_id: int) -> list[str]:
         return [self.sim.actions[k] for k in self.actions.get(npc_id, ())]
@@ -126,32 +156,29 @@ class Recorder:
             return "collapsed"
         acts = self.actions.get(npc.id)
         if acts and self.sim.actions[acts[-1]] == "sandbox":
-            return "sandboxing"
+            return "tried sandbox"
         if on_shift(self.sim, npc):
             return "on shift"
         return "foraging"
 
 
-def on_shift(sim: Simulation, npc) -> bool:
-    """Holds a post whose shift is on; with worker nets, from worker_lead_ticks before it
-    (the worker net's hours, work.worker_in_charge). Why not "worker net in charge" alone:
-    item Z's and O5's worlds have no worker net (measured, 2026-11-30), so it would never show."""
+def shift_on(sim: Simulation, post: int, lead: int = 0):
+    """Whether post `post`'s shift is on now, counting from `lead` ticks before it starts
+    (work.worker_in_charge, the rule both engines use)."""
     cfg = sim.cfg
-    if npc.post < 0:
-        return False
-    start = sim.posts[npc.post][1]
-    lead = cfg.worker_lead_ticks if cfg.worker_net else 0
-    return bool(work.worker_in_charge(sim.tick, start, cfg.day_length, cfg.shift_length, lead))
+    return bool(work.worker_in_charge(sim.tick, sim.posts[post][1], cfg.day_length, cfg.shift_length, lead))
+
+
+def on_shift(sim: Simulation, npc) -> bool:
+    """Holds a post whose shift is on; with worker nets, from worker_lead_ticks before it (the
+    worker net's hours). Why not "worker net in charge" alone: item Z's and O5's worlds have
+    no worker net (measured, 2026-11-30), so it would never show."""
+    return npc.post >= 0 and shift_on(sim, npc.post, sim.cfg.worker_lead_ticks if sim.cfg.worker_net else 0)
 
 
 def net_in_charge(sim: Simulation, npc) -> str:
-    """Which net picks this NPC's next action (Config.worker_net, work.worker_in_charge)."""
-    cfg = sim.cfg
-    if not cfg.worker_net or npc.post < 0:
-        return "forager"
-    start = sim.posts[npc.post][1]
-    on = work.worker_in_charge(sim.tick, start, cfg.day_length, cfg.shift_length, cfg.worker_lead_ticks)
-    return "worker" if on else "forager"
+    """Which net picks this NPC's next action (Config.worker_net)."""
+    return "worker" if sim.cfg.worker_net and on_shift(sim, npc) else "forager"
 
 
 # ------------------------------------------------------------------ the slice
@@ -159,14 +186,14 @@ class Slice:
     """Which two axes are on screen (x, y) and where the others are held (4D: at the
     followed NPC's cell). In 2D it is the whole world."""
 
-    def __init__(self, dims: int):
-        self.pairs = list(itertools.combinations(range(dims), 2))
+    def __init__(self, dims: int, size: int):
+        if dims < 2:
+            raise ValueError("the viewer draws worlds of 2 or more dimensions")
+        self.pairs = list(itertools.combinations(range(dims), 2))   # each pair ascending
         self.k = 0
+        self.size = size
         self.fixed = [0] * dims
-        self.project = dims > 2     # projection: draw everything, dim what is off the plane
-
-    def shown(self, pos) -> bool:
-        return self.project or self.offset(pos) == 0
+        self.project = dims > 2     # projection: draw everything; off-plane NPCs smaller
 
     @property
     def axes(self) -> tuple[int, int]:
@@ -175,31 +202,24 @@ class Slice:
     def next_pair(self) -> None:
         self.k = (self.k + 1) % len(self.pairs)
 
+    def shown(self, pos) -> bool:
+        return self.project or self.offset(pos) == 0
+
     def flat(self, field: np.ndarray) -> np.ndarray:
         """A world-shaped field as the shown [x, y] plane: the slice, or in projection the
-        mean over the hidden axes."""
+        mean over the hidden axes. Pairs are ascending, so numpy keeps x before y."""
         if self.project:
             hidden = tuple(d for d in range(field.ndim) if d not in self.axes)
-            plane = field.mean(axis=hidden) if hidden else field
-        else:
-            plane = field[self.index()]
-        return plane.T if self.axes[0] > self.axes[1] else plane
-
-    def index(self) -> tuple:
-        """A numpy index into a world-shaped array giving the shown plane as [x, y]."""
-        ax = self.axes
-        return tuple(slice(None) if d in ax else self.fixed[d] for d in range(len(self.fixed)))
+            return field.mean(axis=hidden) if hidden else field
+        return field[tuple(slice(None) if d in self.axes else self.fixed[d] for d in range(field.ndim))]
 
     def offset(self, pos) -> int:
-        """Cells off the shown plane along the hidden axes (wrapped)."""
-        return int(sum(min(abs(p - f), abs(abs(p - f) - SIZE[0])) for d, (p, f) in enumerate(zip(pos, self.fixed))
-                       if d not in self.axes))
+        """Cells off the followed plane along the hidden axes (the world wraps)."""
+        return int(sum(min(abs(p - f), self.size - abs(p - f))
+                       for d, (p, f) in enumerate(zip(pos, self.fixed)) if d not in self.axes))
 
     def plane(self, pos) -> tuple[int, int]:
-        return pos[self.axes[0]], pos[self.axes[1]]
-
-
-SIZE = [32]   # world size, set in main (Slice.offset needs it)
+        return int(pos[self.axes[0]]), int(pos[self.axes[1]])
 
 
 # ------------------------------------------------------------------ drawing
@@ -222,16 +242,23 @@ def centre(view: Slice, pos, cell: int) -> tuple[int, int]:
     return x * cell + cell // 2, y * cell + cell // 2
 
 
+def draw_shrines(screen, sim, view: Slice, cell: int) -> None:
+    for s in sim.world.shrines:
+        if view.shown(s):
+            cx, cy = centre(view, s, cell)
+            r = cell // 3
+            pygame.draw.line(screen, (255, 255, 255), (cx - r, cy), (cx + r, cy), 2)
+            pygame.draw.line(screen, (255, 255, 255), (cx, cy - r), (cx, cy + r), 2)
+
+
 def draw_work(screen, font, sim, view: Slice, cell: int) -> None:
     cfg = sim.cfg
-    if not sim.posts:
-        return
-    for k, (post, start) in enumerate(sim.posts):
-        on = (sim.tick - start) % cfg.day_length < cfg.shift_length
-        held = post if view.project else view.fixed    # projection: the area at the post's own plane
-        grid = np.stack(np.meshgrid(*[np.arange(cfg.size) if d in view.axes else np.array([held[d]])
-                                      for d in range(cfg.dims)], indexing="ij"), axis=-1).reshape(-1, cfg.dims)
+    for k, (post, _start) in enumerate(sim.posts):
+        on = shift_on(sim, k)
         if cfg.sandbox:
+            held = post if view.project else view.fixed    # projection: the area at the post's own plane
+            grid = np.stack(np.meshgrid(*[np.arange(cfg.size) if d in view.axes else np.array([held[d]])
+                                          for d in range(cfg.dims)], indexing="ij"), axis=-1).reshape(-1, cfg.dims)
             tint = pygame.Surface((cell, cell), pygame.SRCALPHA)
             tint.fill((255, 230, 120, 45))
             for c in grid[sandbox.in_area(cfg, grid, post)]:
@@ -239,8 +266,7 @@ def draw_work(screen, font, sim, view: Slice, cell: int) -> None:
                 screen.blit(tint, (x * cell, y * cell))
         if view.shown(post):
             x, y = view.plane(post)
-            rect = (x * cell + 2, y * cell + 2, cell - 4, cell - 4)
-            pygame.draw.rect(screen, (255, 255, 255), rect, 0 if on else 2)
+            pygame.draw.rect(screen, (255, 255, 255), (x * cell + 2, y * cell + 2, cell - 4, cell - 4), 0 if on else 2)
             screen.blit(font.render(f"P{k}", True, (255, 255, 255)), (x * cell + cell, y * cell - 4))
         if not cfg.sandbox:
             continue
@@ -271,53 +297,59 @@ def draw_secrets(screen, sim, view: Slice, cell: int) -> None:
             pygame.draw.circle(screen, (255, 215, 0), centre(view, secret.pos, cell), cell // 3, 1)
 
 
-def draw_npcs(screen, sim, rec: Recorder, view: Slice, cell: int, selected) -> None:
+def colour(rec: Recorder, npc, state: str) -> tuple:
+    if state != "foraging":
+        return COLOURS[state]
+    h = max(0.0, min(1.0, npc.health))
+    return 40, int(120 + 120 * h), int(255 - 120 * h)
+
+
+def draw_npcs(screen, font, sim, rec: Recorder, view: Slice, cell: int, selected, npcs, states) -> None:
     cfg = sim.cfg
-    for n in sim.npcs:
+    stacked = Counter(view.plane(n.pos) for n in npcs if view.project)
+    for n, state in zip(npcs, states):
         off = view.offset(n.pos)
         if off > 1 and not view.project:
             continue
-        colour = COLOURS[rec.state(n)]
-        if rec.state(n) == "foraging":
-            h = max(0.0, min(1.0, n.health))
-            colour = (40, int(120 + 120 * h), int(255 - 120 * h))
         c = centre(view, n.pos, cell)
-        if off:                                    # 4D: off the followed NPC's plane, drawn faint
-            pygame.draw.circle(screen, tuple(v // 3 for v in colour), c, max(cell // 5, 2))
+        if off and not view.project:              # slice: one step off the plane, drawn faint
+            pygame.draw.circle(screen, tuple(v // 3 for v in colour(rec, n, state)), c, max(cell // 5, 2))
             continue
-        pygame.draw.circle(screen, colour, c, max(cell // 3, 3))
+        radius = max(cell // 3, 3) if off == 0 else max(cell // 5, 3)   # projection: off-plane smaller
+        pygame.draw.circle(screen, colour(rec, n, state), c, radius)
         if n.age >= cfg.old_age:
-            pygame.draw.circle(screen, (150, 150, 150), c, max(cell // 3, 3), 2)
+            pygame.draw.circle(screen, (150, 150, 150), c, radius, 2)
         if n.id == selected:
             pygame.draw.circle(screen, (255, 255, 255), c, cell // 2 + 2, 2)
+    for (x, y), count in stacked.items():
+        if count > 1:
+            screen.blit(font.render(str(count), True, (255, 255, 255)), (x * cell + 2, y * cell + 1))
 
 
-def panel_lines(sim, rec: Recorder, view: Slice, selected, paused: bool, speed: int) -> list[tuple]:
+def panel_lines(sim, rec: Recorder, view: Slice, selected, paused: bool, speed: int, npcs, states) -> list[tuple]:
     """The panel's text, as (text, colour) rows."""
     cfg = sim.cfg
     white, dim = (230, 230, 230), (150, 150, 160)
-    npcs = sim.npcs
     afk = "" if sim.clock.player_active else "   AFK (aging paused)"
     lines = [(f"tick {sim.tick}   pop {len(npcs)}   {'PAUSED' if paused else f'x{speed}'}{afk}", white)]
+    if sim.stats.history:
+        h = sim.stats.history[-1]
+        lines.append((f"gen {h['max_generation']}   births {h['births']}   gives {h['gives']} (last window)", dim))
     if cfg.dims > 2:
         ax = view.axes
         held = ", ".join(f"axis {d}={view.fixed[d]}" for d in range(cfg.dims) if d not in ax)
-        mode = "projection (P)" if view.project else "slice (P)"
-        lines.append((f"{mode}: axes {ax[0]},{ax[1]} (TAB)", dim))
+        lines.append((f"{'projection' if view.project else 'slice'} (P): axes {ax[0]},{ax[1]} (TAB)", dim))
         lines.append((f"  followed plane: {held}", dim))
-    counts = {k: 0 for k in COLOURS}
-    for n in npcs:
-        counts[rec.state(n)] += 1
+    counts = Counter(states)
     lines.append(("", white))
     for k, c in COLOURS.items():
-        lines.append((f"  {k:<11} {counts[k]:>4}", c))
+        lines.append((f"  {k:<13} {counts[k]:>4}", c))
     lines.append(("  (foraging: green = healthy, blue = hurt)", dim))
-    w = sim.stats.window
-    lines.append((f"collapses since tick {sim.tick - sim.tick % sim.stats.log_every}: {w.get('collapses', 0)}", dim))
-    for k, (post, start) in enumerate(sim.posts):
+    lines.append((f"collapses since tick {sim.tick - sim.tick % sim.stats.log_every}: "
+                  f"{sim.stats.window.get('collapses', 0)}", dim))
+    for k, (_post, start) in enumerate(sim.posts):
         phase = (sim.tick - start) % cfg.day_length
-        on = phase < cfg.shift_length
-        when = f"on, {cfg.shift_length - phase} left" if on else f"off, starts in {cfg.day_length - phase}"
+        when = f"on, {cfg.shift_length - phase} left" if shift_on(sim, k) else f"off, starts in {cfg.day_length - phase}"
         task = ""
         if cfg.sandbox:
             t = sim.tasks[k]
@@ -348,27 +380,30 @@ def panel_lines(sim, rec: Recorder, view: Slice, selected, paused: bool, speed: 
 
 
 def draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets) -> None:
+    npcs = sim.npcs                                # one read per frame (each read builds views)
+    states = [rec.state(n) for n in npcs]
     screen.fill((10, 10, 14))
     draw_ground(screen, sim, view, cell)
+    draw_shrines(screen, sim, view, cell)
     draw_work(screen, font, sim, view, cell)
     draw_holes(screen, sim, view, cell)
     if secrets:
         draw_secrets(screen, sim, view, cell)
-    draw_npcs(screen, sim, rec, view, cell, selected)
+    draw_npcs(screen, font, sim, rec, view, cell, selected, npcs, states)
     x = sim.cfg.size * cell + 10
-    for i, (text, colour) in enumerate(panel_lines(sim, rec, view, selected, paused, speed)):
-        screen.blit(font.render(text, True, colour), (x, 8 + 18 * i))
+    for i, (text, c) in enumerate(panel_lines(sim, rec, view, selected, paused, speed, npcs, states)):
+        screen.blit(font.render(text, True, c), (x, 8 + 18 * i))
 
 
 def pick(sim, view: Slice, cell: int, mouse) -> int | None:
-    """The NPC on the shown plane nearest the click (within one cell), by id."""
+    """The shown NPC nearest the click (within one cell), by id; on the followed plane first."""
     mx, my = mouse[0] / cell - 0.5, mouse[1] / cell - 0.5
     best, best_d = None, 1.0
     for n in sim.npcs:
         if not view.shown(n.pos):
             continue
         x, y = view.plane(n.pos)
-        d = abs(x - mx) + abs(y - my) + 0.01 * view.offset(n.pos)   # on the plane first
+        d = abs(x - mx) + abs(y - my) + 0.01 * view.offset(n.pos)
         if d < best_d:
             best, best_d = n.id, d
     return best
@@ -380,13 +415,13 @@ def parse(argv=None) -> argparse.Namespace:
     ap.add_argument("--world", choices=WORLDS, default="plain")
     ap.add_argument("--load", default=None, help="a snapshot to watch instead")
     ap.add_argument("--dims", type=int, default=2)
-    ap.add_argument("--pool", default="snapshots/z3-best-2d", help="brain pool (zero-food, sandbox)")
+    ap.add_argument("--pool", default=None, help=f"brain pool (zero-food, sandbox); default by dims: {POOLS}")
     ap.add_argument("--entry", type=int, default=0, help="which brain of the pool every founder runs")
     ap.add_argument("--scale", type=float, default=0.3, help="hunger scale (item Z's ladder)")
     ap.add_argument("--fraction", type=float, default=0.25, help="sandbox: plain wage as a share of the loop's")
-    ap.add_argument("--sandbox-wage", type=float, default=0.4, help="sandbox: pay per task done")
+    ap.add_argument("--sandbox-wage", type=float, default=None, help="sandbox: pay per task done (o5b's default)")
     ap.add_argument("--set", default=None, help="rules instead of the zero-food loop's (o5b_calibrate's --set)")
-    ap.add_argument("--founders", type=int, default=30)
+    ap.add_argument("--founders", type=int, default=None, help="founders (o5b_calibrate's default)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--speed", type=int, default=1, help="ticks per frame at the start")
     ap.add_argument("--frames", type=int, default=0, help="quit after N frames (0 = run until closed)")
@@ -399,70 +434,74 @@ def main(argv=None) -> tuple:
     a = parse(argv)
     sim = build(a)
     cfg = sim.cfg
-    SIZE[0] = cfg.size
+    if cfg.dims < 2:
+        sys.exit("The viewer draws worlds of 2 or more dimensions. Use run_headless.py for 1D.")
     cell = max(VIEW // cfg.size, 4)
     rec = Recorder(sim)
     rec.after_tick()
-    view = Slice(cfg.dims)
+    view = Slice(cfg.dims, cfg.size)
     selected = a.select if a.select is not None else (sim.npcs[0].id if cfg.dims > 2 and sim.npcs else None)
 
     pygame.init()
-    screen = pygame.display.set_mode((cfg.size * cell + PANEL, max(cfg.size * cell, 560)))
-    pygame.display.set_caption(f"Tesseract Folk - {a.load or a.world} ({cfg.dims}D)")
-    font = pygame.font.Font(None, 20)
-    clock = pygame.time.Clock()
-    paused, speed, frames, step_once, secrets = False, a.speed, 0, False, False
-
-    running = True
-    while running:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if event.pos[0] < cfg.size * cell:
-                    selected = pick(sim, view, cell, event.pos)
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    if selected is None:
-                        running = False
-                    selected = None
-                elif event.key == pygame.K_SPACE:
-                    paused = not paused
-                elif event.key == pygame.K_PERIOD:
-                    step_once = True
-                elif event.key == pygame.K_a:
-                    sim.clock.player_active = not sim.clock.player_active
-                elif event.key == pygame.K_f:
-                    sim.fast_forward(500)
+    try:
+        screen = pygame.display.set_mode((cfg.size * cell + PANEL, max(cfg.size * cell, 560)))
+        pygame.display.set_caption(f"Tesseract Folk - {a.load or a.world} ({cfg.dims}D)")
+        font = pygame.font.Font(None, 20)
+        clock = pygame.time.Clock()
+        paused, speed, frames, step_once, secrets = False, a.speed, 0, False, False
+        running = True
+        while running:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    if event.pos[0] < cfg.size * cell:
+                        selected = pick(sim, view, cell, event.pos)
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        running = selected is not None
+                        selected = None
+                    elif event.key == pygame.K_SPACE:
+                        paused = not paused
+                    elif event.key == pygame.K_PERIOD:
+                        step_once = True
+                    elif event.key == pygame.K_a:
+                        sim.clock.player_active = not sim.clock.player_active
+                    elif event.key == pygame.K_f:
+                        sim.fast_forward(500)
+                        rec.after_tick(flash=False)
+                    elif event.key == pygame.K_s:
+                        secrets = not secrets
+                    elif event.key == pygame.K_TAB:
+                        view.next_pair()
+                    elif event.key == pygame.K_p and cfg.dims > 2:
+                        view.project = not view.project
+                    elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
+                        speed = min(64, speed * 2)
+                    elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+                        speed = max(1, speed // 2)
+            if not paused or step_once:
+                for _ in range(1 if paused else speed):
+                    sim.step()
                     rec.after_tick()
-                elif event.key == pygame.K_s:
-                    secrets = not secrets
-                elif event.key == pygame.K_TAB:
-                    view.next_pair()
-                elif event.key == pygame.K_p and cfg.dims > 2:
-                    view.project = not view.project
-                elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
-                    speed = min(64, speed * 2)
-                elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
-                    speed = max(1, speed // 2)
-        if not paused or step_once:
-            for _ in range(1 if paused else speed):
-                sim.step()
-                rec.after_tick()
-            step_once = False
-        followed = next((n for n in sim.npcs if n.id == selected), None)
-        if followed is not None:
-            view.fixed = [int(v) for v in followed.pos]
-        draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets)
-        pygame.display.flip()
-        clock.tick(30)
-        frames += 1
-        if a.frames and frames >= a.frames:
-            running = False
-    if a.shot:
-        Path(a.shot).parent.mkdir(parents=True, exist_ok=True)
-        pygame.image.save(screen, a.shot)
-    pygame.quit()
+                step_once = False
+            if selected is not None:
+                followed = next((n for n in sim.npcs if n.id == selected), None)
+                if followed is None:
+                    selected = None                     # it died: the view stays where it was
+                else:
+                    view.fixed = [int(v) for v in followed.pos]
+            draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets)
+            pygame.display.flip()
+            clock.tick(30)
+            frames += 1
+            if a.frames and frames >= a.frames:
+                running = False
+    finally:
+        if a.shot and pygame.display.get_surface() is not None:
+            Path(a.shot).parent.mkdir(parents=True, exist_ok=True)
+            pygame.image.save(pygame.display.get_surface(), a.shot)
+        pygame.quit()
     return sim, rec
 
 

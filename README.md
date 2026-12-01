@@ -39,14 +39,13 @@ Watch the worlds the experiments measured (needs a brain pool in `snapshots/`, w
 doesn't hold), in 2D or as a 4D projection or slice:
 
 ```bash
-python scripts/view.py --world zero-food --pool snapshots/z3-best-2d --scale 0.3
-python scripts/view.py --world sandbox --pool snapshots/z3-best-2d --scale 0.3 --fraction 0.25
-python scripts/view.py --world zero-food --dims 4 --pool snapshots/z5-best-4d
+python scripts/view.py --world zero-food --scale 0.3
+python scripts/view.py --world sandbox --scale 0.3 --fraction 0.25
+python scripts/view.py --world zero-food --dims 4
 ```
 
-Viewer keys: click an NPC to inspect it, SPACE pause, `.` one tick, +/- speed, A toggle AFK
-(aging pauses), F turn the clock (+500 ticks), S reveal secrets, and in 4D TAB (which two axes)
-and P (projection or slice). The colours are listed in `scripts/view.py`'s docstring.
+Click an NPC to inspect it. `python scripts/view.py --help` lists the keys, the colours and
+the worlds' defaults (one list, in the script's docstring).
 
 ## Layout
 
