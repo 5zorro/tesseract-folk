@@ -33,8 +33,8 @@ Reading (the AI-LLM's thresholds, not 5zorro's, from Z2 and Z5, plan-occupations
 
     python scripts/o5b_calibrate.py --smoke --wage-fractions 1.0 0.5 --sandbox-wages 0 0.4
     python scripts/o5b_calibrate.py --dims 2 --pools snapshots/z3-best-2d --wage-fractions 0.25 0.5 \\
-        --sandbox-wages 0.4 0.4 --scales 0.2 0.25 0.3 0.35 0.45 --csv runs/relay-O5/calib-2d.json
-    python scripts/o5b_calibrate.py --report-only --csv runs/relay-O5/calib-2d.json
+        --sandbox-wages 0.4 0.4 --scales 0.2 0.25 0.3 0.35 0.45 0.6 --csv runs/relay-O5/calib-2d-stay.json
+    python scripts/o5b_calibrate.py --report-only --csv runs/relay-O5/calib-2d-stay.json
 """
 from __future__ import annotations
 
@@ -89,13 +89,13 @@ def decide(self, order: np.ndarray) -> np.ndarray:
     held = set()
     for i, slot in enumerate(order.tolist()):
         if not P.alive[slot] or P.post[slot] < 0 or int(acts[i]) in keep or not scripted(int(P.id[slot])):
-            release(P, slot, acts[i])
+            release(P, slot, self._stay)
             continue
         sim = self.sims[int(P.world[slot])]
         post = int(P.post[slot])
         t = sim.tasks[post]
         if t[sandbox.STATION] < 0:
-            release(P, slot, acts[i])
+            release(P, slot, self._stay)
             continue
         held.add(slot)
         station = sandbox.station_cell(sim.cfg, sim.posts[post][0], t[sandbox.STATION])
@@ -111,12 +111,16 @@ def decide(self, order: np.ndarray) -> np.ndarray:
     return acts
 
 
-def release(P, slot: int, act) -> None:
-    """Hand a slot the script steered last tick back to its brain at once: its queue still holds the
-    script's last choice, which would otherwise run for the next ticks (a refused `sandbox` off the
-    station). Review of 4bf9ade, 2026-11-29 (F4)."""
+def release(P, slot: int, stay) -> None:
+    """Hand a slot the script steered last tick back to its brain: its queue still holds the script's
+    last choice, which would otherwise run for the next ticks (a refused `sandbox` off the station;
+    review of 4bf9ade, F4). Refill it with `stay`, as the engine does when its own walk-to-post or
+    outhouse control lets go (simulation.py, `P.queue[slot] = self._stay`), so the brain's next
+    choices run with the usual delay, like every other founder's (precompact review 2026-11-30: an
+    earlier version refilled it with the brain's choice, which gave scripted founders a zero-delay
+    eat_pack)."""
     if slot in HELD and P.queue.shape[1]:
-        P.queue[slot] = act
+        P.queue[slot] = stay
 
 
 Batch.decide_all = decide        # a no-op unless SCRIPTED (this script's processes only)

@@ -116,10 +116,10 @@ decides whether lateness should cost more.
     duties built (`sim/sandbox.py`, both engines, off by default; the AI-LLM's choices in slice O5).
   - Fifth leg (2026-11-29): O3c in 4D: the assembled NPC feeds (0.93) but attends less than Z5's workers alone, because
     its worker net reads memory only the forager writes; clamping that memory lifts it to 0.57 attending (slice O3, "O3c").
-    O5b, 2D (rerun 2026-11-29 after two fixes in its script): a scripted sandboxer collapses 5-17x less than workers
-    who only stand at the post, and at plain wage x0.25 the hunger ladder x0.3 -> x0.6 has a hard end (slice O5,
-    "O5b"; the first run's "about half as often" was the script's bugs). Both next steps are 5zorro's (relay Shelf
-    O5b, O3c-m).
+    O5b, 2D (rerun twice after review fixes in its script): at plain wage x0.25 a scripted sandboxer collapses 5-13x
+    less than workers who only stand at the post, and the ladder x0.3 -> x0.6 has a hard end, barely (slice O5, "O5b";
+    the first run's "about half as often" was the script's bugs). Next on O5 is card O5r on the relay Shelf (a memory
+    gym first, relay item G1); card O3c-m stays open.
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**

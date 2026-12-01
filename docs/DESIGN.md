@@ -278,10 +278,13 @@ re-derive. So:
   2D is closest to a game like Skyrim (walkers on a surface) and the easiest to
   debug; 4D is the hardest brain and the hardest to debug. So the work is built
   on 2D and 4D to uncover the relationships underneath, and kept general enough
-  for a mod in most games. Then the final runs: 2D, to see whether it all comes
-  together; 3D, for creatures that move freely in a 3D volume (e.g. fish people);
-  and 4D Miner's land walkers (3D brains, the NPCs players deal with most) and
-  flyers (4D brains, the bird model whose relationships were found first).
+  for a mod in most games. A brain's count is one less than its game's for walkers
+  and the same for swimmers and flyers: in a 3D game (Skyrim-like) walkers have 2D
+  brains and fish 3D; in 4D Miner walkers have 3D brains (the bullet above) and
+  fish and birds 4D. Then the final runs: 2D brains, to see whether it all comes
+  together; 3D brains (fish people in a 3D game, and 4D Miner's land walkers, the
+  NPCs players deal with most); and 4D brains for 4D Miner's flyers and swimmers
+  (the bird model, whose relationships were found first).
 - Port order: brain forward pass and JSON loading, then world fields, then NPC
   loop, then rendering and the 4D body.
 - Risks: the framework is reverse-engineered (game updates can break mods),
