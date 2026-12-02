@@ -125,9 +125,11 @@ def seed_brains(sim, pool: list[dict]) -> None:
     # The sandbox senses follow the other work senses as their own trailing group, so a brain
     # from a posts world without sandbox gains just them (fresh review 2026-11-29, F1).
     pool = [{**e, "brain": add_new_outputs(e["brain"], sim)} for e in pool]
-    extra = sandbox.inputs(sim.cfg) if sim.cfg.n_posts else 0
+    # The sandbox senses are themselves trailing groups (task, chime, chime buffer; G2b), so a pool
+    # from a sandbox world without the chime seeds a chime world (review 2026-12-01).
+    extra = sandbox.input_groups(sim.cfg) if sim.cfg.n_posts else ()
     groups = [g for g in (sim.cfg.reaction_queue * sim.n_actions, slot_inputs(sim.cfg),
-                          work_inputs(sim.cfg) - extra, extra) if g]
+                          work_inputs(sim.cfg) - sum(extra), *extra) if g]
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]

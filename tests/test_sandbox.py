@@ -298,3 +298,100 @@ def test_the_chime_delay_must_fit_the_shift_and_cannot_change_mid_run():
     sim = Simulation(Config(**{**BASE, **CHIME}))
     with pytest.raises(ValueError, match="sandbox_chime_delay"):
         sim.set_rule("sandbox_chime_delay", 2)
+
+
+# G2b (relay item G2b; sim/sandbox.py "G2b's two additions"): the cue shows the task senses at a
+# strength alongside the chime, and the chime buffer is each worker's own fading copy of the chime.
+BUFFER = dict(**CHIME, sandbox_chime_memory=6)
+
+
+def test_cue_and_buffer_settings():
+    plain = Simulation(Config(**{**BASE, **CHIME}))
+    on = Simulation(Config(**{**BASE, **BUFFER}))
+    assert on.n_inputs == plain.n_inputs + sandbox.N_STATIONS
+    assert sandbox.input_groups(on.cfg) == (2 + on.cfg.dims, sandbox.N_STATIONS, sandbox.N_STATIONS)
+    assert sandbox.input_groups(Simulation(Config(**{**BASE, **CHIME, "sandbox_chime_cue": 0.5})).cfg) == \
+        sandbox.input_groups(plain.cfg)                  # the cue adds no senses
+    for bad, match in [(dict(sandbox_chime_cue=1.5), "sandbox_chime_cue"), (dict(sandbox_chime_cue=-0.1), "within 0-1"),
+                       (dict(sandbox_chime_memory=-1), "sandbox_chime_memory")]:
+        with pytest.raises(ValueError, match=match):
+            Simulation(Config(**{**BASE, **CHIME, **bad}))
+    for bad in (dict(sandbox_chime_cue=0.5), dict(sandbox_chime_memory=3)):
+        with pytest.raises(ValueError, match="need sandbox_chime"):
+            Simulation(Config(**{**BASE, **bad}))
+    with pytest.raises(ValueError, match="mid-run"):
+        on.set_rule("sandbox_chime_memory", 3)          # it shapes the senses
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_cue_shows_the_task_at_its_strength(engine):
+    sim, npc = setup(engine, **CHIME, sandbox_chime_cue=0.5)
+    full, other = setup(engine, **CHIME, sandbox_chime_cue=1.0)
+    d = sim.cfg.dims
+    act(sim, npc, "stay")                                # tick 1: chimed, workable from tick 4
+    act(full, other, "stay")
+    station = sim.tasks[0][sandbox.STATION]
+    half, one = sandbox.sense(sim, npc), sandbox.sense(full, other)
+    assert half[2 + d + station] == 1.0 == one[2 + d + station]       # the chime itself at full strength
+    assert half[0] == 0.5 and np.allclose(half[:2 + d], 0.5 * one[:2 + d])
+    assert one[1] == (4 + sim.cfg.sandbox_task_ticks - 1) / sim.cfg.sandbox_task_ticks   # > 1 while waiting
+    act(sim, npc, "stay")                                # tick 2: no chime; the cue stays on the task
+    s = sandbox.sense(sim, npc)
+    assert s[0] == 0.5 and np.all(s[2 + d:] == 0)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_buffer_holds_the_heard_chime_and_fades(engine):
+    sim, npc = setup(engine, **BUFFER)
+    d = sim.cfg.dims
+    act(sim, npc, "stay")                                # tick 1: the chime; the NPC holds post 0
+    assert int(npc.post) == 0
+    station = sim.tasks[0][sandbox.STATION]
+    buf = 2 + d + sandbox.N_STATIONS
+    assert sim.chime_heard == {int(npc.id): (1, station)}
+    assert sandbox.sense(sim, npc)[buf + station] == 1.0
+    npc.pos = sandbox.station_cell(sim.cfg, sim.posts[0][0], station)
+    for tick, want in [(2, 1 - 1 / 6), (3, 1 - 2 / 6), (4, 1 - 3 / 6)]:
+        act(sim, npc, "stay")
+        s = sandbox.sense(sim, npc)
+        assert sim.tick == tick and s[buf + station] == pytest.approx(want) and s[buf + 1 - station] == 0
+        assert np.all(s[:buf] == 0)                      # nothing else marks the task
+    act(sim, npc, "sandbox")                             # tick 5: done; the buffer is the NPC's, it stays
+    assert counted(sim, "sandbox_done") == 1
+    assert sandbox.sense(sim, npc)[buf + station] == pytest.approx(1 - 4 / 6)
+    act(sim, npc, "stay")
+    act(sim, npc, "stay")                                # tick 7: faded (6 ticks after the chime)
+    assert np.all(sandbox.sense(sim, npc)[buf:] == 0)
+
+
+def test_only_the_posts_workers_hear_and_a_snapshot_keeps_the_buffer(tmp_path):
+    sim = Simulation(Config(**{**BASE, **BUFFER, "initial_npcs": 2}))
+    a, b = sim.npcs
+    a.pos = tuple(sim.posts[0][0])
+    b.pos = tuple((int(v) + 5) % 12 for v in a.pos)
+    sim.overrides = {a.id: Do("stay"), b.id: Do("stay")}
+    sim.step()                                           # tick 1: both hold post 0 (no cap), both hear
+    assert set(sim.chime_heard) == {int(a.id), int(b.id)}
+    save_snapshot(sim, tmp_path / "s")
+    back = load_snapshot(tmp_path / "s")
+    assert back.chime_heard == sim.chime_heard
+    one = Simulation(Config(**{**BASE, **BUFFER, "initial_npcs": 2, "workers_per_post": 1}))
+    x, y = one.npcs
+    one.overrides = {x.id: Do("stay"), y.id: Do("stay")}
+    one.step()
+    holders = {int(n.id) for n in one.npcs if int(n.post) == 0}
+    assert set(one.chime_heard) == holders and len(holders) == 1
+
+
+def test_a_sandbox_pool_seeds_a_chime_world_with_a_buffer():
+    """The seeding gap (review 2026-12-01): the chime and buffer senses are trailing groups."""
+    from sim.nursery import seed_brains
+    old = Simulation(Config(**{**BASE, "initial_npcs": 4}))
+    pool = [{"brain": n.brain, "fitness": 0.0, "generation": 0} for n in old.npcs]
+    for extra, added in [(CHIME, 2), (BUFFER, 4)]:
+        new = Simulation(Config(**{**BASE, **extra, "initial_npcs": 4}))
+        seed_brains(new, pool)
+        brain = new.npcs[0].brain
+        assert brain.n_in == new.n_inputs == old.n_inputs + added
+        assert np.all(brain.w1[:, -added:] == 0)          # the new senses come in at zero weight
+        assert np.array_equal(brain.w1[:, :-added], old.npcs[0].brain.w1)

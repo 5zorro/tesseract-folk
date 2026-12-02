@@ -42,6 +42,8 @@ LEGACY = {
     "compost_holes": False,               # 2026-11-26; off by default too
     "sandbox": False,                     # 2026-11-29 (O5a); off by default too
     "sandbox_chime": False,               # 2026-11-30 (relay item G1); off by default too
+    "sandbox_chime_cue": 0.0,             # 2026-12-02 (relay item G2b); off by default too
+    "sandbox_chime_memory": 0,            # 2026-12-02 (relay item G2b); off by default too
     "dole_satiation": 1.0,                # 2026-11-26: saved before the gate, the old rule
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06

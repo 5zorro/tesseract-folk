@@ -354,6 +354,13 @@ class Config:
     # the task senses stay dark, so the worker must hold "which station" itself. Off by default.
     sandbox_chime: bool = False
     sandbox_chime_delay: int = 1
+    # Relay item G2b (5zorro 2026-12-01, "race both"; sim/sandbox.py "The chime"), both need the chime:
+    # sandbox_chime_cue shows the task senses at this strength alongside the chime (0: dark, as G1;
+    # 1: as without the chime), so rounds can fade a visible cue out; sandbox_chime_memory > 0 gives
+    # each NPC a scripted chime buffer (anatomy, like a sense): what it heard, fading to 0 over this
+    # many ticks, read as N_STATIONS more senses. Off by default (0 and 0).
+    sandbox_chime_cue: float = 0.0
+    sandbox_chime_memory: int = 0
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

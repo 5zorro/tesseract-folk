@@ -828,6 +828,37 @@ don't. Tasks done / tasks opened in the race worlds of each arm's kept pool, rou
 - Reading (model): for the chime, a spamming pool turns "press, on the named station, after the delay"
   into one missing part, where to stand: pressing every tick covers the delay and the press.
 
+**G2b: learned vs scripted memory for the chime (relay item G2b, 5zorro 2026-12-01: "race both").**
+Two arms from G2a's best pool (`snapshots/g2a-best-2d`): arm 1, learned memory (the brain's own 2
+memory units), with a visible cue faded out over the rounds; arm 2, scripted memory, a per-NPC chime
+buffer read as a sense (openitems, "Brainstorm (5zorro, 2026-12-01): memory as anatomy"). The rules
+(`sim/sandbox.py` "G2b's two additions", both engines through the shared helpers, off by default,
+fingerprints unchanged; tests in `tests/test_sandbox.py` and `tests/test_engines.py` "G2b" cases). The
+AI-LLM's choices:
+- **the cue** `sandbox_chime_cue` (0-1): with the chime on, the task senses (open, time left,
+  direction) at this strength, from the chime's tick to the task's end; 0 is G1's dark task. While the
+  task waits out its delay, "time left" reads above 1 (it counts to the end of the workable window);
+- **the buffer** `sandbox_chime_memory` (ticks; 0 = none): each NPC holding the post when its chime
+  sounds keeps its own (tick heard, station); 2 more senses, the heard station's slot reading
+  1 - age / memory (linear fade; 1 on the chime's tick), kept whatever became of the task or the NPC's
+  post; a later chime overwrites it; dead and faded entries are dropped once a day; saved in snapshots;
+- **the seeding fix** (openitems, review 2026-12-01): `seed_brains` now treats the task, chime and
+  buffer senses as separate trailing groups (`sandbox.input_groups`), so a sandbox pool seeds a chime
+  world, the new senses at zero weight.
+
+Planned run settings (the AI-LLM's, for T2; changeable before the runs): G1a's chime world (delay 2,
+window 4, plain wage 1.0, 0.4 a task), G2a's hunger and mutation schedules (x0.3 -> x0.6, 120 -> 30,
+6 rounds, fed + collapses); **both arms get the same cue schedule** 1, 0.5, 0.25, 0, 0, 0 (three rounds
+without the cue), so the buffer is the only difference between them; arm 2's buffer lasts 12 ticks
+(delay 8 + window 4, the gym's longest, so it never fades before the task ends). Measured per round:
+tasks done / opened (the loop's jobs table); then each arm's final pool in the gym at delays 1, 2, 4, 8
+(as trained vs deaf, memory working vs held; needs `g1_gym.py` to take the cue and buffer settings).
+The question: which arm keeps doing jobs once the cue is gone, and which shows chime skill in the gym.
+
+**Transition points** (relay rule 7): T1 the rules built in both engines, tests and fingerprints
+passing, committed; T2 the loop's cue schedule and the gym's settings built, prediction written, both
+arms launched; T3 the runs and the gym measured and recorded here.
+
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
 2. ~~Keep today's 2 recurrent units?~~ MR0 (2026-11-10): keep; ablating

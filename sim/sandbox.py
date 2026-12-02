@@ -39,6 +39,19 @@ the task can be worked only `sandbox_chime_delay` ticks later; it then stays ope
 `sandbox_task_ticks` ticks. The other task senses stay dark (zero) with the chime on, so
 nothing marks the task after the chime. The record's OPENED is the tick the task can be
 worked from (the chime sounded `sandbox_chime_delay` ticks before it).
+
+**G2b's two additions to the chime** (relay item G2b, 5zorro 2026-12-01, "race both"; the AI-LLM's
+choices, recorded in docs/plan-memory-reaction.md "MR3"; both off by default):
+- **The cue** (`sandbox_chime_cue`): the task senses (open, time left, direction to the station)
+  shown at this strength alongside the chime, from the chime's tick until the task ends (0: dark,
+  as above; 1: as without the chime). Rounds can fade it out. While the task waits out its delay,
+  "time left" reads above 1 (it counts to the end of the workable window).
+- **The chime buffer** (`sandbox_chime_memory` > 0): scripted short-term memory, anatomy like a
+  sense (rule 6 holds: what the NPC does with it is learned). Each NPC holding the post when its
+  chime sounds keeps its own copy, `sim.chime_heard` ({NPC id: (tick heard, station)}), filled only
+  by its own hearing; it reads as N_STATIONS more senses (after the chime's): the heard station's
+  slot is 1 - age / sandbox_chime_memory (1 on the chime's tick, 0 after that many ticks), whatever
+  became of the task and wherever the NPC went. A later chime overwrites it.
 """
 from __future__ import annotations
 
@@ -61,13 +74,18 @@ MAX_TALLY = 10_000   # tasks one NPC may be owed pay for in a loaded snapshot (f
 
 
 def check_settings(cfg) -> None:
-    for name in ("sandbox_width", "sandbox_depth", "sandbox_task_ticks", "sandbox_gap", "sandbox_chime_delay"):
+    for name in ("sandbox_width", "sandbox_depth", "sandbox_task_ticks", "sandbox_gap", "sandbox_chime_delay",
+                 "sandbox_chime_memory"):
         v = getattr(cfg, name)
-        low = 0 if name in ("sandbox_gap", "sandbox_chime_delay") else 1
+        low = 0 if name in ("sandbox_gap", "sandbox_chime_delay", "sandbox_chime_memory") else 1
         if int(v) != v or v < low:
             raise ValueError(f"{name} must be a whole number >= {low}, got {v!r}")
     if cfg.sandbox_chime and not cfg.sandbox:
         raise ValueError("sandbox_chime needs sandbox")
+    if not (math.isfinite(cfg.sandbox_chime_cue) and 0 <= cfg.sandbox_chime_cue <= 1):
+        raise ValueError(f"sandbox_chime_cue must be within 0-1, got {cfg.sandbox_chime_cue!r}")
+    if (cfg.sandbox_chime_cue or cfg.sandbox_chime_memory) and not cfg.sandbox_chime:
+        raise ValueError("sandbox_chime_cue and sandbox_chime_memory need sandbox_chime")
     if cfg.sandbox_chime and cfg.sandbox_chime_delay >= cfg.shift_length:
         raise ValueError("sandbox_chime_delay must be shorter than shift_length (else no task can be worked)")
     if not (math.isfinite(cfg.sandbox_wage) and cfg.sandbox_wage >= 0):
@@ -86,12 +104,20 @@ def check_settings(cfg) -> None:
         raise ValueError("sandbox pays with the graded wage: wage_rule must be meal or pack")
 
 
-def inputs(cfg) -> int:
-    """Senses sandbox adds to the work senses (see the module docstring): the open task's
-    2 + dims, then the chime's N_STATIONS with sandbox_chime."""
+def input_groups(cfg) -> tuple:
+    """The sandbox senses' groups, in sense order (see the module docstring): the open task's
+    2 + dims, the chime's N_STATIONS with sandbox_chime, the chime buffer's N_STATIONS with
+    sandbox_chime_memory. Each is a trailing group a pool's brains may lack (sim/nursery.py
+    seed_brains widens them with zero weights), so a sandbox pool seeds a chime world."""
     if not cfg.sandbox:
-        return 0
-    return 2 + cfg.dims + (N_STATIONS if cfg.sandbox_chime else 0)
+        return ()
+    return tuple(g for g in (2 + cfg.dims, N_STATIONS if cfg.sandbox_chime else 0,
+                             N_STATIONS if cfg.sandbox_chime and cfg.sandbox_chime_memory else 0) if g)
+
+
+def inputs(cfg) -> int:
+    """Senses sandbox adds to the work senses (input_groups, summed)."""
+    return sum(input_groups(cfg))
 
 
 def station_cell(cfg, post_cell, k: int) -> tuple:
@@ -127,6 +153,10 @@ def step(sim) -> None:
         # once a day: drop the tallies of NPCs that died before being paid (they'd pile up)
         alive = {int(n.id) for n in sim.npcs if n.alive}
         sim.sandbox_done = {k: v for k, v in sim.sandbox_done.items() if k in alive}
+    if sim.tick % cfg.day_length == 0 and sim.chime_heard:   # the dead and the faded, once a day
+        alive = {int(n.id) for n in sim.npcs if n.alive}
+        sim.chime_heard = {k: v for k, v in sim.chime_heard.items()
+                           if k in alive and sim.tick - v[0] < cfg.sandbox_chime_memory}
     for k, (cell, start) in enumerate(sim.posts):
         t = sim.tasks[k]
         if (sim.tick - start) % cfg.day_length >= cfg.shift_length:
@@ -141,6 +171,10 @@ def step(sim) -> None:
             if cfg.sandbox_chime:      # a random station, named now, workable after the delay
                 station = int(sim.keys.uniform(sim.tick, k, keyed.CHIME)[0] * N_STATIONS)
                 t[STATION], t[OPENED] = station, sim.tick + int(cfg.sandbox_chime_delay)
+                if cfg.sandbox_chime_memory:    # each of the post's workers keeps its own copy
+                    for npc in sim.npcs:
+                        if npc.alive and int(npc.post) == k:
+                            sim.chime_heard[int(npc.id)] = (sim.tick, station)
             else:
                 t[STATION], t[OPENED] = t[COUNT] % N_STATIONS, sim.tick
             t[COUNT] += 1
@@ -187,35 +221,48 @@ def sense(sim, npc) -> np.ndarray:
     """One NPC's sandbox senses (see inputs)."""
     cfg = sim.cfg
     out = np.zeros(inputs(cfg))
+    task = 2 + cfg.dims
+    if cfg.sandbox_chime and cfg.sandbox_chime_memory:   # the NPC's own buffer, whatever its post now
+        heard = sim.chime_heard.get(int(npc.id))
+        if heard is not None and 0 <= sim.tick - heard[0] < cfg.sandbox_chime_memory:
+            out[task + N_STATIONS + heard[1]] = 1.0 - (sim.tick - heard[0]) / cfg.sandbox_chime_memory
     if npc.post < 0:
         return out
     t = sim.tasks[int(npc.post)]
     if t[STATION] < 0:
         return out
-    if cfg.sandbox_chime:              # only the chime, on its tick; the task senses stay dark
+    strength = 1.0
+    if cfg.sandbox_chime:              # the chime on its tick; the task senses at the cue's strength
         if chiming(sim, int(npc.post)):
-            out[2 + cfg.dims + t[STATION]] = 1.0
-        return out
+            out[task + t[STATION]] = 1.0
+        strength = float(cfg.sandbox_chime_cue)
+        if not strength:
+            return out
     cell = station_cell(cfg, sim.posts[int(npc.post)][0], t[STATION])
-    out[0] = 1.0
-    out[1] = (t[OPENED] + cfg.sandbox_task_ticks - sim.tick) / cfg.sandbox_task_ticks
-    out[2:] = wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
+    out[0] = strength
+    out[1] = strength * (t[OPENED] + cfg.sandbox_task_ticks - sim.tick) / cfg.sandbox_task_ticks
+    out[2:task] = strength * wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
     return out
 
 
 def to_state(sim) -> dict:
-    return {"tasks": [list(t) for t in sim.tasks],
-            "done": [[k, v] for k, v in sorted(sim.sandbox_done.items())]}
+    out = {"tasks": [list(t) for t in sim.tasks],
+           "done": [[k, v] for k, v in sorted(sim.sandbox_done.items())]}
+    if sim.chime_heard:                # only with the chime buffer (snapshots without it are unchanged)
+        out["heard"] = [[k, int(v[0]), int(v[1])] for k, v in sorted(sim.chime_heard.items())]
+    return out
 
 
 def from_state(sim, state: dict | None) -> None:
     sim.tasks = fresh_tasks(sim.cfg.n_posts)
     sim.sandbox_done = {}
+    sim.chime_heard = {}
     if not state:
         return
     try:     # a shared snapshot is untrusted input (docs/SAFETY.md section 4)
         tasks = [[int(v) for v in t] for t in state.get("tasks", [])]
         done = {int(k): int(v) for k, v in state.get("done", [])}
+        heard = {int(k): (int(when), int(station)) for k, when, station in state.get("heard", [])}
     except (TypeError, ValueError) as e:
         raise ValueError(f"sandbox state is malformed: {e}") from e
     if len(tasks) != sim.cfg.n_posts or any(len(t) != 4 or not -1 <= t[STATION] < N_STATIONS
@@ -223,5 +270,10 @@ def from_state(sim, state: dict | None) -> None:
         raise ValueError("sandbox state doesn't fit this world's posts")
     if any(not 0 <= v <= MAX_TALLY for v in done.values()):
         raise ValueError(f"sandbox tallies must be within 0-{MAX_TALLY}")
+    if any(when < 0 or not 0 <= station < N_STATIONS for when, station in heard.values()):
+        raise ValueError("sandbox chime buffer doesn't fit this world's stations")
+    if heard and not (sim.cfg.sandbox_chime and sim.cfg.sandbox_chime_memory):
+        raise ValueError("sandbox chime buffer in a world without sandbox_chime_memory")
     sim.tasks = tasks
     sim.sandbox_done = done
+    sim.chime_heard = heard
