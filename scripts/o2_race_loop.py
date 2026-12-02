@@ -98,6 +98,9 @@ def round_overrides(rules: dict, rnd: int, s: dict) -> dict:
     m = at_round(s.get("mutations"), rnd)
     if m is not None:
         out["mutations_per_birth"] = float(m)
+    c = at_round(s.get("cue"), rnd)
+    if c is not None:                        # G2b: the visible cue beside the chime, faded over rounds
+        out["sandbox_chime_cue"] = float(c)
     return out
 
 
@@ -300,7 +303,7 @@ def run_round(rnd: int, a, s: dict, pools: dict, ex: ProcessPoolExecutor) -> dic
     rows = [r for part in ex.map(race, tasks) for r in part]
     brains = brain_means(rows)
     record = {"round": rnd, "paths": labels, "brains": brains, "arms": {},
-              "schedule": {"hunger": at_round(s.get("hunger"), rnd), "mutations": at_round(s.get("mutations"), rnd)}}
+              "schedule": {k: at_round(s.get(k), rnd) for k in ("hunger", "mutations", "cue")}}
     for arm in arms:
         mine = [b for b in brains if b["nursery"].startswith(f"{arm} ")]
         rng = np.random.default_rng([dims, rnd, (ARMS + ("shared",)).index(arm)])
@@ -363,7 +366,8 @@ def report(saved: dict) -> None:
         arms = ["shared"] if rec["round"] == 0 else list(ARMS)
         sched = rec.get("schedule") or {}
         if any(v is not None for v in sched.values()):
-            print(f"{rec['round']:>5} schedule: hunger x{sched.get('hunger')}, mutations_per_birth {sched.get('mutations')}")
+            cue = f", cue {sched['cue']}" if sched.get("cue") is not None else ""
+            print(f"{rec['round']:>5} schedule: hunger x{sched.get('hunger')}, mutations_per_birth {sched.get('mutations')}{cue}")
         for arm in arms:
             mine = [b for b in rec["brains"] if b["nursery"].startswith(f"{arm} ")]
             s = summary(mine)
@@ -517,6 +521,9 @@ def main() -> None:
                     help="per-round scale on the world's hunger (nutrient_decay and metabolism_rate); last holds")
     ap.add_argument("--mutations", type=float, nargs="+", default=None,
                     help="per-round mutations_per_birth; last holds")
+    ap.add_argument("--cue", type=float, nargs="+", default=None,
+                    help="per-round sandbox_chime_cue (relay item G2b: the task senses' strength beside the chime); "
+                         "last holds")
     ap.add_argument("--out", default="snapshots/o2-loop")
     ap.add_argument("--csv", default="runs/o2-loop.json")
     ap.add_argument("--jobs", type=int, default=None)
@@ -535,11 +542,11 @@ def main() -> None:
         settings.pop("score")
     if not a.start:
         settings.pop("start")
-    for k in ("hunger", "mutations"):     # runs from before the schedules keep matching their files
+    for k in ("hunger", "mutations", "cue"):   # runs from before the schedules keep matching their files
         if getattr(a, k) is None:
             settings.pop(k)
     s = {"food": a.food, "posts": a.posts, "wage": a.wage, "meal_breaks": a.meal_breaks,
-         "extra": parse_overrides(a.set), "train_ticks": a.train_ticks, "hunger": a.hunger, "mutations": a.mutations}
+         "extra": parse_overrides(a.set), "train_ticks": a.train_ticks, "hunger": a.hunger, "mutations": a.mutations, "cue": a.cue}
     saved = {"settings": settings, "rounds": []}
     if csv.exists():
         old = json.loads(csv.read_text())

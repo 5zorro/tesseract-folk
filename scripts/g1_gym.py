@@ -130,7 +130,8 @@ def versions(pool: str, rules: dict, n_variants: int, trained: bool = False) -> 
     as trained."""
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
     sl = probe.sense_layout()["work"]
-    chime = slice(sl.stop - sandbox.N_STATIONS, sl.stop)
+    heard = sum(sandbox.input_groups(probe.cfg)[1:])   # the chime, plus the chime buffer if on (G2b): both
+    chime = slice(sl.stop - heard, sl.stop)            # go dark in the deaf version
     assert chime.stop == probe.n_inputs
     out = []
     for k, entry in enumerate(load_brain_pool(ROOT / pool)):
@@ -148,7 +149,7 @@ def versions(pool: str, rules: dict, n_variants: int, trained: bool = False) -> 
             w1 = base.w1.copy()
             if v:
                 draw = keyed.Keys(GYM_SEED).stream(k, v, keyed.SCRIPT)
-                w1[:, chime] = draw.normal(0.0, 1.0 / np.sqrt(base.n_in), (base.n_hidden, sandbox.N_STATIONS))
+                w1[:, chime] = draw.normal(0.0, 1.0 / np.sqrt(base.n_in), (base.n_hidden, heard))
             out.append((k, v, Brain(w1, base.b1.copy(), base.w2.copy(), base.b2.copy(), base.memory, base.worker)))
     return out
 

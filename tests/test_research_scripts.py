@@ -624,6 +624,7 @@ def test_race_loop_round_schedules():
     assert loop.round_overrides(rules, 5, s) == {"nutrient_decay": 0.004, "metabolism_rate": 0.02,
                                                  "mutations_per_birth": 30.0}
     assert loop.round_overrides(rules, 2, {"hunger": None, "mutations": None}) == {}
+    assert loop.round_overrides(rules, 3, {"cue": [1.0, 0.5, 0.25, 0.0]}) == {"sandbox_chime_cue": 0.0}   # G2b
     assert loop.at_round([1, 2], 1) == 2 and loop.at_round(None, 3) is None
 
 

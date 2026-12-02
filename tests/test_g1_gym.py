@@ -39,3 +39,20 @@ def test_standing_on_the_named_station_is_a_hit():
 def test_standing_on_the_other_station_is_a_wrong():
     r = run("other")
     assert r["worker_events"] == 1 and r["hits"] == 0 and r["wrongs"] == 1
+
+
+def test_the_deaf_version_silences_the_chime_buffer_too(tmp_path):
+    """G2b: with the chime buffer on, the deaf version zeroes the chime and buffer senses (the last 4)."""
+    import json
+    import numpy as np
+    from sim.nursery import entry_to_dict
+    rules = {**GYM, "sandbox_chime_memory": 6}
+    sim = Simulation(Config(**{**rules, "initial_npcs": 2}))
+    from sim.brain import Brain
+    wired = [Brain(np.ones_like(b.w1), b.b1, b.w2, b.b2, b.memory, b.worker)   # every input wired, chime and
+             for b in (n.brain for n in sim.npcs)]                              # buffer too
+    pool = [{"brain": b, "fitness": 0.0, "generation": 0} for b in wired]
+    (tmp_path / "state.json").write_text(json.dumps({"hall_of_fame": [entry_to_dict(e) for e in pool], "npcs": []}))
+    out = g1_gym.versions(str(tmp_path), rules, 2, trained=True)
+    deaf, trained = out[0][2], out[1][2]
+    assert np.all(deaf.w1[:, -4:] == 0) and np.all(deaf.w1[:, :-4] == 1.0) and np.all(trained.w1 == 1.0)
