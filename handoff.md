@@ -129,7 +129,9 @@ decides whether lateness should cost more.
     random-seed brains (`o2_race_loop.py --start random`) do jobs: their raced arm's kept pool does 0.41-0.53 of the
     tasks in rounds 1-5 while its unraced control falls to 0.03; Z3's warm hall never passes 2%. The route is pressing
     `sandbox` on most ticks near the post (a refused press is free; gotchas.md). Pool `snapshots/g2a-best-2d`, G2b's
-    start (plan-memory-reaction MR3 "G2a").
+    start (plan-memory-reaction MR3 "G2a"). G2b (same leg): a visible cue faded over rounds (`sandbox_chime_cue`) vs a scripted per-NPC chime
+    buffer (`sandbox_chime_memory`), both new rules, off by default: neither arm learned the chime (gym lift within
+    +-0.004 at every delay); next is 5zorro's (relay Shelf card G2-a; plan MR3 "G2b").
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**

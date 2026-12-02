@@ -859,6 +859,26 @@ The question: which arm keeps doing jobs once the cue is gone, and which shows c
 passing, committed; T2 the loop's cue schedule and the gym's settings built, prediction written, both
 arms launched; T3 the runs and the gym measured and recorded here.
 
+**Results, G2b (2026-12-02; runs as planned above: `runs/relay-G2/g2b-{learned,buffer}-2d.json`, 3 h 20 min
+side by side; final brains-arm pools `snapshots/g2b-{learned,buffer}-best-2d` in the gym,
+`runs/relay-G2/gym-{learned,buffer}-2d.json`).** Measured: **neither arm learned the chime.**
+- Gym lift (as trained minus deaf, chime and buffer senses zeroed) at delays 1 / 2 / 4 / 8: learned
+  +0.001 / +0.003 / +0.000 / -0.000; buffer -0.002 / -0.004 / -0.003 / -0.003. None above 2 standard
+  errors, and holding memory changes nothing. The scripted buffer, a sense that points at the named
+  station for 12 ticks, was not followed after 6 rounds.
+- Kept pool's tasks done / opened, rounds 0-5 (cue 1, 0.5, 0.25, then 0): learned 0.30 / 0.27 / 0.30 /
+  0.27 / 0.22 / 0.21; buffer 0.31 / 0.38 / 0.42 / 0.39 / 0.33 / 0.31. The unraced controls: learned
+  0.27 -> 0.01, buffer 0.31 -> 0.31. The buffer loop's lead opened in rounds 1-2, while the cue was
+  still on, and in its control too, so it isn't chime use (its trained buffer weights do nothing in the
+  gym). Reading (model): the two loops' nurseries draw differently (their brains differ in input
+  count), and one-station pressing survived in one lineage and not the other; untested: rerun with more
+  nursery seeds per arm, where a buffer effect would keep the order and luck would flip it.
+- The jobs share falls from G2a's ~0.5 to ~0.3 with random stations and a 4-tick window, as a
+  one-station presser would (model).
+- Prediction MISS on its jobs-share clause (the core "neither learns" held), the second in a row on
+  the item; slow thinking in the private predictions log, "item G2b". What next is 5zorro's (relay
+  Shelf card G2-a).
+
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
 2. ~~Keep today's 2 recurrent units?~~ MR0 (2026-11-10): keep; ablating
