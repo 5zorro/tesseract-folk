@@ -150,6 +150,7 @@ def snapshot(sim) -> dict:
         "gen_collapses": dict(sim.stats.generation_collapses),
         "holes": dict(sim.holes),
         "tasks": [list(t) for t in sim.tasks], "sandbox_done": dict(sim.sandbox_done),
+        "chime_heard": dict(sim.chime_heard),
     }
 
 

@@ -51,7 +51,9 @@ choices, recorded in docs/plan-memory-reaction.md "MR3"; both off by default):
   chime sounds keeps its own copy, `sim.chime_heard` ({NPC id: (tick heard, station)}), filled only
   by its own hearing; it reads as N_STATIONS more senses (after the chime's): the heard station's
   slot is 1 - age / sandbox_chime_memory (1 on the chime's tick, 0 after that many ticks), whatever
-  became of the task and wherever the NPC went. A later chime overwrites it.
+  became of the task and wherever the NPC went, as long as it holds a post: an NPC without a post
+  senses no sandbox senses, the buffer included (the array engine computes the work senses only for
+  post holders; posts are never released today). A later chime overwrites it.
 """
 from __future__ import annotations
 
@@ -111,6 +113,8 @@ def input_groups(cfg) -> tuple:
     seed_brains widens them with zero weights), so a sandbox pool seeds a chime world."""
     if not cfg.sandbox:
         return ()
+    # The chime is tested again with the buffer: this may run before check_settings refuses a buffer
+    # without the chime (a Simulation sizes its senses first).
     return tuple(g for g in (2 + cfg.dims, N_STATIONS if cfg.sandbox_chime else 0,
                              N_STATIONS if cfg.sandbox_chime and cfg.sandbox_chime_memory else 0) if g)
 
@@ -222,12 +226,12 @@ def sense(sim, npc) -> np.ndarray:
     cfg = sim.cfg
     out = np.zeros(inputs(cfg))
     task = 2 + cfg.dims
-    if cfg.sandbox_chime and cfg.sandbox_chime_memory:   # the NPC's own buffer, whatever its post now
+    if npc.post < 0:                   # no post, no sandbox senses (as the array engine; module docstring)
+        return out
+    if cfg.sandbox_chime and cfg.sandbox_chime_memory:   # the NPC's own buffer, whatever became of the task
         heard = sim.chime_heard.get(int(npc.id))
         if heard is not None and 0 <= sim.tick - heard[0] < cfg.sandbox_chime_memory:
             out[task + N_STATIONS + heard[1]] = 1.0 - (sim.tick - heard[0]) / cfg.sandbox_chime_memory
-    if npc.post < 0:
-        return out
     t = sim.tasks[int(npc.post)]
     if t[STATION] < 0:
         return out
@@ -270,7 +274,7 @@ def from_state(sim, state: dict | None) -> None:
         raise ValueError("sandbox state doesn't fit this world's posts")
     if any(not 0 <= v <= MAX_TALLY for v in done.values()):
         raise ValueError(f"sandbox tallies must be within 0-{MAX_TALLY}")
-    if any(when < 0 or not 0 <= station < N_STATIONS for when, station in heard.values()):
+    if any(not 0 <= when <= sim.tick or not 0 <= station < N_STATIONS for when, station in heard.values()):
         raise ValueError("sandbox chime buffer doesn't fit this world's stations")
     if heard and not (sim.cfg.sandbox_chime and sim.cfg.sandbox_chime_memory):
         raise ValueError("sandbox chime buffer in a world without sandbox_chime_memory")

@@ -1,11 +1,16 @@
 """The memory gym's measure (scripts/g1_gym.py, relay item G1a): a worker standing on the chimed
 station while the task can be worked counts a hit; on the other station, a wrong."""
+import json
 import sys
 from pathlib import Path
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from sim import Config, Simulation, sandbox  # noqa: E402
+from sim.brain import Brain  # noqa: E402
+from sim.nursery import entry_to_dict  # noqa: E402
 from test_sandbox import BASE, Do  # noqa: E402
 
 import g1_gym  # noqa: E402
@@ -43,12 +48,8 @@ def test_standing_on_the_other_station_is_a_wrong():
 
 def test_the_deaf_version_silences_the_chime_buffer_too(tmp_path):
     """G2b: with the chime buffer on, the deaf version zeroes the chime and buffer senses (the last 4)."""
-    import json
-    import numpy as np
-    from sim.nursery import entry_to_dict
     rules = {**GYM, "sandbox_chime_memory": 6}
     sim = Simulation(Config(**{**rules, "initial_npcs": 2}))
-    from sim.brain import Brain
     wired = [Brain(np.ones_like(b.w1), b.b1, b.w2, b.b2, b.memory, b.worker)   # every input wired, chime and
              for b in (n.brain for n in sim.npcs)]                              # buffer too
     pool = [{"brain": b, "fitness": 0.0, "generation": 0} for b in wired]

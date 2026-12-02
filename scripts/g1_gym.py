@@ -5,12 +5,12 @@ The world is O5b's (`o5b_calibrate.world`: the zero-food race loop's rules, sand
 plain wage cut to --wage-fraction, --sandbox-wage a task) with the chime on (`sandbox_chime`,
 sim/sandbox.py): when a task is due, a one-tick chime tells the post's workers which of its two
 stations it is at (drawn at random), and the task can be worked only --delays ticks later, for
-`sandbox_task_ticks` (--window) ticks. Nothing marks the task after the chime.
+`sandbox_task_ticks` (--window) ticks. Nothing marks the task after the chime (at the default `sandbox_chime_cue` 0; a chime buffer set through --set, G2b, does).
 
 Brains: every entry of --pool (Z3's 2D hall by default: single-net workers that never heard a
 chime), fitted to the world (`o2_race.fit`: the sandbox output at the low new-output bias, the new
 senses at zero weight), in --variants versions: version 0 is deaf (the chime inputs keep zero
-weight: the floor), versions 1.. get small random weights on the two chime inputs (normal, sd
+weight: the floor), versions 1.. get small random weights on the chime inputs (two, four with the buffer) (normal, sd
 1 / sqrt(inputs), Brain.random's own scale; keyed on (entry, version), purpose SCRIPT). Each
 version is raced as the races do (`o2_race.race_brains`: clonal worlds, shared scenarios) at each
 delay, twice: with memory working, then with its memory inputs held at the version's own mean
@@ -125,7 +125,9 @@ def world(a, delay: int) -> dict:
 
 def versions(pool: str, rules: dict, n_variants: int, trained: bool = False) -> list[tuple[int, int, Brain]]:
     """(entry, version, brain) for every entry of the pool: version 0 deaf, the rest with small
-    random chime weights (the last two inputs: the work senses are last, the chime last in them).
+    random chime weights. The chime inputs are the work senses' last groups: the chime's two, plus the
+    chime buffer's two when `sandbox_chime_memory` is on (G2b); `sandbox.input_groups` lists the
+    task group first, so everything after it is what the chime fills.
     `trained` (a pool trained with the chime): version 0 deaf (its chime weights zeroed), version 1
     as trained."""
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))

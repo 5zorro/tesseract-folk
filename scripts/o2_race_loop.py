@@ -32,6 +32,11 @@ to eventually only those who do their occupations survive"): --hunger scales the
 `mutations_per_birth`, one value per round, the last holding for later rounds; nurseries and
 races both use the round's values.
 
+Relay item G2 (5zorro 2026-12-01): `--start random` starts round 0 from the world's own random
+founders instead of a pool (a folder literally named "random" can't be a --start); --cue fades
+`sandbox_chime_cue` round by round, like the schedules above; the report's jobs table gives the
+sandbox tasks done per round and arm (measured, never scored; `JOBS_DONE` is G2a's bar).
+
 Results go to --csv after every round; a rerun with the same settings picks up
 after the last round saved. Nurseries are saved under --out and reused only
 if trained exactly as asked (`mr1_ladder.reusable`).
@@ -73,6 +78,9 @@ CROSS_FROM = 3                  # crossover parents come from the round's best-r
 SCORES = ("fed", "fed+collapses")   # what the race selects on: fed to mate (5zorro, the race loop),
                                     # or the mean rank of fed to mate and of fewest collapses (rung B)
 JOBS = ("sandbox_opened", "sandbox_done", "sandbox_refused")   # O5's task counts kept per brain (G2a)
+JOBS_DONE = 0.05    # G2a's "jobs done" in a round: the kept pool's race worlds do >= 5% of the tasks
+                    # opened (the AI-LLM's bar, as G1a rounds' prediction; relay item G2a stops after
+                    # 2 such rounds running)
 RANDOM = "random"   # --start random: round 0's nurseries keep the world's own random founders (relay
                     # item G2a, 5zorro 2026-12-01: are warm brains stuck in old habits?); the nursery
                     # tops up from its hall of fame below min_population, as the first nurseries did
@@ -406,11 +414,6 @@ def report(saved: dict) -> None:
     cross_by_distance([c for rec in saved["rounds"] for arm in rec["arms"].values() for c in arm["cross"]])
 
 
-JOBS_DONE = 0.05    # G2a's "jobs done" in a round: the kept pool's race worlds do >= 5% of the tasks
-                    # opened (the AI-LLM's bar, as G1a rounds' prediction; relay item G2a stops after
-                    # 2 such rounds running)
-
-
 def jobs_share(brains: list[dict]) -> float:
     """Tasks done / tasks opened over `brains`' race worlds (nan without tasks or counts)."""
     s = summary(brains)
@@ -424,7 +427,8 @@ def jobs(saved: dict) -> None:
     if not any(np.isfinite(summary(r["brains"])["sandbox_opened"]) for r in rounds):
         return
     print(f"\nsandbox tasks per race world (measured, never scored): opened, done, refused presses; "
-          f"done/opened for every raced brain and for the kept pool; '*' = kept pool >= {JOBS_DONE:.0%}")
+          f"done/opened for every raced brain and for the kept pool; '*' = kept pool >= {JOBS_DONE:.0%}; "
+          f"round 0: one shared race, so its rows repeat it, and 'shared' keeps no pool (nan)")
     for rec in rounds:
         for arm in (["shared"] if rec["round"] == 0 else []) + list(ARMS):
             source = "shared" if rec["round"] == 0 else arm

@@ -840,8 +840,9 @@ AI-LLM's choices:
   task waits out its delay, "time left" reads above 1 (it counts to the end of the workable window);
 - **the buffer** `sandbox_chime_memory` (ticks; 0 = none): each NPC holding the post when its chime
   sounds keeps its own (tick heard, station); 2 more senses, the heard station's slot reading
-  1 - age / memory (linear fade; 1 on the chime's tick), kept whatever became of the task or the NPC's
-  post; a later chime overwrites it; dead and faded entries are dropped once a day; saved in snapshots;
+  1 - age / memory (linear fade; 1 on the chime's tick), kept whatever became of the task (an NPC
+  without a post senses none of it, as in both engines; posts are never released today); a later chime
+  overwrites it; dead and faded entries are dropped once a day; saved in snapshots;
 - **the seeding fix** (openitems, review 2026-12-01): `seed_brains` now treats the task, chime and
   buffer senses as separate trailing groups (`sandbox.input_groups`), so a sandbox pool seeds a chime
   world, the new senses at zero weight.
