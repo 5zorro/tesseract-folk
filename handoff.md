@@ -125,6 +125,11 @@ decides whether lateness should cost more.
     after the delay. `scripts/g1_gym.py` measures whether workers stand on the named station. Z3's 2D hall with random
     chime weights shows no skill at delays 1-8, and 6 race-loop rounds in that world gave 0 tasks done and no skill
     (plan-memory-reaction "MR3: memory gym"). Next is 5zorro's (relay Shelf card G1-a).
+  - Seventh leg (2026-12-01): G2a, sandboxing with the task visible (5zorro chose two stages). Race-loop rounds from
+    random-seed brains (`o2_race_loop.py --start random`) do jobs: their raced arm's kept pool does 0.41-0.53 of the
+    tasks in rounds 1-5 while its unraced control falls to 0.03; Z3's warm hall never passes 2%. The route is pressing
+    `sandbox` on most ticks near the post (a refused press is free; gotchas.md). Pool `snapshots/g2a-best-2d`, G2b's
+    start (plan-memory-reaction MR3 "G2a").
 - Predictions and HIT/MISS: the private predictions log.
 
 **Before that (2026-11-28): one branch again; debugging the extreme-stink crash**

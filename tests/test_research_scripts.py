@@ -598,6 +598,21 @@ def test_race_loop_worker_ticks_means():
     assert math.isnan(old["worker_ticks"])
 
 
+def test_race_loop_sandbox_jobs():
+    """brain_means keeps sandbox task counts as means per race world (G2a); rows from before
+    give nan, and jobs_share is done / opened over the brains (nan with nothing opened)."""
+    import math
+    import scripts.o2_race_loop as loop
+    base = {"nursery": "a", "entry": 0, "merit": 0.0, "optional": 0.1, "fed": 0.5, "collapses": 1.0}
+    rows = [{**base, "sandbox_opened": 40, "sandbox_done": 2, "sandbox_refused": 5},
+            {**base, "sandbox_opened": 60, "sandbox_done": 8, "sandbox_refused": 1}]
+    b, = loop.brain_means(rows)
+    assert (b["sandbox_opened"], b["sandbox_done"], b["sandbox_refused"]) == (50.0, 5.0, 3.0)
+    assert loop.jobs_share([b]) == 0.1
+    old, = loop.brain_means([base])
+    assert math.isnan(old["sandbox_done"]) and math.isnan(loop.jobs_share([old]))
+
+
 def test_race_loop_round_schedules():
     """Relay item Z: --hunger scales both hunger keys of the world's own values, --mutations
     sets mutations_per_birth, one value per round with the last holding; none, no overrides."""

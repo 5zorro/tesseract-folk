@@ -72,6 +72,14 @@ Traps that already bit us, by area. Add to this when something surprises you.
   `generation_lifetime` and `generation_collapses` from zero.
 - **The stats window resets `npc.eaten`.** `diet_diversity` is per sampling window,
   not per lifetime.
+- **A pressed `sandbox` costs nothing, so "tasks done" can be spam (found 2026-12-02).** A refused
+  `sandbox` press (off the station, or no task open) has no cost, so a brain that presses it on most
+  ticks near the post works whatever task opens under it: random founders did 17% of a world's tasks
+  with ~1,800 refused presses and no learning at all, and G2a's best random-start pools ~230 refused
+  presses per task done. A share of tasks done is not, by itself, skill at going to the open station.
+  Status: open (a property of the rule; whether presses should cost is 5zorro's). Guarded by: the
+  race loop's jobs table prints refused presses beside tasks done (`scripts/o2_race_loop.py` `jobs`).
+  Found in: `predictions.md`, 2026-12-01, "item G2a".
 
 ## Time and aging
 - **Collapses add `collapse_age_penalty` of age** (300 since 2026-11-02, 600 in

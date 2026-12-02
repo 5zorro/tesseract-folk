@@ -762,6 +762,72 @@ G1b (the memory options for card O3c-m) needs a brain that uses memory first; wh
 is 5zorro's (relay Shelf, card G1-a). Prediction and HIT: the private predictions log, "item
 G1a rounds".
 
+**G2a: sandboxing first, task visible (relay item G2, 5zorro 2026-12-01: two stages, "add both"
+extra arms; 5zorro doubts the brains can take this selection axis).** Stage 1 of two: race-loop
+rounds in the same world as G1a's rounds but without the chime, so O5a's task senses (open, time
+left, direction to the station) show the task every tick. Three arms: warm brains (Z3's 2D hall),
+random-seed brains, and a control (same world, no race: the loop's control arm, which keeps the
+nurseries' own hall-of-fame pick). The AI-LLM's choices:
+- the task stays workable `sandbox_task_ticks` = 20 (the default, O5a's), not G1a's 4: with the task
+  visible, the short window was only there to stop shuttling between stations, and stage 1 should
+  make a first job as easy as the world allows; stage 2 (G2b) sets its own window;
+- the random arm is a second loop with `--start random` (`scripts/o2_race_loop.py`): round 0's
+  nurseries keep the world's own random founders, and every nursery already tops up from its hall of
+  fame below `min_population` (30), as the first nurseries did; it has its own control arm too;
+- "jobs done" in a round: the arm's kept pool does at least 5% of the tasks opened in its race worlds
+  (`JOBS_DONE`; the bar of G1a rounds' prediction). Task counts are measured, never scored (rule 6):
+  the race still scores fed + collapses;
+- the item's stop ("jobs done in 2 rounds running, or 6 rounds") is read from the finished runs; both
+  loops run the full 6 rounds, so a stop met early only means spare rounds.
+
+Command (both loops, run side by side with `--jobs 8` each):
+
+    python scripts/o2_race_loop.py --dims 2 --food 0 --wage 1.0 --posts 2 --meal-breaks 5 \
+        --nurseries 6 --train-ticks 20000 --scenarios 8 --race-ticks 1200 --founders 30 --pool 20 \
+        --pairs 8 --score fed+collapses --hunger 0.3 0.345 0.397 0.456 0.524 0.6 \
+        --mutations 120 91 69 52 40 30 --rounds 6 \
+        --set "wage_rule=pack,eat_pack_action=true,forced_share=0,initial_food_fraction=0,carry_body_ratio=1,post_pain=0.01,unemployment_dole=true,sandbox=true,sandbox_wage=0.4" \
+        --start snapshots/z3-best-2d --out snapshots/g2a-warm-2d --csv runs/relay-G2/warm-2d.json
+    # random arm: the same with --start random --out snapshots/g2a-random-2d --csv runs/relay-G2/random-2d.json
+    python scripts/o2_race_loop.py --report-only --csv runs/relay-G2/warm-2d.json   # the jobs table is near the end
+
+A smoke run (2 nurseries x 3,000 ticks, races of 300 ticks) showed random founders pressing `sandbox`
+~540 times per race world, every press refused (off the station or no task open), and no task done.
+Prediction: the private predictions log, "item G2a".
+
+**Results, G2a (2026-12-02, `runs/relay-G2/warm-2d.json` and `random-2d.json`, 3 h 20 min side by
+side; reports `runs/relay-G2/*-report.txt`).** Measured: random-seed brains find jobs and warm brains
+don't. Tasks done / tasks opened in the race worlds of each arm's kept pool, rounds 0-5:
+
+| loop, arm | r0 | r1 | r2 | r3 | r4 | r5 |
+|---|---|---|---|---|---|---|
+| random, brains (raced) | 0.22 | 0.41 | 0.53 | 0.53 | 0.50 | 0.45 |
+| random, halls | 0.29 | 0.30 | 0.12 | 0.08 | 0.02 | 0.04 |
+| random, control (no race) | 0.17 | 0.17 | 0.12 | 0.04 | 0.10 | 0.03 |
+| warm, brains (raced) | 0.002 | 0.001 | 0.008 | 0.005 | 0.007 | 0.000 |
+| warm, control (no race) | 0.000 | 0.001 | 0.001 | 0.001 | 0.002 | 0.004 |
+
+- **How random brains do jobs:** by pressing `sandbox` on most ticks near the post. In round 0, with no
+  selection yet, random founders did 17% of the tasks with ~1,800 refused presses per race world; the
+  final random pools press ~4,800 times for ~21 tasks done (~230 presses a task). A refused press costs
+  nothing (gotchas.md, "A pressed `sandbox` costs nothing"), so this is a cheap route to the pay, not
+  skill at going to the open station.
+- **Selection saw it:** across the random loop's raced brains, a brain's job share went with its
+  fed share (Spearman +0.55 / +0.71 / +0.77 in rounds 0-2), and the raced arm kept and raised the
+  share while the unraced control lost it (0.17 -> 0.03) as hunger rose. So the race's score (fed +
+  collapses) carries the task pay when enough brains already press.
+- **Warm brains stay in their old habit:** Z3's hall started at 2.8 refused presses per world; the
+  raced arm explored (176-299 by rounds 3-5) but never passed 2% of tasks. Warm brains attend more
+  (round 5: 0.57 vs 0.49) and collapse less (9.8 vs 11.6 per 1,000 ticks) than random ones; neither is
+  fed well at hunger x0.6 (the race's fed measure 0.03 warm, 0.04 random).
+- **The item's stop** ("jobs done in 2 rounds running") held in the random loop from rounds 0-1; the
+  6 rounds ran anyway (both loops were launched for 6). 4D was not run (2D first).
+- **G2b's start pool** ("G2a's best pool"): the random loop's brains arm, round 5 kept pool, exported
+  to `snapshots/g2a-best-2d` (`--export brains`). The AI-LLM chose round 5 (the last) over round 3
+  (0.53 vs 0.45, within the rounds' spread), since it is the one trained at the hardest hunger.
+- Reading (model): for the chime, a spamming pool turns "press, on the named station, after the delay"
+  into one missing part, where to stand: pressing every tick covers the delay and the press.
+
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
 2. ~~Keep today's 2 recurrent units?~~ MR0 (2026-11-10): keep; ablating

@@ -72,6 +72,10 @@ ARMS = ("brains", "halls", "control")
 CROSS_FROM = 3                  # crossover parents come from the round's best-racing halls
 SCORES = ("fed", "fed+collapses")   # what the race selects on: fed to mate (5zorro, the race loop),
                                     # or the mean rank of fed to mate and of fewest collapses (rung B)
+JOBS = ("sandbox_opened", "sandbox_done", "sandbox_refused")   # O5's task counts kept per brain (G2a)
+RANDOM = "random"   # --start random: round 0's nurseries keep the world's own random founders (relay
+                    # item G2a, 5zorro 2026-12-01: are warm brains stuck in old habits?); the nursery
+                    # tops up from its hall of fame below min_population, as the first nurseries did
 
 
 # ================================================================ pure parts (tested)
@@ -122,6 +126,9 @@ def brain_means(rows: list[dict]) -> list[dict]:
                     # NPC-ticks in the worker net's hours per race world (O3; nan in files from before it)
                     "worker_ticks": float(np.mean([x["worker_ticks"] for x in rs])) if "worker_ticks" in rs[0]
                     else float("nan"),
+                    # sandbox tasks per race world (O5, relay item G2a; measured, never scored; nan in
+                    # files from before G2a, 0 with sandbox off)
+                    **{k: float(np.mean([x[k] for x in rs])) if k in rs[0] else float("nan") for k in JOBS},
                     # share of the world's collapses caused by potty pain / by stink (measured, never scored)
                     **{f"{c}_share": by_cause[c] / world_coll if world_coll else float("nan")
                        for c in ("potty", "stink")}})
@@ -228,7 +235,8 @@ def train(task: tuple) -> str:
     if reusable(path, rules, label, s["train_ticks"]):
         return f"kept {path.name}"
     sim = Simulation(Config(**rules), log_every=1000)
-    seed_brains(sim, load_brain_pool(ROOT / pool) if isinstance(pool, str) else pool)
+    if pool != RANDOM:
+        seed_brains(sim, load_brain_pool(ROOT / pool) if isinstance(pool, str) else pool)
     sim.run(s["train_ticks"])
     save_snapshot(sim, path)
     (path / META).write_text(json.dumps({"source": label, "nseed": nseed, "ticks": s["train_ticks"]}))
@@ -337,7 +345,7 @@ def next_pools(record: dict, a) -> dict:
 
 # ================================================================ report
 def summary(brains: list[dict]) -> dict:
-    keys = ("optional", "fed", "collapses", "eat_pack", "buried", "potty_share", "stink_share", "worker_ticks")
+    keys = ("optional", "fed", "collapses", "eat_pack", "buried", "potty_share", "stink_share", "worker_ticks") + JOBS
     out = {}
     for k in keys:
         v = np.array([b.get(k, float("nan")) for b in brains], float)
@@ -389,8 +397,41 @@ def report(saved: dict) -> None:
           " the score is fed to mate, attendance is only measured; potty% / stink%: share of the race worlds'"
           " collapses by cause, every NPC, nan in files from before 2026-11-28; wrk/tick: NPCs in the worker"
           " net's hours per race-world tick, O3, nan before it)")
+    jobs(saved)
     attending_pays(saved)
     cross_by_distance([c for rec in saved["rounds"] for arm in rec["arms"].values() for c in arm["cross"]])
+
+
+JOBS_DONE = 0.05    # G2a's "jobs done" in a round: the kept pool's race worlds do >= 5% of the tasks
+                    # opened (the AI-LLM's bar, as G1a rounds' prediction; relay item G2a stops after
+                    # 2 such rounds running)
+
+
+def jobs_share(brains: list[dict]) -> float:
+    """Tasks done / tasks opened over `brains`' race worlds (nan without tasks or counts)."""
+    s = summary(brains)
+    return s["sandbox_done"] / s["sandbox_opened"] if s["sandbox_opened"] > 0 else float("nan")
+
+
+def jobs(saved: dict) -> None:
+    """Sandbox tasks per race world, per round and arm (G2a; measured, never scored), for every
+    raced brain and for the pool the arm kept. Printed only for runs with sandbox counts."""
+    rounds = saved["rounds"]
+    if not any(np.isfinite(summary(r["brains"])["sandbox_opened"]) for r in rounds):
+        return
+    print(f"\nsandbox tasks per race world (measured, never scored): opened, done, refused presses; "
+          f"done/opened for every raced brain and for the kept pool; '*' = kept pool >= {JOBS_DONE:.0%}")
+    for rec in rounds:
+        for arm in (["shared"] if rec["round"] == 0 else []) + list(ARMS):
+            source = "shared" if rec["round"] == 0 else arm
+            mine = [b for b in rec["brains"] if b["nursery"].startswith(f"{source} ")]
+            keys = {(n, e) for n, e, _ in rec.get("kept", {}).get(arm, [])} if arm != "shared" else set()
+            kept = [b for b in mine if (b["nursery"], b["entry"]) in keys]
+            s = summary(mine)
+            k = jobs_share(kept) if kept else float("nan")
+            mark = "*" if k >= JOBS_DONE else " "
+            print(f"  round {rec['round']} {arm:8s} opened {s['sandbox_opened']:6.1f} done {s['sandbox_done']:6.2f} "
+                  f"refused {s['sandbox_refused']:7.2f} done/opened {jobs_share(mine):6.3f} | kept {k:6.3f} {mark}")
 
 
 def attending_pays(saved: dict) -> None:
@@ -468,7 +509,8 @@ def main() -> None:
     ap.add_argument("--rounds", type=int, default=4, help="nursery rounds (round 0 from the M2 pools)")
     ap.add_argument("--score", choices=SCORES, default="fed")
     ap.add_argument("--start", default="", help="round 0's pool (a folder load_brain_pool reads), "
-                    "instead of the M2 pools, e.g. a pool written by --export")
+                    f"instead of the M2 pools, e.g. a pool written by --export; '{RANDOM}': the world's "
+                    "own random founders")
     ap.add_argument("--export", nargs=2, metavar=("ARM", "DIR"),
                     help="with --report-only: write the last round's pool kept by ARM to DIR")
     ap.add_argument("--hunger", type=float, nargs="+", default=None,
