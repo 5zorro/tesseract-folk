@@ -909,6 +909,24 @@ chime and with its 20-tick window) is sorted by where the presser stood. Measure
 - Prediction: the private predictions log, "card G2-a option e": the one-station clause held, the
   parking clause missed.
 
+**Option a: effort (Shelf card G2-a, 5zorro 2026-12-02: "yes, build a. Perhaps the action is 'effort'
+and effort ticks up hunger for exactly 1 tick? For humans 'effort is adverse'").** Rule `sandbox_effort`
+(`sim/config.py`; `sim/sandbox.py` "Effort", in `act`, so both engines share it; off by default,
+fingerprints unchanged; tests `test_effort_costs_every_press_done_or_refused` and the engine case
+"sandbox effort (G2-a option a), 2d"): every press, done or refused, burns `sandbox_effort` extra ticks
+of `nutrient_decay` at once. Nutrients are levels, not mass, so rule 1 is untouched. The AI-LLM's
+choices: done presses cost too (effort is the act, not the miss), and the cost scales with the world's
+`nutrient_decay`, so the race loop's hunger ladder scales it as well.
+- Run (started 2026-12-02, attended): G2a's random loop as above with `sandbox_effort=1.0` added to
+  `--set`, `--out snapshots/g2a-effort-random-2d --csv runs/relay-G2/random-effort-2d.json --jobs 12`
+  (log `runs/relay-G2/random-effort-2d.log`; G2a's two loops side by side took 3 h 20 min). Then the
+  final pool: `python scripts/o2_race_loop.py --report-only --csv runs/relay-G2/random-effort-2d.json
+  --export brains snapshots/g2a-effort-best-2d`, and `python scripts/g2_jobs_source.py --pools effort
+  --out runs/relay-G2/check-e-effort-2d.json` (the gym's world with effort 1.0).
+  Prediction: the private predictions log, "card G2-a option a". Results: pending.
+- If jobs survive with less spam, G2b's two arms (learned with the cue faded, scripted buffer) rerun
+  from the new pool with effort on.
+
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
 2. ~~Keep today's 2 recurrent units?~~ MR0 (2026-11-10): keep; ablating

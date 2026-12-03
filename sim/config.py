@@ -361,6 +361,11 @@ class Config:
     # many ticks, read as N_STATIONS more senses. Off by default (0 and 0).
     sandbox_chime_cue: float = 0.0
     sandbox_chime_memory: int = 0
+    # Effort (Shelf card G2-a option a, 5zorro 2026-12-02: "the action is effort, and effort ticks up
+    # hunger for exactly 1 tick"; sim/sandbox.py "Effort"): every `sandbox` press, done or refused,
+    # burns this many extra ticks of nutrient_decay at once. Check e found most presses made away from
+    # the post or with no post, because a press was free. Off by default (0).
+    sandbox_effort: float = 0.0
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

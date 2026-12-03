@@ -11,6 +11,7 @@ window 4), and for G2a's pool the same without the chime and with G2a's 20-tick 
 
     python scripts/g2_jobs_source.py --out runs/relay-G2/check-e-2d.json      # ~1 min, 12 jobs
     python scripts/g2_jobs_source.py --report runs/relay-G2/check-e-2d.json
+    python scripts/g2_jobs_source.py --pools effort --out runs/relay-G2/check-e-effort-2d.json   # option a's pool
 """
 from __future__ import annotations
 
@@ -93,8 +94,9 @@ class Watch:
 
 
 def rules_for(name: str, a) -> dict:
-    if name == "g2a":
-        ns = argparse.Namespace(**{**vars(a), "set": f"{a.set},sandbox_task_ticks=20"})
+    if name in ("g2a", "effort"):
+        effort = ",sandbox_effort=1.0" if name == "effort" else ""     # option a's rerun (plan MR3)
+        ns = argparse.Namespace(**{**vars(a), "set": f"{a.set},sandbox_task_ticks=20{effort}"})
         return o5b_calibrate.world(a.dims, ns, a.scale, a.wage_fraction, a.sandbox_wage)
     extra = ",sandbox_chime_memory=12" if name == "buffer" else ""
     ns = argparse.Namespace(**{**vars(a), "set": a.set + extra})
@@ -102,7 +104,8 @@ def rules_for(name: str, a) -> dict:
 
 
 POOLS = {"g2a": "snapshots/g2a-best-2d", "learned": "snapshots/g2b-learned-best-2d",
-         "buffer": "snapshots/g2b-buffer-best-2d"}
+         "buffer": "snapshots/g2b-buffer-best-2d",
+         "effort": "snapshots/g2a-effort-best-2d"}   # card G2-a option a: the effort loop's final pool (see main)
 
 
 def play(task):
@@ -124,8 +127,9 @@ def main():
     ap.add_argument("--entries", type=int, default=20)
     ap.add_argument("--out", required=True)
     ap.add_argument("--jobs", type=int, default=12)
+    ap.add_argument("--pools", nargs="+", choices=list(POOLS), default=["g2a", "learned", "buffer"])
     x = ap.parse_args()
-    tasks = [(n, k, x.scenarios, x.ticks) for n in POOLS
+    tasks = [(n, k, x.scenarios, x.ticks) for n in x.pools
              for k in range(min(x.entries, len(load_brain_pool(ROOT / POOLS[n]))))]
     with ProcessPoolExecutor(max_workers=x.jobs) as ex:
         rows = [r for part in ex.map(play, tasks) for r in part]
@@ -134,7 +138,7 @@ def main():
 
 
 def report(rows):
-    for name in POOLS:
+    for name in [n for n in POOLS if any(r["pool"] == n for r in rows)]:
         sub = [r for r in rows if r["pool"] == name]
         kinds = Counter()
         for r in sub:

@@ -57,6 +57,7 @@ def test_off_by_default():
                                         (dict(sandbox_width=1, sandbox_depth=1), "at least 2 cells"),
                                         (dict(sandbox_task_ticks=0), "sandbox_task_ticks"),
                                         (dict(sandbox_wage=-1.0), "sandbox_wage"),
+                                        (dict(sandbox_effort=-1.0), "sandbox_effort"),
                                         (dict(size=5, dims=4, sandbox_depth=3), "wider than half")])
 def test_settings_are_checked(bad, match):
     with pytest.raises(ValueError, match=match):
@@ -114,6 +115,27 @@ def test_working_a_task_pays_with_the_wage_and_conserves_mass(engine):
     assert abs(sim.total_mass() - total) < 1e-9
     assert sim.sandbox_done == {}
     assert float(npc.inventory.sum()) == pytest.approx(float(other.inventory.sum()) + 0.5, abs=1e-6)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_effort_costs_every_press_done_or_refused(engine):
+    """Card G2-a option a (5zorro 2026-12-02): a press burns sandbox_effort extra ticks of hunger."""
+    sim, npc = setup(engine, sandbox_effort=2.0)
+    twin, other = setup(engine)
+    cost = 2.0 * sim.cfg.nutrient_decay
+    for s, n in ((sim, npc), (twin, other)):
+        act(s, n, "stay")
+    act(sim, npc, "sandbox")                       # on station 0 with its task open: done
+    act(twin, other, "sandbox")
+    assert counted(sim, "sandbox_done") == counted(twin, "sandbox_done") == 1
+    np.testing.assert_allclose(npc.nutrients, other.nutrients - cost, atol=1e-12)
+    act(sim, npc, "sandbox")                       # nothing open: refused, and still costs
+    act(twin, other, "sandbox")
+    assert counted(sim, "sandbox_refused") == 1
+    np.testing.assert_allclose(npc.nutrients, other.nutrients - 2 * cost, atol=1e-12)
+    total = sim.total_mass()
+    act(sim, npc, "sandbox")
+    assert abs(sim.total_mass() - total) < 1e-9    # nutrients are levels, not mass
 
 
 @pytest.mark.parametrize("engine", ENGINES)

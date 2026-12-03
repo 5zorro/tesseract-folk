@@ -19,6 +19,9 @@ The rules (the AI-LLM's choices, recorded in the plan's O5 section):
   holds that post and stands on the task's station; the first such NPC in the tick's
   priority order gets it (first come, first served). It resolves with `dig`, after every
   other action. Anything else is refused (counted).
+- **Effort** (`sandbox_effort`, card G2-a option a, 5zorro 2026-12-02; off by default): every
+  press, done or refused, burns `sandbox_effort` extra ticks of `nutrient_decay` at once, so
+  pressing is aversive as human effort is. Nutrients are levels, not mass, so rule 1 is untouched.
 - **Pay:** each task done adds `sandbox_wage` to the worker's next wage payment (the meal
   breaks or the shift's end, graded wage rules "meal" and "pack"), out of the soil like the
   wage itself (rule 1).
@@ -92,6 +95,8 @@ def check_settings(cfg) -> None:
         raise ValueError("sandbox_chime_delay must be shorter than shift_length (else no task can be worked)")
     if not (math.isfinite(cfg.sandbox_wage) and cfg.sandbox_wage >= 0):
         raise ValueError(f"sandbox_wage must be a number >= 0, got {cfg.sandbox_wage!r}")
+    if not (math.isfinite(cfg.sandbox_effort) and cfg.sandbox_effort >= 0):
+        raise ValueError(f"sandbox_effort must be a number >= 0, got {cfg.sandbox_effort!r}")
     if not cfg.sandbox:
         return
     if not cfg.n_posts:
@@ -199,6 +204,8 @@ def workable(sim, post: int) -> bool:
 
 def act(sim, npc) -> bool:
     """The sandbox action: work the open task of the NPC's post from its station."""
+    if sim.cfg.sandbox_effort:          # effort: every press costs, done or refused
+        npc.nutrients[:] = np.maximum(npc.nutrients - sim.cfg.sandbox_effort * sim.cfg.nutrient_decay, 0.0)
     if npc.post < 0:
         sim.stats.count("sandbox_refused")
         return False
