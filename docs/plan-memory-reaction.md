@@ -880,6 +880,35 @@ side by side; final brains-arm pools `snapshots/g2b-{learned,buffer}-best-2d` in
   the item; slow thinking in the private predictions log, "item G2b". What next is 5zorro's (relay
   Shelf card G2-a).
 
+**Check e: where the jobs come from (Shelf card G2-a option e, 5zorro 2026-12-02: "run e"; attended
+session; `scripts/g2_jobs_source.py`, `runs/relay-G2/check-e-2d.json`, ~1 min).** Every `sandbox` press
+by the three final pools (`g2a-best-2d`, `g2b-learned-best-2d`, `g2b-buffer-best-2d`; 20 brains x 4
+clonal worlds each, the gym's world at hunger x0.3, chime delay 2 and window 4; G2a's pool without the
+chime and with its 20-tick window) is sorted by where the presser stood. Measured:
+
+| Pool | jobs / opened | presses a job | away from the area | no post | area, off the stations | station, no task | other station | early (chime delay) |
+|---|---|---|---|---|---|---|---|---|
+| G2a best | 0.50 | 185 | 0.46 | 0.21 | 0.22 | 0.07 | 0.04 | - |
+| G2b learned | 0.27 | 538 | 0.39 | 0.43 | 0.13 | 0.04 | 0.01 | 0.005 |
+| G2b buffer | 0.32 | 221 | 0.47 | 0.13 | 0.23 | 0.11 | 0.04 | 0.015 |
+
+(Shares of all presses; a job is under 0.5% of presses in every pool.)
+- **Pressing, not parking.** Most presses are made away from the post's area or by NPCs with no post at
+  all; under 12% are made standing on a station. The pools press `sandbox` nearly everywhere, all the
+  time, because a refused press costs nothing (gotchas.md, "A pressed `sandbox` costs nothing").
+- **But each job-doer works one station:** 94-99% of each one's jobs are at its favourite station
+  (>= 80% for 94-99% of job-doers), and its station presses are 94% at that station. Jobs are spread over
+  many NPCs (the top 10% of job-doers do ~25%), so this is each NPC's own route crossing one station, not
+  a few specialists.
+- **The far station is favoured** in G2b's pools: station 1 (the area's far corner) gets 78-89% of jobs
+  and of station presses (G2a: 57%). Why is untested (model: G2b's random stations and 4-tick window
+  favour whatever route lingers in the corner).
+- Reading (model): options a-c of card G2-a rested on "parked on one station"; the cheaper reading is
+  "press everywhere, wander, and cross one station often". A press cost (option a) targets both, and the
+  away and no-post presses (60-80% of all) are the first it would remove.
+- Prediction: the private predictions log, "card G2-a option e": the one-station clause held, the
+  parking clause missed.
+
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
 2. ~~Keep today's 2 recurrent units?~~ MR0 (2026-11-10): keep; ablating
