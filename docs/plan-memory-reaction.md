@@ -923,9 +923,17 @@ choices: done presses cost too (effort is the act, not the miss), and the cost s
   final pool: `python scripts/o2_race_loop.py --report-only --csv runs/relay-G2/random-effort-2d.json
   --export brains snapshots/g2a-effort-best-2d`, and `python scripts/g2_jobs_source.py --pools effort
   --out runs/relay-G2/check-e-effort-2d.json` (the gym's world with effort 1.0).
-  Prediction: the private predictions log, "card G2-a option a". Results: pending.
-- If jobs survive with less spam, G2b's two arms (learned with the cue faded, scripted buffer) rerun
-  from the new pool with effort on.
+  Prediction: the private predictions log, "card G2-a option a" (MISS).
+- **Results (2026-12-02, `runs/relay-G2/random-effort-2d-report.txt`): effort from random brains kills the jobs.**
+  Kept pool's tasks done / opened, rounds 0-5: raced 0.07 / 0.02 / 0.01 / 0.004 / 0.04 / 0.05 (G2a without
+  effort: 0.22 / 0.41 / 0.53 / 0.53 / 0.50 / 0.45); halls up to 0.09 in round 5; control 0.04 / 0.02 / 0.01 / 0.02 /
+  0.04 / 0.05. Refused presses per race world fell (1,600 in round 0, 300-800 after; G2a 1,200-4,600), but
+  jobs fell faster, so presses per job rose (round 5 raced: ~435; G2a's pool 185).
+- Reading (model): from random brains, pressing is spam before it is skill, so a cost removes pressing itself
+  before the right-place, right-time press can form: the needle again. The animal trainer's order is the
+  other one: first get the act, then make it cost (G2a's pool already presses), or raise the cost over rounds.
+  Untested: G2a's best pool raced with effort on (`--start snapshots/g2a-best-2d`), or effort laddered up.
+  The pool was not exported or put through the press check (no jobs to sort).
 
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
