@@ -67,6 +67,20 @@ not before (except the sight card, which rung 1 needs now).
   (Z3's 2D hall, `snapshots/z3-best-2d`) in a world with walls, against the same world without:
   the share of moves blocked, and collapses per 1,000 NPC-ticks. Prediction written before the
   run (the AI-LLM expects many blocked moves at first, since no brain has met a wall: model).
+- **Result (T1a-T1c, 2026-12-05, 0be7d7a):** built as above (`Config.walls`: "border", "rooms";
+  engines agree, fingerprints unchanged). T1c measured (`scripts/t1_walls.py --scale 0.6`: Z3's
+  2D hall, 8 entries x 5 seeds, 3,000 ticks, item Z's zero-food world at hunger x0.6):
+
+  | walls | blocked moves / 1,000 NPC-ticks | collapses / 1,000 NPC-ticks (se) | mean population |
+  |---|---|---|---|
+  | none | 0 | 0.99 (0.05) | 34.8 |
+  | border | 87.3 | 8.02 (0.48) | 32.1 |
+  | rooms | 114.3 | 11.29 (0.36) | 30.8 |
+
+  Rooms cost as predicted; the border alone costing 8x was not predicted (predictions.md, item T1c).
+  Likely cause (model, untested): every direction the sim gives (post, shrine, secret, memory slots)
+  and the scripted walk to a late worker's post (`work.walk_action`) point the shortest way around
+  the wrapped world, so with a border about half point through it. Decision on the Shelf (card T1-a).
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),
