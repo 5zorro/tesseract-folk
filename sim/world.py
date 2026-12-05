@@ -23,7 +23,29 @@ def wrapped_delta(a: Pos, b: Pos, size: int) -> np.ndarray:
     return (d + size // 2) % size - size // 2
 
 
-def diffuse_mass(field: np.ndarray, rate, dims: int, first_axis: int) -> None:
+WALL_PATTERNS = ("", "border", "rooms")
+
+
+def wall_mask(cfg: Config) -> np.ndarray | None:
+    """Config.walls as a boolean array over the cells (None without walls). A fixed pattern:
+    no random draws, so every engine and every world with the same settings gets the same."""
+    if cfg.walls not in WALL_PATTERNS:
+        raise ValueError(f"walls must be one of {WALL_PATTERNS}, got {cfg.walls!r}")
+    if not cfg.walls:
+        return None
+    idx = np.indices((cfg.size,) * cfg.dims)
+    wall = (idx == 0).any(axis=0)
+    if cfg.walls == "rooms":
+        cross = idx[0] == cfg.size // 2
+        if cfg.dims > 1:
+            cross &= idx[1] != cfg.size // 4
+        wall |= cross
+    if wall.all():
+        raise ValueError("walls fill the whole world")
+    return wall
+
+
+def diffuse_mass(field: np.ndarray, rate, dims: int, first_axis: int, open_: np.ndarray | None = None) -> None:
     """Spread a mass field to its neighbors in place, conserving mass.
 
     Each neighbor pair along each axis exchanges rate / (2 * dims) of their
@@ -34,7 +56,8 @@ def diffuse_mass(field: np.ndarray, rate, dims: int, first_axis: int) -> None:
     right cell takes the flux, the left cell gives exactly what the right cell
     gained after rounding. `rate` is a number, or (World vs Batch) an array
     that broadcasts over the leading axes. Both engines call this, so they
-    do the same operations in the same order.
+    do the same operations in the same order. `open_` (walls, Config.walls): a
+    boolean array over the cells; a pair with a wall in it exchanges nothing.
     """
     k = rate / (2 * dims)
     for axis in range(first_axis, first_axis + dims):
@@ -51,7 +74,12 @@ def diffuse_mass(field: np.ndarray, rate, dims: int, first_axis: int) -> None:
             if a.size == 0:
                 continue
             before = b.copy()
-            b += k * (a - b)
+            if open_ is None:
+                b += k * (a - b)
+            else:
+                ls, rs = [slice(None)] * dims, [slice(None)] * dims
+                ls[axis - first_axis], rs[axis - first_axis] = left, right
+                b += k * (a - b) * (open_[tuple(ls)] & open_[tuple(rs)])
             a -= b - before
 
 
@@ -60,11 +88,19 @@ class World:
         self.cfg = cfg
         cfg.check_sizes()                                  # before anything is allocated
         self.shape = (cfg.size,) * cfg.dims
+        self.wall = wall_mask(cfg)                         # Config.walls; None without walls
+        # Per cell, the share of its neighbours that are walls: fields reflect there.
+        self.wall_share = (None if self.wall is None else
+                           self._neighbor_mean(self.wall.astype(float)))
         self.soil = np.full(self.shape, cfg.initial_soil_per_cell, dtype=float)
         self.patch_centers: list[list[Pos]] = []          # per food type
         self.zones = np.empty(0)                           # set by _make_capacity
         self.capacity = self._make_capacity(rng)          # (types, *shape)
         self.food = self.capacity * cfg.initial_food_fraction
+        if self.wall is not None:                          # walls hold nothing (before mass is counted)
+            self.soil[self.wall] = 0.0
+            self.capacity[:, self.wall] = 0.0
+            self.food[:, self.wall] = 0.0
         self.poop = np.zeros(self.shape)
         self.stink = np.zeros(self.shape)
         self.quiet = None                                  # cells whose poop emits no stink (outhouses)
@@ -202,13 +238,14 @@ class World:
             self.stink += emitted
 
         # Poop and soil spread to neighbors (mass: exact pairwise transfers).
+        open_ = None if self.wall is None else ~self.wall
         if cfg.poop_diffusion:
-            diffuse_mass(self.poop, cfg.poop_diffusion, cfg.dims, 0)
+            diffuse_mass(self.poop, cfg.poop_diffusion, cfg.dims, 0, open_)
         if cfg.soil_diffusion:
-            diffuse_mass(self.soil, cfg.soil_diffusion, cfg.dims, 0)
+            diffuse_mass(self.soil, cfg.soil_diffusion, cfg.dims, 0, open_)
 
         # Stink spreads to neighbors and fades.
-        self.stink += cfg.stink_diffusion * (self._neighbor_mean(self.stink) - self.stink)
+        self.stink += cfg.stink_diffusion * (self._spread_mean(self.stink) - self.stink)
         self.stink *= 1.0 - cfg.stink_decay
 
         # Food smells, in proportion to how much is there; the smell spreads the
@@ -217,15 +254,25 @@ class World:
             # Only food beyond `scent_min_food` smells (the "meal scent"), so
             # crumbs don't pull NPCs toward them.
             self.scent += np.maximum(self.food - cfg.scent_min_food, 0.0) * cfg.scent_emission
-            self.scent += cfg.scent_diffusion * (self._neighbor_mean(self.scent, first_axis=1)
+            self.scent += cfg.scent_diffusion * (self._spread_mean(self.scent, first_axis=1)
                                                  - self.scent)
             self.scent *= 1.0 - cfg.scent_decay
 
         # Mating calls spread and fade like stink (callers add them before this).
         if cfg.mate_sense:
-            self.pheromone += cfg.pheromone_diffusion * (self._neighbor_mean(self.pheromone)
+            self.pheromone += cfg.pheromone_diffusion * (self._spread_mean(self.pheromone)
                                                          - self.pheromone)
             self.pheromone *= 1.0 - cfg.pheromone_decay
+        if self.wall is not None:                          # walls hold no smell
+            self.stink[self.wall] = 0.0
+            self.scent[:, self.wall] = 0.0
+            self.pheromone[self.wall] = 0.0
+
+    def _spread_mean(self, field: np.ndarray, first_axis: int = 0) -> np.ndarray:
+        """The neighbour mean a field spreads toward; with walls, a wall neighbour counts as
+        the cell's own value (the field reflects: nothing crosses a wall)."""
+        mean = self._neighbor_mean(field, first_axis)
+        return mean if self.wall is None else mean + field * self.wall_share
 
     def _neighbor_mean(self, field: np.ndarray, first_axis: int = 0) -> np.ndarray:
         """Mean of each cell's 2 * dims neighbors (fields may have leading non-space axes)."""
@@ -238,7 +285,22 @@ class World:
 
     # -------------------------------------------------------------- helpers
     def random_cell(self, rng: np.random.Generator) -> Pos:
-        return tuple(int(v) for v in rng.integers(0, self.cfg.size, self.cfg.dims))
+        """A random cell; with walls, one that lands on a wall moves to the next open cell
+        in flat order (the same draws either way, so the keyed streams don't shift)."""
+        pos = tuple(int(v) for v in rng.integers(0, self.cfg.size, self.cfg.dims))
+        return pos if self.wall is None or not self.wall[pos] else self.open_cell(pos)
+
+    def open_cell(self, pos: Pos) -> Pos:
+        """`pos`, or the next cell after it in flat order (wrapping) that isn't a wall."""
+        flat_wall = self.wall.reshape(-1)
+        start = int(np.ravel_multi_index(pos, self.shape))
+        order = np.roll(np.arange(flat_wall.size), -start)
+        k = int(order[np.argmax(~flat_wall[order])])
+        return tuple(int(v) for v in np.unravel_index(k, self.shape))
+
+    def blocked(self, pos: Pos) -> bool:
+        """Whether a move into `pos` is refused (a wall)."""
+        return self.wall is not None and bool(self.wall[pos])
 
     def neighbor(self, pos: Pos, axis: int, sign: int) -> Pos:
         p = list(pos)

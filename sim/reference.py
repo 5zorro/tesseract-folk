@@ -429,7 +429,10 @@ class ReferenceSimulation:
     def _act(self, npc: NPC, action: int, index: dict | None, births: list[NPC]) -> None:
         name = self.actions[action]
         moved = did = False          # did: the action changed something (not just tried)
-        if name.startswith("move"):
+        if name.startswith("move") and self.world.blocked(
+                self.world.neighbor(npc.pos, int(name[5:]), 1 if name[4] == "+" else -1)):
+            self.stats.count("blocked_moves")          # a wall (Config.walls): refused, a stay
+        elif name.startswith("move"):
             sign = 1 if name[4] == "+" else -1
             before = npc.pos
             npc.pos = self.world.neighbor(npc.pos, int(name[5:]), sign)

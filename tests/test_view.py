@@ -173,3 +173,12 @@ def test_hover_only_reads():
     state = lambda sim: sorted((n.id, tuple(n.pos), n.health, n.known_secret) for n in sim.npcs)  # noqa: E731
     assert state(hovered) == state(plain)
     assert np.array_equal(hovered.world.food, plain.world.food)
+
+
+def test_walls_are_drawn_and_named(tmp_path):
+    shot = tmp_path / "walls.png"
+    sim, _rec = view.main(["--world", "plain", "--set", "walls=rooms", "--frames", "2", "--hover", "0,3",
+                           "--shot", str(shot)])
+    assert sim.world.wall is not None and shot.stat().st_size > 0
+    assert "wall" in view.tile_lines(sim, (0, 3))[-1][0]
+    assert "wall" not in view.tile_lines(sim, (2, 3))[-1][0]

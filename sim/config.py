@@ -367,6 +367,21 @@ class Config:
     # the post or with no post, because a press was free. Off by default (0).
     sandbox_effort: float = 0.0
 
+    # --- terrain (docs/plan-sidescroller.md) --------------------------------
+    # Walls (relay item T1, 5zorro 2026-12-05; rung 1): a wall cell can't be entered (a move into one
+    # is refused, the NPC stays and senses moved = 0, and the sim counts `blocked_moves`), and it holds
+    # nothing: no soil, food, poop or fields; stink, scent and pheromone don't spread into or out of it.
+    # Laid at world build by a fixed pattern, with no random draws (sim/world.py wall_mask):
+    #   ""       none (the default)
+    #   "border" every cell with a coordinate 0 on any axis: ends the wrap-around
+    #   "rooms"  the border, plus a wall across axis 0 at size // 2 with a doorway where the axis-1
+    #            coordinate is size // 4
+    # A random placement (spawns, collapse respawns, shrines, posts, secrets) that lands on a wall moves
+    # to the next open cell in flat order. Sandbox stations and outhouses sit at fixed offsets from their
+    # post and may land in a wall (not handled yet). Fields reflect at walls: a cell next to a wall
+    # spreads as if the wall held the cell's own value, so nothing crosses.
+    walls: str = ""
+
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over
     stable_max_cv: float = 0.15           # population std / mean must stay below this

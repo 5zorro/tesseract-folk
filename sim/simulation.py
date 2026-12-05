@@ -62,7 +62,7 @@ _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
 # Settings that shape arrays, actions or senses: equal within a batch.
 STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts", "worker_net",
               "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision",
-              "eat_pack_action", "compost_holes", "sandbox", "sandbox_chime", "sandbox_chime_memory")
+              "eat_pack_action", "compost_holes", "sandbox", "sandbox_chime", "sandbox_chime_memory", "walls")
 PRECISIONS = {"float64": np.float64, "float32": np.float32}
 # World arrays stacked by a batch (each World keeps a view of its row).
 WORLD_ARRAYS = ("soil", "food", "poop", "stink", "scent", "capacity", "zones", "need_distance", "profiles",
@@ -784,6 +784,9 @@ class Batch:
         self._quiet = (np.stack([q if q is not None else np.zeros((cfg.size,) * cfg.dims, bool) for q in quiet])
                        if any(q is not None for q in quiet) else None)
         self._nbr = first.world.neighbor_table()                   # (cells, 2 * dims), same for all
+        # Walls (Config.walls, structural: the same pattern in every world of the batch).
+        self._wall, self._wall_share = first.world.wall, first.world.wall_share
+        self._open = None if self._wall is None else ~self._wall
         self._serves = np.stack([s.world.serves_table().reshape(cfg.n_nutrients, -1) for s in sims])
         self._rich = np.stack([s.world.rich for s in sims])        # (worlds, types): rich nutrient
         self._shrine = np.zeros((W, self.cells, cfg.dims + 1), dtype=self.float)
@@ -953,10 +956,10 @@ class Batch:
         # Poop and soil spread to neighbors (mass: exact pairwise transfers).
         for field, name in ((poop, "poop_diffusion"), (soil, "soil_diffusion")):
             if self.par[name][part].any():
-                diffuse_mass(field, sp(name), d, 1)
+                diffuse_mass(field, sp(name), d, 1, self._open)
 
         # Stink spreads to neighbors and fades.
-        stink += sp("stink_diffusion") * (self._neighbor_mean(stink, 1) - stink)
+        stink += sp("stink_diffusion") * (self._spread_mean(stink, 1) - stink)
         stink *= 1.0 - sp("stink_decay")
 
         # Food smells beyond `scent_min_food`; the smell spreads the same way but
@@ -964,13 +967,25 @@ class Batch:
         if self.food_scent:
             scent = self.scent[part]
             scent += np.maximum(food - tp("scent_min_food"), 0.0) * tp("scent_emission")
-            scent += tp("scent_diffusion") * (self._neighbor_mean(scent, 2) - scent)
+            scent += tp("scent_diffusion") * (self._spread_mean(scent, 2) - scent)
             scent *= 1.0 - tp("scent_decay")
 
         if self.mate_sense:                    # mating calls spread and fade like stink
             pher = self.pheromone[part]
-            pher += sp("pheromone_diffusion") * (self._neighbor_mean(pher, 1) - pher)
+            pher += sp("pheromone_diffusion") * (self._spread_mean(pher, 1) - pher)
             pher *= 1.0 - sp("pheromone_decay")
+        if self._wall is not None:             # walls hold no smell (World.step)
+            stink[:, self._wall] = 0.0
+            if self.food_scent:
+                self.scent[part][:, :, self._wall] = 0.0
+            if self.mate_sense:
+                self.pheromone[part][:, self._wall] = 0.0
+
+    def _spread_mean(self, field: np.ndarray, first_axis: int) -> np.ndarray:
+        """World._spread_mean on stacked fields: with walls, a wall neighbour counts as the
+        cell's own value."""
+        mean = self._neighbor_mean(field, first_axis)
+        return mean if self._wall is None else mean + field * self._wall_share
 
     def _neighbor_mean(self, field: np.ndarray, first_axis: int) -> np.ndarray:
         """World._neighbor_mean on stacked fields (spatial axes from first_axis on):
@@ -1316,7 +1331,8 @@ class Batch:
         moved = phase == 0
         did = np.zeros(order.size, dtype=bool)
         if moved.any():
-            self._moves(order[moved], actions[moved])
+            went = self._moves(order[moved], actions[moved])
+            moved[np.flatnonzero(moved)[~went]] = False     # refused at a wall: a stay
         eats = phase == 1
         if eats.any():
             did[eats] = self._eats(order[eats], actions[eats])
@@ -1335,13 +1351,20 @@ class Batch:
         busy = moved | (did & self._p("busy_resets_idle", P.world[order]))
         P.idle_streak[order] = np.where(busy, 0, P.idle_streak[order] + 1)
 
-    def _moves(self, slots: np.ndarray, actions: np.ndarray) -> None:
+    def _moves(self, slots: np.ndarray, actions: np.ndarray) -> np.ndarray:
+        """Move these slots one cell; returns which moved (a move into a wall is refused)."""
         P = self.pop
         before = P.pos[slots].copy()
         rows = np.arange(slots.size)
         axis = actions // 2                         # moves are move+0, move-0, move+1, ...
         after = before.copy()
         after[rows, axis] = (after[rows, axis] + np.where(actions % 2 == 0, 1, -1)) % self.size
+        went = np.ones(slots.size, dtype=bool)
+        if self._wall is not None:
+            went = ~self._wall.reshape(-1)[self._flat(after)]
+            for w, n in zip(*np.unique(P.world[slots[~went]], return_counts=True)):
+                self.sims[int(w)].stats.count("blocked_moves", int(n))
+            slots, before, after = slots[went], before[went], after[went]
         P.pos[slots] = after
         self._record_approach(slots, self._flat(before), self._flat(after))
         wn = P.world[slots]
@@ -1352,6 +1375,7 @@ class Batch:
                 claimed = sim.deity.claim_cells(cells, sim.world)
                 if claimed:
                     sim.stats.count("secrets_claimed", claimed)
+        return went
 
     def _record_approach(self, slots: np.ndarray, before: np.ndarray, after: np.ndarray) -> None:
         """M2 slice 3c: did this move head for the food the NPC needs most, more

@@ -6,7 +6,8 @@ Worlds (--world):
                cut to --fraction of the loop's, each task done paying --sandbox-wage
     plain      the default Config (no posts), random brains: the default, and the only one a fresh
                clone can show (brain pools live in snapshots/, which git ignores). It uses only
-               --dims and --seed; the world options below are for zero-food and sandbox
+               --dims, --seed and --set (e.g. --set walls=rooms); the other world options are
+               for zero-food and sandbox
     --load     a snapshot instead (every world option is ignored)
 
 zero-food and sandbox are clonal worlds built as the races build them (o2_race.clonal_world):
@@ -43,7 +44,7 @@ Controls:
     ESC     drop the selection, or quit if nothing is selected
 
 Drawn (the legend is in the panel): food as red/green/blue (types 0/1/2), poop as brown, stink as
-a haze; shrines as white crosses; posts as white squares (filled while on shift); the sandbox area
+a haze, walls (Config.walls) as grey; shrines as white crosses; posts as white squares (filled while on shift); the sandbox area
 as a tint, its two stations as diamonds, an open task as an orange diamond with a bar for its time
 left; compost holes as dark rings. NPC colours by state, first match wins:
     red      collapsed within the last COLLAPSE_SHOW ticks
@@ -70,6 +71,7 @@ import numpy as np  # noqa: E402
 import pygame  # noqa: E402
 
 from sim import Config, Simulation, sandbox, work  # noqa: E402
+from sim.config import parse_overrides  # noqa: E402
 from sim.nursery import load_brain_pool  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
 
@@ -91,7 +93,7 @@ def build(a) -> Simulation:
     if a.load:
         return load_snapshot(a.load)
     if a.world == "plain":
-        return Simulation(Config(seed=a.seed, dims=a.dims))
+        return Simulation(Config(**{"seed": a.seed, "dims": a.dims, **parse_overrides(a.set or "")}))
     import o5b_calibrate
     import z_calibrate
     from m3_ladder import ROOT
@@ -239,6 +241,9 @@ def draw_ground(screen, sim, view: Slice, cell: int) -> None:
     rgb = rgb * (1 - 0.7 * poop) + np.array([0.55, 0.35, 0.1]) * 0.7 * poop
     stink = np.clip(view.flat(w.stink) / (2 * cfg.stink_threshold), 0, 1)[..., None]
     rgb = rgb * (1 - 0.4 * stink) + np.array([0.45, 0.3, 0.1]) * 0.4 * stink
+    if w.wall is not None:                     # walls grey (projection: the share of the hidden cells that are wall)
+        wall = view.flat(w.wall.astype(float))[..., None]
+        rgb = rgb * (1 - wall) + np.array([0.6, 0.6, 0.62]) * wall
     img = (np.clip(rgb, 0, 1) * 200 + 12).astype(np.uint8)
     surf = pygame.surfarray.make_surface(img)
     screen.blit(pygame.transform.scale(surf, (cfg.size * cell, cfg.size * cell)), (0, 0))
@@ -487,6 +492,8 @@ def tile_lines(sim, pos) -> list[tuple]:
     if cfg.mate_sense:
         lines.append((f"  pheromone {w.pheromone[pos]:.3f}", white))
     things = []
+    if w.blocked(pos):
+        things.append("wall (can't be entered; holds nothing)")
     if pos in [tuple(int(c) for c in s) for s in w.shrines]:
         things.append("shrine")
     if w.quiet is not None and w.quiet[pos]:
@@ -563,7 +570,8 @@ def parse(argv=None) -> argparse.Namespace:
     ap.add_argument("--scale", type=float, default=0.3, help="hunger scale (item Z's ladder)")
     ap.add_argument("--fraction", type=float, default=0.25, help="sandbox: plain wage as a share of the loop's")
     ap.add_argument("--sandbox-wage", type=float, default=None, help="sandbox: pay per task done (o5b's default)")
-    ap.add_argument("--set", default=None, help="rules instead of the zero-food loop's (o5b_calibrate's --set)")
+    ap.add_argument("--set", default=None, help="rules: for zero-food and sandbox, instead of the loop's (o5b_calibrate's "
+                    "--set); for plain, on top of the default Config (e.g. walls=rooms)")
     ap.add_argument("--founders", type=int, default=None, help="founders (o5b_calibrate's default)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--speed", type=int, default=1, help="ticks per frame at the start")

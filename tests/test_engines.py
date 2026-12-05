@@ -136,6 +136,12 @@ CASES = {
                                            sandbox_width=2, sandbox_depth=2, sandbox_task_ticks=3, sandbox_gap=0,
                                            sandbox_wage=0.4, sandbox_chime=True, sandbox_chime_delay=2,
                                            sandbox_chime_memory=4),
+    "walls, border (T1)": dict(walls="border"),
+    "walls, rooms, 4d, diffusion, mate sense": dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms",
+                                                     poop_diffusion=0.4, soil_diffusion=0.2, mate_sense=True),
+    "walls, rooms, posts and holes": dict(walls="rooms", n_posts=2, workers_per_post=0, forced_share=0.5,
+                                         wage_rule="meal", wage=1.5, day_length=40, shift_length=15,
+                                         compost_holes=True, compost_hole_ticks=40, craving_sense=True),
     "trials, absolute": dict(hall_of_fame_trials=1, hall_of_fame_trial_passes=1,
                              hall_of_fame_trial_max_collapses=1, hall_of_fame_trial_parents=1),
 }

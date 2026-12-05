@@ -67,6 +67,8 @@ not before (except the sight card, which rung 1 needs now).
   (Z3's 2D hall, `snapshots/z3-best-2d`) in a world with walls, against the same world without:
   the share of moves blocked, and collapses per 1,000 NPC-ticks. Prediction written before the
   run (the AI-LLM expects many blocked moves at first, since no brain has met a wall: model).
+- **Transition points:** T1a the rule built in both engines, off by default, tests and
+  fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),
   a bounded region for game adapters (card H1-b), and rung 2.
 

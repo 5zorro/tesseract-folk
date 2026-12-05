@@ -1,0 +1,72 @@
+"""Walls (relay item T1, docs/plan-sidescroller.md rung 1; Config.walls): a wall cell can't be
+entered and holds nothing, fields don't cross it, and mass stays exact. Both engines."""
+import numpy as np
+import pytest
+
+from sim import Config, Simulation
+from sim.reference import ReferenceSimulation
+from sim.world import wall_mask
+
+BUSY = dict(size=12, initial_npcs=30, min_population=24, max_population=60, seed=11, adult_age=60,
+            old_age=250, reproduce_min_mass=1.0, mate_cooldown=30, hidden_units=6)
+CASES = [dict(walls="border"),
+         dict(walls="rooms", poop_diffusion=0.4, soil_diffusion=0.2, mate_sense=True),
+         dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms", poop_diffusion=0.4, soil_diffusion=0.2)]
+
+
+def test_patterns():
+    cfg = Config(size=8, walls="rooms")
+    wall = wall_mask(cfg)
+    assert wall[0].all() and wall[:, 0].all()                   # the border on both axes
+    assert wall[4, 1] and not wall[4, 2]                        # the cross at size // 2, its doorway at size // 4
+    assert wall_mask(Config(size=8)) is None
+    w4 = wall_mask(Config(dims=4, size=5, walls="border"))
+    assert w4.sum() == 5 ** 4 - 4 ** 4                          # every cell with a 0 coordinate
+    with pytest.raises(ValueError, match="walls must be one of"):
+        Simulation(Config(walls="maze"))
+    with pytest.raises(ValueError, match="whole world"):
+        wall_mask(Config(dims=1, size=2, walls="rooms"))     # the border and the cross take both cells
+
+
+@pytest.mark.parametrize("engine", [Simulation, ReferenceSimulation])
+@pytest.mark.parametrize("extra", CASES)
+def test_walls_hold_nothing_and_nobody_enters(engine, extra):
+    sim = engine(Config(**{**BUSY, **extra}), log_every=10_000)   # one stats window: the counts add up
+    wall = sim.world.wall
+    start = sim.total_mass()
+    for _ in range(300):
+        sim.step()
+        assert not any(wall[tuple(n.pos)] for n in sim.npcs), "an NPC stands in a wall"
+    w = sim.world
+    for field in (w.soil, w.poop, w.stink, w.pheromone):
+        assert not field[wall].any()
+    assert not w.food[:, wall].any() and not w.scent[:, wall].any() and not w.capacity[:, wall].any()
+    assert abs(sim.total_mass() - start) < 1e-9 * start
+    assert sim.stats.window.get("blocked_moves", 0) > 0
+    assert all(not wall[s] for s in w.shrines) and all(not wall[tuple(c)] for c, _ in sim.posts)
+
+
+@pytest.mark.parametrize("engine", [Simulation, ReferenceSimulation])
+def test_a_move_into_a_wall_is_a_stay(engine):
+    sim = engine(Config(**{**BUSY, "walls": "border"}))
+    npc = sim.npcs[0]
+    npc.pos = (1, 5)                                            # (0, 5) is the border
+    before = sim.stats.window.get("blocked_moves", 0)
+    sim._act(npc, sim.actions.index("move-0"), sim._spatial_index(), [])
+    assert tuple(npc.pos) == (1, 5) and not npc.moved_last
+    assert sim.stats.window.get("blocked_moves", 0) == before + 1
+    sim._act(npc, sim.actions.index("move+0"), sim._spatial_index(), [])
+    assert tuple(npc.pos) == (2, 5) and npc.moved_last
+
+
+def test_fields_dont_cross_a_wall():
+    """Stink laid on one side of the rooms' cross never reaches the other side except
+    through the doorway: with the doorway far away and few ticks, the far side stays 0."""
+    cfg = Config(size=16, walls="rooms", initial_npcs=1, min_population=1, stink_diffusion=0.5, stink_decay=0.0)
+    w = Simulation(cfg).world
+    w.stink[:] = 0.0
+    w.stink[7, 12] = 1.0                                        # just before the cross (axis 0 = 8), far from the doorway (axis 1 = 4)
+    for _ in range(3):
+        w.step()
+    assert w.stink[9:, 10:15].max() == 0.0                      # behind the wall, 3 steps can't go around
+    assert w.stink[6, 12] > 0.0
