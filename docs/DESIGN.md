@@ -265,7 +265,40 @@ re-derive. So:
   slowly lose the nursery's advantage. Re-seed periodically, mutate less in
   play, or keep mild selection.
 
-## 13. Porting to 4D Miner
+## 13. Porting: any game, then 4D Miner
+
+**Architecture (5zorro, 2026-12-04).** The goal is a mod for most games, not only 4D Miner.
+- **One native core, thin adapters per game.** The rules are ported once to a small native
+  library with a plain C interface, so almost any engine can call it (4D Miner's mod loader,
+  Godot's GDExtension, Skyrim's SKSE, Unity and Unreal plugins; Java games need a JNI bridge).
+  Each game gets a thin adapter. Rejected: Python as a shipped sidecar (players would need Python;
+  no consoles or web), rewriting the rules in each game's scripting language (many copies of every
+  rule), and shipping brains only (the society's needs, poop, prayer and mass would stay behind).
+- **Split ownership.** The game owns terrain, physics, the player and where NPC bodies are; the
+  sim owns needs, brains and its own fields (food, poop, stink, secrets, the place ledger). Each
+  tick the game answers the sim's sense queries ("what is near this NPC"), the sim returns
+  decisions ("move this way", "eat", "work") and events (collapses, barks), and the game carries
+  them out with its own movement and pathfinding.
+- **The host interface comes first, before any code:** what a game must provide (neighbour and
+  grid queries, positions, the tick), what the core returns, and who owns each piece of data.
+- **The Godot viewer is the first adapter** behind that interface, not a stopgap: first with the
+  Python sim as a separate process (fast to change), then with the native core swapped in behind
+  the same interface. Godot 4, standard build (GDScript; the widest export platforms).
+- **Fixed sim tick, separate from frames.** The sim always steps at its own tick, so the keyed
+  draws stay deterministic (rule 7); the game smooths motion between ticks. Some games run logic
+  per frame and some per tick, so the adapter layer converts (5zorro).
+- **Multiplayer: the server runs the sim; clients only draw it.** Keyed draws already make every
+  run repeatable.
+- **Level of detail** (full brains near the player, cheaper updates far away; brains were 22% of
+  tick time, measured 2026-11-29): the rule of thumb, studied when we get there (5zorro).
+- **Language:** a C interface for its reach; whether the core itself is C or C++ is open, and
+  either needs care with memory safety (5zorro wants expert personas for C/C++ pitfalls and for
+  modding first: `openitems.md`, private).
+- **Precision:** open (5zorro is split); the measured facts are in `docs/plan-gpu-backend.md`
+  (float32 with exact transfers drifts ~5e-5 of all mass per 100,000 ticks; exact conservation
+  at any width needs integer mass units).
+
+**4D Miner specifics:**
 
 - 4D Miner has an unofficial community modding framework: **4DModLoader** with
   C++ headers (`4dm.h`), from the 4D-Modding GitHub organization.
