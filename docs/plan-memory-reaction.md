@@ -952,6 +952,25 @@ choices: done presses cost too (effort is the act, not the miss), and the cost s
   fall with it; the 3x better presses per job in the gym hints at timing (pressing when a task is open, a
   sense visible off the station), not place. Untested: a smaller effort, or effort raised over rounds, and
   whether the halls arm (0.31) is the better start for the chime arms.
+- **Smaller effort (5zorro 2026-12-04: "smaller effort first"; attended):** the same loop at
+  `sandbox_effort` 0.25 and 0.5, side by side with `--jobs 8` each: `--out
+  snapshots/g2a-effort{025,05}-from-best-2d --csv runs/relay-G2/best-effort{025,05}-2d.json` (logs beside
+  them). With G2a (0) and the 1.0 run, that gives jobs share against effort size. Predictions in the private
+  log ("smaller effort").
+  **Results (2026-12-05, reports `runs/relay-G2/best-effort{025,05}-2d-report.txt`), from G2a's pool:**
+
+  | effort | raced kept pool, rounds 0-5 | mean rounds 1-5 | refused presses per race world, mean rounds 1-5 |
+  |---|---|---|---|
+  | 0.25 | 0.51 / 0.55 / 0.54 / 0.56 / 0.51 / 0.28 | 0.49 | 3,330 |
+  | 0.5 | 0.44 / 0.40 / 0.47 / 0.50 / 0.48 / 0.43 | 0.45 | 2,430 |
+  | 1.0 | 0.42 / 0.46 / 0.36 / 0.35 / 0.29 / 0.19 | 0.33 | 1,100 |
+
+  (G2a without effort ended at 0.45, but from random brains, so it is not the same start.) Presses fall
+  steadily with effort; jobs hold to 0.5 and then fall: **a threshold between 0.5 and 1.0**. Effort 0.5 keeps
+  jobs within ~0.04 of 0.25 with ~27% fewer presses. One round alone is a noisy reading (0.25's round 5
+  dropped to 0.28 after 0.51-0.56): predictions "smaller effort" A MISS on a single round, ordered on the
+  mean; B (0.5 stays >= 0.25 every round) HIT. Pools: `snapshots/g2a-effort{025,05}-from-best-2d` (not
+  exported). Next, if chosen: the chime arms from the effort 0.5 pool, or a press check on it.
 
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
