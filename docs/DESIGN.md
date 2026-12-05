@@ -281,6 +281,7 @@ re-derive. So:
   them out with its own movement and pathfinding.
 - **The host interface comes first, before any code:** what a game must provide (neighbour and
   grid queries, positions, the tick), what the core returns, and who owns each piece of data.
+  Draft: `docs/host-interface.md` (2026-12-05; its open choices wait on 5zorro).
 - **The Godot viewer is the first adapter** behind that interface, not a stopgap: first with the
   Python sim as a separate process (fast to change), then with the native core swapped in behind
   the same interface. Godot 4, standard build (GDScript; the widest export platforms).
