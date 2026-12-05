@@ -934,6 +934,24 @@ choices: done presses cost too (effort is the act, not the miss), and the cost s
   other one: first get the act, then make it cost (G2a's pool already presses), or raise the cost over rounds.
   Untested: G2a's best pool raced with effort on (`--start snapshots/g2a-best-2d`), or effort laddered up.
   The pool was not exported or put through the press check (no jobs to sort).
+- **The trainer's order (5zorro 2026-12-04: "yes, run it"; attended):** the same loop from G2a's best
+  pool, which already presses and does jobs: `--start snapshots/g2a-best-2d --out
+  snapshots/g2a-effort-from-best-2d --csv runs/relay-G2/best-effort-2d.json --jobs 14`, `sandbox_effort=1.0`
+  (log `runs/relay-G2/best-effort-2d.log`). Two predictions in the private log ("the trainer's order"): the
+  kept pool keeps >= 0.20 of tasks every round; refused presses in round 5 fall under half of round 0's.
+  **Results (2026-12-04, `runs/relay-G2/best-effort-2d-report.txt`; final raced pool exported to
+  `snapshots/g2a-effort-best-2d`, press check `runs/relay-G2/check-e-effort-2d.json`):** jobs survive but shrink.
+  Kept pool's tasks done / opened, rounds 0-5: raced 0.42 / 0.46 / 0.36 / 0.35 / 0.29 / 0.19; halls 0.41 / 0.52 /
+  0.56 / 0.53 / 0.43 / 0.31; control 0.37 / 0.10 / 0.22 / 0.26 / 0.16 / 0.14 (G2a without effort ended at 0.45 on
+  the same ladder). Refused presses per race world, round 0 -> 5: raced 1,997 -> 926, halls -> 1,602; presses
+  per job in the races stayed ~105-122. In the gym's world the final pool presses ~9x less than G2a's pool for
+  ~3x fewer jobs (67 presses a job vs 185), and where it presses is unchanged (on a station 13% vs 11%; away or
+  no post 0.58 vs 0.67). Predictions: jobs >= 0.20 every round MISS (0.19 in round 5); presses halved HIT;
+  slow thinking in the private log ("the trainer's order"); its check HIT.
+- Reading (model): effort turns the press rate down as one knob (where presses land doesn't change), and jobs
+  fall with it; the 3x better presses per job in the gym hints at timing (pressing when a task is open, a
+  sense visible off the station), not place. Untested: a smaller effort, or effort raised over rounds, and
+  whether the halls arm (0.31) is the better start for the chime arms.
 
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
