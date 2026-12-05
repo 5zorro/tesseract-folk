@@ -1,0 +1,152 @@
+# Plan: a side-scroller world
+
+Status: **draft** (relay item SC1, 2026-12-05, by the AI-LLM for 5zorro). Nothing here is built
+yet. Rung 1 is relay item T1.
+
+## Goal (5zorro, 2026-12-05)
+
+A 2D side-scroller world: land walkers and flyers (flap, then gravity) as neural-net foragers
+and workers, who must jump or climb to reach foods and jobs at other heights. Doors and stairs
+are pointers to another level of the map. One new variable per rung (5zorro: "i don't want to
+throw too many variables at once").
+
+Why it matters: today's worlds are flat and open (every cell can be entered, every move
+succeeds, the world wraps around). Games aren't (`docs/host-interface.md` section 1). Walls and
+partial sight also give short-term memory a job, which no world so far has (plan-memory-reaction
+MR3; `openitems.md` "To do: terrain that blocks movement and sight").
+
+Terms:
+- **side view**: one axis is up-down (the **gravity axis**); the others are along the ground.
+  In 2D that is a side-scroller; in 4D it is three ground axes and one up-down axis, so every
+  rule below is written per axis (rule 2) and tested at dims=4.
+- **cell kind**: what a cell is made of. Today every cell is open ground. The plan adds kinds one
+  rung at a time, each with two properties: how it can be passed, and whether it can be seen
+  through.
+- **supported**: an NPC is supported when the cell below it (one step down the gravity axis)
+  can't be fallen into: a wall, a ledge or the region's bottom edge.
+
+Rules every rung keeps (AGENT_CONVENTIONS): a world rule in both engines (`sim/simulation.py`,
+`sim/reference.py`), off by default, so `scripts/fingerprint.py`'s hashes stay unchanged;
+`tests/test_engines.py` gets a case; mass conserved (rule 1); N-dimensional (rule 2); keyed
+draws (rule 7); tunables in `sim/config.py`. No fitness reward for climbing, jumping or reaching
+heights (rule 6): they pay only through the food and wages found there.
+
+## Cell kinds (the whole ladder)
+
+| Kind | Movement | Sight | Rung |
+|---|---|---|---|
+| open | free | see-through | today |
+| wall | can't enter | blocks | 1 |
+| ledge | one way along the gravity axis: can stand on it and drop through it, can't move up into it | see-through | 2 |
+| climbable (wall face or ladder) | can move up along it | as its cell kind | 3 |
+| door / stair | a move into it lands on its linked cell | see-through | 5 |
+| brambles | can enter (slowing last, if at all) | blocks | 7 |
+
+## The rungs
+
+Each rung: what changes, how it is checked (tests, then one measurement with a prediction
+written into `predictions.md` before the run), and what it unlocks. A rung starts only when the
+one before it is recorded. Choices marked **5zorro's** become Shelf cards when their rung starts,
+not before (except the sight card, which rung 1 needs now).
+
+### Rung 1: walls (relay item T1)
+
+- **Changes:** a wall cell can't be entered. A move into it fails: the NPC stays, senses
+  `moved` = 0 next tick, and the sim counts a **blocked move** (`stats`), the source the host
+  interface's "blocked" outcome needs (`docs/host-interface.md` section 3). Walls also block the
+  smell-like senses that exist today (relay item T1): fields (stink, scent, pheromone) don't
+  spread into or out of a wall cell, and a gradient read toward a wall sees nothing there. Walls
+  are placed at world build from a config pattern (for example a border, or a ring around a food
+  patch), so the keyed draws after the build are unchanged.
+- **Mass:** a wall cell holds nothing: no soil, food, poop or fields. Walls are laid before the
+  world's mass is first counted, so the total stays constant from tick 0; nothing can enter a
+  wall later (NPCs can't; poop lands where its NPC stands; fields don't spread in).
+- **Directional sight:** not in this rung; it waits on card SC1-a.
+- **Check:** both engines agree (`tests/test_engines.py` case "walls", 2D and 4D); mass stays
+  exact; fingerprints unchanged with walls off; the viewer draws walls. Measurement: warm brains
+  (Z3's 2D hall, `snapshots/z3-best-2d`) in a world with walls, against the same world without:
+  the share of moves blocked, and collapses per 1,000 NPC-ticks. Prediction written before the
+  run (the AI-LLM expects many blocked moves at first, since no brain has met a wall: model).
+- **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),
+  a bounded region for game adapters (card H1-b), and rung 2.
+
+### Rung 2: gravity and ledges
+
+- **Changes:** with `gravity_axis` set, an unsupported NPC falls one cell per tick along it
+  (after the actions, before metabolism; a fall counts as displaced, not as its own move).
+  Moving up the gravity axis is refused unless an action allows it (rung 3), so walkers live on
+  surfaces. A ledge is one-way along the gravity axis: an NPC on top is supported, an NPC below
+  can't move up into it, an NPC can drop through it on purpose (`move` down). Rule 2: "one way
+  along an axis" works in any number of dimensions.
+- **Check:** engine tests (falls, ledges both ways, 4D); a fall never passes through a wall;
+  mass exact. Measurement: Z3's warm brains in a side world with a floor (one wall row) and food
+  only on the floor, against the flat world: fed share and blocked moves. They were trained on a
+  flat torus, so the up-down axis is new to them (model: they lose time pushing up).
+- **Unlocks:** heights matter: rung 3.
+- **5zorro's:** how deep a fall can be before it hurts (fall damage, or none).
+
+### Rung 3: jump and climb
+
+- **Changes:** two new actions, appended last so older brains widen by appending (as the
+  nursery already does for new outputs). `jump`: a supported NPC moves up one or two cells (a
+  tunable) if they are open. `climb`: an NPC next to a climbable cell moves up one cell. Both
+  cost the hunger a move costs (no new cost unless 5zorro decides one).
+- **Check:** engine tests; brains from earlier rungs load and run with the new outputs at small
+  random weights. Measurement: food on a raised platform reachable only by jumping or climbing;
+  a race loop (as `scripts/o2_race_loop.py` runs them) from rung 2's best pool: do jumps and
+  climbs at the platform rise over rounds, and does fed share follow?
+- **Unlocks:** reaching heights by walking bodies.
+- **5zorro's:** jump height, and whether jumping costs extra.
+
+### Rung 4: flyers
+
+- **Changes:** a second body kind, set per NPC at birth (inherited, not mixed): flyers get a
+  `flap` action that moves them up one cell against gravity, at a hunger cost per flap; between
+  flaps gravity applies as for walkers. The brain's input says which kind it is.
+- **Check:** engine tests; mass exact (body kinds differ only in actions). Measurement: food
+  high up and low down; flyers and walkers side by side from their own warm starts: where each
+  kind feeds.
+- **Unlocks:** the bird model DESIGN 13 names for 4D Miner's flyers, in a world small enough to
+  watch.
+- **5zorro's:** flap cost; whether the two kinds can mate (today one species).
+
+### Rung 5: doors and stairs as pointers
+
+- **Changes:** a door or stair cell links to another cell, possibly on another level of the
+  map. A level is a separate region of the same grid (so mass stays one pool, rule 1), joined
+  only by links. A move into a link lands on its partner cell.
+- **Check:** engine tests (links both ways, 4D, mass exact). Measurement: food on level 2 only,
+  NPCs born on level 1: does the door get used, and does that rise over race rounds?
+- **Unlocks:** buildings and multi-level maps, the shape of most game levels.
+- **5zorro's:** whether smells and sounds pass through a link; how an NPC senses where a door
+  leads (or not at all).
+
+### Rung 6: foods and jobs at heights
+
+- **Changes:** no new rule: food patches, posts and sandbox stations placed at heights and
+  behind links, combining rungs 1-5.
+- **Check:** the measurement only: a race loop from the best pools of rungs 3-5; jobs done and
+  fed share against the same world with everything on the floor.
+- **Unlocks:** occupations in a vertical world.
+
+### Rung 7: brambles
+
+- **Changes:** a cell kind that can be entered but blocks sight (needs card SC1-a's sight model
+  in place). Slowing comes last, and only if 5zorro wants it (rung 7b).
+- **Check:** engine tests; measurement: food hidden in brambles, found less often than in the
+  open (prediction before the run).
+- **Unlocks:** hiding places, and partial sight that short-term memory can help with.
+
+## Open choices
+
+- **SC1-a (Shelf card, now): the sight model.** Directional sight (rays or a view cone), or
+  keep the smell-like fields with walls cutting them? Rung 1 needs no answer (walls block
+  movement and the existing smells either way); rung 7 needs one.
+- The rest are marked **5zorro's** in their rung and become cards when the rung starts.
+
+## Status
+
+| Rung | State |
+|---|---|
+| 1 walls | relay item T1 (todo) |
+| 2-7 | not started; not on the relay's item list |
