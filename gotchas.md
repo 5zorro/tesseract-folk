@@ -77,7 +77,8 @@ Traps that already bit us, by area. Add to this when something surprises you.
   ticks near the post works whatever task opens under it: random founders did 17% of a world's tasks
   with ~1,800 refused presses and no learning at all, and G2a's best random-start pools ~230 refused
   presses per task done. A share of tasks done is not, by itself, skill at going to the open station.
-  Status: open (a property of the rule; whether presses should cost is 5zorro's). Guarded by: the
+  Status: guarded by an option (5zorro chose a cost, 2026-12-02): `Config.sandbox_effort` makes every press
+  cost hunger, off by default; effects in `docs/plan-memory-reaction.md` MR3 "Option a: effort" and after. Guarded by: the
   race loop's jobs table prints refused presses beside tasks done (`scripts/o2_race_loop.py` `jobs`).
   Found in: `predictions.md`, 2026-12-01, "item G2a".
 

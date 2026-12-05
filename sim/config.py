@@ -363,8 +363,8 @@ class Config:
     sandbox_chime_memory: int = 0
     # Effort (Shelf card G2-a option a, 5zorro 2026-12-02: "the action is effort, and effort ticks up
     # hunger for exactly 1 tick"; sim/sandbox.py "Effort"): every `sandbox` press, done or refused,
-    # burns this many extra ticks of nutrient_decay at once. Check e found most presses made away from
-    # the post or with no post, because a press was free. Off by default (0).
+    # burns this many extra ticks of nutrient_decay at once. Check e measured most presses made away from
+    # the post or with no post (the plan's reading, untested: because a press was free). Off by default (0).
     sandbox_effort: float = 0.0
 
     # --- terrain (docs/plan-sidescroller.md) --------------------------------

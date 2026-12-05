@@ -139,6 +139,21 @@ def test_effort_costs_every_press_done_or_refused(engine):
 
 
 @pytest.mark.parametrize("engine", ENGINES)
+def test_effort_costs_a_press_without_a_post_and_stops_at_zero(engine):
+    """Check e's largest share of presses was by NPCs with no post: those cost too; nutrients never go below 0."""
+    sim, npc = setup(engine, sandbox_effort=2.0)
+    act(sim, npc, "stay")
+    cost = 2.0 * sim.cfg.nutrient_decay
+    npc.post = -1
+    before = np.array(npc.nutrients, dtype=float)
+    assert not sandbox.act(sim, npc)
+    np.testing.assert_allclose(npc.nutrients, before - cost, atol=1e-12)
+    npc.nutrients[:] = cost / 2
+    sandbox.act(sim, npc)
+    assert (np.asarray(npc.nutrients) == 0.0).all()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
 def test_the_far_station_is_at_the_post_and_its_task_needs_standing_on_it(engine):
     sim, npc = setup(engine)
     act(sim, npc, "stay")

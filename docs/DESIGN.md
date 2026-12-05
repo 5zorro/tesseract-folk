@@ -267,7 +267,8 @@ re-derive. So:
 
 ## 13. Porting: any game, then 4D Miner
 
-**Architecture (5zorro, 2026-12-04).** The goal is a mod for most games, not only 4D Miner.
+**Architecture (5zorro, 2026-12-04) [decided, not built; the host interface draft is
+`docs/host-interface.md`].** The goal is a mod for most games, not only 4D Miner.
 - **One native core, thin adapters per game.** The rules are ported once to a small native
   library with a plain C interface, so almost any engine can call it (4D Miner's mod loader,
   Godot's GDExtension, Skyrim's SKSE, Unity and Unreal plugins; Java games need a JNI bridge).
@@ -291,7 +292,7 @@ re-derive. So:
 - **Multiplayer: the server runs the sim; clients only draw it.** Keyed draws already make every
   run repeatable.
 - **Level of detail** (full brains near the player, cheaper updates far away; brains were 22% of
-  tick time, measured 2026-11-29): the rule of thumb, studied when we get there (5zorro).
+  tick time, measured 2026-11-29 by the AI-LLM: `decide_all` 0.98 s of 4.46 s, 2D, 120 NPCs, 600 ticks): the rule of thumb, studied when we get there (5zorro).
 - **Language (5zorro, 2026-12-04):** C++ inside, a plain C interface outside (the C interface is
   what gives the reach). Guards that matter more than the language: every array allocated once
   when a world is created, never per tick; tests run with AddressSanitizer and

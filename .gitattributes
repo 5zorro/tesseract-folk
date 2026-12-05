@@ -3,3 +3,5 @@
 *.png binary
 # Shell scripts run in WSL bash, which rejects CRLF line endings
 *.sh text eol=lf
+# Windows batch files: cmd.exe mis-finds labels in LF-only files
+*.bat text eol=crlf

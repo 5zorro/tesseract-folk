@@ -1,7 +1,8 @@
 @echo off
 rem Launcher for the 2D viewer (scripts/view.py): asks for each setting, Enter keeps the
 rem default shown in [brackets], then opens the window. Double-click it, or run it from cmd.
-rem The worlds and their defaults are view.py's own (python scripts\view.py --help).
+rem An empty answer leaves the option out, so view.py's own default applies (python scripts\view.py
+rem --help); only the pool, entry and seed have the launcher's own defaults.
 setlocal EnableExtensions
 cd /d "%~dp0"
 set "PY=.venv\Scripts\python.exe"
@@ -10,8 +11,6 @@ if not exist "%PY%" (
     echo then: .venv\Scripts\pip install -r requirements.txt
     goto :end
 )
-rem The measured worlds' rules (z_calibrate.ZERO_FOOD_SET); a preset's extra rules are appended to them.
-set "BASESET=wage_rule=pack,eat_pack_action=true,forced_share=0,initial_food_fraction=0,carry_body_ratio=1,post_pain=0.01,unemployment_dole=true"
 
 echo.
 echo  Tesseract Folk: 2D viewer
@@ -42,6 +41,8 @@ echo    5  g2a-effort-best-2d   job-doers trained with press effort (card G2-a o
 echo    6  other                type a pool folder under snapshots\
 set "P=1"
 set /p "P=  Choose [1]: "
+rem Each preset adds the rules its pool was trained in (view.py --add, on top of the world's own):
+rem docs/plan-memory-reaction.md MR3 "G2b" and "Option a: effort". Pools don't record their rules yet.
 set "EXTRA="
 set "POOL="
 if "%P%"=="1" set "POOL=g2a-best-2d"
@@ -50,6 +51,7 @@ if "%P%"=="3" (set "POOL=g2b-learned-best-2d" & set "EXTRA=sandbox_chime=true,sa
 if "%P%"=="4" (set "POOL=g2b-buffer-best-2d" & set "EXTRA=sandbox_chime=true,sandbox_chime_delay=2,sandbox_task_ticks=4,sandbox_chime_memory=12")
 if "%P%"=="5" (set "POOL=g2a-effort-best-2d" & set "EXTRA=sandbox_effort=1.0")
 if "%P%"=="6" set /p "POOL=  Pool folder name: "
+if "%P%"=="6" if not defined POOL (echo  No pool folder given. & goto :end)
 if not defined POOL (echo  Not a choice: %P% & goto :end)
 goto :common
 
@@ -70,19 +72,19 @@ if not exist "snapshots\%POOL%\state.json" (
 echo.
 set "ENTRY=0"
 set /p "ENTRY=  Pool entry, which brain [0]: "
-set "SCALE=0.3"
-set /p "SCALE=  Hunger scale [0.3]: "
+set "SCALE="
+set /p "SCALE=  Hunger scale [view.py's default]: "
 set "WAGEOPTS="
 if not "%WORLD%"=="sandbox" goto :afterwage
-set "FRACTION=0.25"
-set /p "FRACTION=  Plain wage, share of the loop's [0.25]: "
+set "FRACTION="
+set /p "FRACTION=  Plain wage, share of the loop's [view.py's default]: "
 set "SWAGE="
-set /p "SWAGE=  Pay per task done [view.py's default, 0.4]: "
-set "WAGEOPTS=--fraction %FRACTION%"
+set /p "SWAGE=  Pay per task done [view.py's default]: "
+if defined FRACTION set "WAGEOPTS=--fraction %FRACTION%"
 if defined SWAGE set "WAGEOPTS=%WAGEOPTS% --sandbox-wage %SWAGE%"
 :afterwage
 set "FOUNDERS="
-set /p "FOUNDERS=  Founders [view.py's default, 30]: "
+set /p "FOUNDERS=  Founders [view.py's default]: "
 set "SEED=0"
 set /p "SEED=  Seed [0]: "
 set "SPEED="
@@ -93,10 +95,11 @@ set /p "MORE=  Extra rules, e.g. outhouses=true [none]: "
 set "RULES="
 if defined EXTRA set "RULES=%EXTRA%"
 if defined MORE (if defined RULES (set "RULES=%RULES%,%MORE%") else (set "RULES=%MORE%"))
-set "OPTS=--world %WORLD% --dims 2 --pool snapshots/%POOL% --entry %ENTRY% --scale %SCALE% %WAGEOPTS% --seed %SEED%"
+set OPTS=--world %WORLD% --dims 2 --pool "snapshots/%POOL%" --entry %ENTRY% %WAGEOPTS% --seed %SEED%
+if defined SCALE set OPTS=%OPTS% --scale %SCALE%
 if defined FOUNDERS set "OPTS=%OPTS% --founders %FOUNDERS%"
 if defined SPEED set "OPTS=%OPTS% --speed %SPEED%"
-if defined RULES set OPTS=%OPTS% --set "%BASESET%,%RULES%"
+if defined RULES set OPTS=%OPTS% --add "%RULES%"
 goto :run
 
 :plain

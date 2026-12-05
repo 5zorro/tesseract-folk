@@ -93,13 +93,16 @@ def build(a) -> Simulation:
     if a.load:
         return load_snapshot(a.load)
     if a.world == "plain":
-        return Simulation(Config(**{"seed": a.seed, "dims": a.dims, **parse_overrides(a.set or "")}))
+        return Simulation(Config(**{"seed": a.seed, "dims": a.dims,
+                                    **parse_overrides(",".join(x for x in (a.set, a.add) if x))}))
     import o5b_calibrate
     import z_calibrate
     from m3_ladder import ROOT
     from o2_race import clonal_world
     d = o5b_calibrate.parser().parse_args([])       # the measured worlds' defaults, from their own script
     d.set = a.set if a.set is not None else d.set
+    if a.add:              # rules on top of the measured world's own (view-2d.bat's presets), so no copy of them
+        d.set = f"{d.set},{a.add}" if d.set else a.add
     if a.world == "sandbox":
         wage = a.sandbox_wage if a.sandbox_wage is not None else d.sandbox_wages[0]
         rules = o5b_calibrate.world(a.dims, d, a.scale, a.fraction, wage)
@@ -574,6 +577,8 @@ def parse(argv=None) -> argparse.Namespace:
     ap.add_argument("--sandbox-wage", type=float, default=None, help="sandbox: pay per task done (o5b's default)")
     ap.add_argument("--set", default=None, help="rules: for zero-food and sandbox, instead of the loop's (o5b_calibrate's "
                     "--set); for plain, on top of the default Config (e.g. walls=rooms)")
+    ap.add_argument("--add", default=None, help="zero-food and sandbox: rules added on top of the world's own "
+                    "(or --set's), e.g. sandbox_chime=true,sandbox_effort=0.5")
     ap.add_argument("--founders", type=int, default=None, help="founders (o5b_calibrate's default)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--speed", type=int, default=1, help="ticks per frame at the start")

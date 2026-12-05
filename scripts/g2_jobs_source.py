@@ -67,8 +67,8 @@ def act(sim, npc) -> bool:
     did = _act(sim, npc)
     if rec is not None:
         rec["kinds"][kind] += 1
-        if did != (kind == "job"):
-            rec["kinds"]["MISMATCH"] += 1
+        if did != (kind == "job"):        # the sort disagrees with the sim: counted apart, never in the presses
+            rec["mismatch"] += 1
         per = rec["npc"].setdefault(int(npc.id), [0, 0, 0, 0])   # presses st0, st1, jobs st0, jobs st1
         if st >= 0:
             per[st] += 1
@@ -82,7 +82,7 @@ sandbox.act = act   # module attribute: both engines call sandbox.act at call ti
 
 class Watch:
     def __init__(self, sim):
-        REC[id(sim)] = {"kinds": Counter(), "npc": {}}
+        REC[id(sim)] = {"kinds": Counter(), "npc": {}, "mismatch": 0}
         self.sim = sim
 
     def after_tick(self) -> None:
@@ -90,22 +90,25 @@ class Watch:
 
     def result(self) -> dict:
         r = REC.pop(id(self.sim))
-        return {"kinds": dict(r["kinds"]), "npc": r["npc"]}
+        return {"kinds": dict(r["kinds"]), "npc": r["npc"], "mismatch": r["mismatch"]}
+
+
+# Each pool, and the rules it was trained in on top of the gym's world (copied from the training commands in
+# docs/plan-memory-reaction.md MR3 "G2a", "G2b" and "Option a: effort": pools don't record their rules yet,
+# openitems). "chime": the gym's chime world (g1_gym.world, delay 2); otherwise O5b's world without it.
+# "effort": the trainer's-order run (from G2a's pool, effort 1.0, runs/relay-G2/best-effort-2d.json).
+POOLS = {"g2a": ("snapshots/g2a-best-2d", False, "sandbox_task_ticks=20"),
+         "learned": ("snapshots/g2b-learned-best-2d", True, ""),
+         "buffer": ("snapshots/g2b-buffer-best-2d", True, "sandbox_chime_memory=12"),
+         "effort": ("snapshots/g2a-effort-best-2d", False, "sandbox_task_ticks=20,sandbox_effort=1.0")}
 
 
 def rules_for(name: str, a) -> dict:
-    if name in ("g2a", "effort"):
-        effort = ",sandbox_effort=1.0" if name == "effort" else ""     # option a's rerun (plan MR3)
-        ns = argparse.Namespace(**{**vars(a), "set": f"{a.set},sandbox_task_ticks=20{effort}"})
-        return o5b_calibrate.world(a.dims, ns, a.scale, a.wage_fraction, a.sandbox_wage)
-    extra = ",sandbox_chime_memory=12" if name == "buffer" else ""
-    ns = argparse.Namespace(**{**vars(a), "set": a.set + extra})
-    return g1_gym.world(ns, 2)
-
-
-POOLS = {"g2a": "snapshots/g2a-best-2d", "learned": "snapshots/g2b-learned-best-2d",
-         "buffer": "snapshots/g2b-buffer-best-2d",
-         "effort": "snapshots/g2a-effort-best-2d"}   # card G2-a option a: the effort loop's final pool (see main)
+    _, chime, extra = POOLS[name]
+    ns = argparse.Namespace(**{**vars(a), "set": f"{a.set},{extra}" if extra else a.set})
+    if chime:
+        return g1_gym.world(ns, 2)
+    return o5b_calibrate.world(a.dims, ns, a.scale, a.wage_fraction, a.sandbox_wage)
 
 
 def play(task):
@@ -113,27 +116,40 @@ def play(task):
     a = g1_gym.parser().parse_args([])
     rules = rules_for(name, a)
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
-    brain = fit(load_brain_pool(ROOT / POOLS[name])[k]["brain"], probe)
+    brain = fit(load_brain_pool(ROOT / POOLS[name][0])[k]["brain"], probe)
     rows = race_brains(name, [{"brain": brain, "merit": float("nan")}], rules, scenario_seeds(0, scenarios),
                        ticks, a.founders, watch=Watch)
-    return [{"pool": name, "entry": k, "kinds": r["kinds"], "npc": r["npc"],
+    for r in rows:     # every press the sim counted must have been sorted (else the patch missed some)
+        sorted_presses = sum(r["kinds"].values())
+        if sorted_presses != r["sandbox_done"] + r["sandbox_refused"]:
+            raise SystemExit(f"{name} entry {k}: sorted {sorted_presses} presses, the sim counted "
+                             f"{r['sandbox_done'] + r['sandbox_refused']}: does an engine call sandbox.act directly?")
+    return [{"pool": name, "entry": k, "kinds": r["kinds"], "npc": r["npc"], "mismatch": r["mismatch"],
              "opened": r["sandbox_opened"], "done": r["sandbox_done"]} for r in rows]
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scenarios", type=int, default=4)
     ap.add_argument("--ticks", type=int, default=900)
     ap.add_argument("--entries", type=int, default=20)
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", help="where to save the rows (JSON); needed unless --report")
+    ap.add_argument("--report", metavar="JSON", help="print the report of a saved run and stop")
     ap.add_argument("--jobs", type=int, default=12)
     ap.add_argument("--pools", nargs="+", choices=list(POOLS), default=["g2a", "learned", "buffer"])
     x = ap.parse_args()
+    if x.report:
+        report(json.loads(Path(x.report).read_text()))
+        return
+    if not x.out:
+        ap.error("--out is needed (except with --report)")
+    out = Path(x.out)
+    out.parent.mkdir(parents=True, exist_ok=True)       # runs/ is not in git
     tasks = [(n, k, x.scenarios, x.ticks) for n in x.pools
-             for k in range(min(x.entries, len(load_brain_pool(ROOT / POOLS[n]))))]
+             for k in range(min(x.entries, len(load_brain_pool(ROOT / POOLS[n][0]))))]
     with ProcessPoolExecutor(max_workers=x.jobs) as ex:
         rows = [r for part in ex.map(play, tasks) for r in part]
-    Path(x.out).write_text(json.dumps(rows))
+    out.write_text(json.dumps(rows))
     report(rows)
 
 
@@ -149,7 +165,10 @@ def report(rows):
               f"presses {presses} ({presses / max(jobs, 1):.0f} a job)")
         for k, v in kinds.most_common():
             print(f"   {k:18s} {v:8d}  {v / max(presses, 1):.3f}")
-        fav_press, fav_job, doers, jobs_by_top = [], [], 0, []
+        mismatch = sum(r.get("mismatch", 0) for r in sub)   # older saved runs counted none apart
+        if mismatch:
+            print(f"   WARNING: {mismatch} presses sorted differently from the sim's own result")
+        fav_press, fav_job, doers = [], [], 0
         all_jobs = []
         for r in sub:
             for nid, (p0, p1, j0, j1) in r["npc"].items():
@@ -173,7 +192,4 @@ def report(rows):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2 and sys.argv[1] == "--report":
-        report(json.loads(Path(sys.argv[2]).read_text()))
-    else:
-        main()
+    main()

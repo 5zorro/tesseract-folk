@@ -892,12 +892,12 @@ chime and with its 20-tick window) is sorted by where the presser stood. Measure
 | G2b learned | 0.27 | 538 | 0.39 | 0.43 | 0.13 | 0.04 | 0.01 | 0.005 |
 | G2b buffer | 0.32 | 221 | 0.47 | 0.13 | 0.23 | 0.11 | 0.04 | 0.015 |
 
-(Shares of all presses; a job is under 0.5% of presses in every pool.)
+(Shares of all presses; a job is 0.2-0.5% of presses: G2a 0.54%, learned 0.19%, buffer 0.45%.)
 - **Pressing, not parking.** Most presses are made away from the post's area or by NPCs with no post at
-  all; under 12% are made standing on a station. The pools press `sandbox` nearly everywhere, all the
-  time, because a refused press costs nothing (gotchas.md, "A pressed `sandbox` costs nothing").
-- **But each job-doer works one station:** 94-99% of each one's jobs are at its favourite station
-  (>= 80% for 94-99% of job-doers), and its station presses are 94% at that station. Jobs are spread over
+  all; 6-18% are made standing on a station (G2a 11%, learned 6%, buffer 18%). The pools press `sandbox`
+  nearly everywhere, all the time; the reading (model, untested) is that a refused press costs nothing (gotchas.md, "A pressed `sandbox` costs nothing").
+- **But each job-doer works one station:** on average 98-100% of each one's jobs are at its favourite
+  station (>= 80% for 94-99% of job-doers), and its station presses are 94% at that station. Jobs are spread over
   many NPCs (the top 10% of job-doers do ~25%), so this is each NPC's own route crossing one station, not
   a few specialists.
 - **The far station is favoured** in G2b's pools: station 1 (the area's far corner) gets 78-89% of jobs
@@ -920,15 +920,16 @@ choices: done presses cost too (effort is the act, not the miss), and the cost s
 - Run (started 2026-12-02, attended): G2a's random loop as above with `sandbox_effort=1.0` added to
   `--set`, `--out snapshots/g2a-effort-random-2d --csv runs/relay-G2/random-effort-2d.json --jobs 12`
   (log `runs/relay-G2/random-effort-2d.log`; G2a's two loops side by side took 3 h 20 min). Then the
-  final pool: `python scripts/o2_race_loop.py --report-only --csv runs/relay-G2/random-effort-2d.json
-  --export brains snapshots/g2a-effort-best-2d`, and `python scripts/g2_jobs_source.py --pools effort
-  --out runs/relay-G2/check-e-effort-2d.json` (the gym's world with effort 1.0).
+  final pool would be checked with `scripts/g2_jobs_source.py`; it wasn't, since it did almost no jobs
+  (below). Not exported: `snapshots/g2a-effort-best-2d` holds the trainer's-order pool (next bullet but one),
+  so don't export this run there.
   Prediction: the private predictions log, "card G2-a option a" (MISS).
 - **Results (2026-12-02, `runs/relay-G2/random-effort-2d-report.txt`): effort from random brains kills the jobs.**
   Kept pool's tasks done / opened, rounds 0-5: raced 0.07 / 0.02 / 0.01 / 0.004 / 0.04 / 0.05 (G2a without
   effort: 0.22 / 0.41 / 0.53 / 0.53 / 0.50 / 0.45); halls up to 0.09 in round 5; control 0.04 / 0.02 / 0.01 / 0.02 /
-  0.04 / 0.05. Refused presses per race world fell (1,600 in round 0, 300-800 after; G2a 1,200-4,600), but
-  jobs fell faster, so presses per job rose (round 5 raced: ~435; G2a's pool 185).
+  0.04 / 0.05. Refused presses per race world fell (1,600 in round 0, 300-1,000 after across the arms; G2a
+  1,200-4,600), but jobs fell faster, so presses per job in the races rose (round 5 raced: ~435; G2a's own
+  round 5 race: ~225, `runs/relay-G2/random-2d-report.txt`).
 - Reading (model): from random brains, pressing is spam before it is skill, so a cost removes pressing itself
   before the right-place, right-time press can form: the needle again. The animal trainer's order is the
   other one: first get the act, then make it cost (G2a's pool already presses), or raise the cost over rounds.
@@ -940,11 +941,12 @@ choices: done presses cost too (effort is the act, not the miss), and the cost s
   (log `runs/relay-G2/best-effort-2d.log`). Two predictions in the private log ("the trainer's order"): the
   kept pool keeps >= 0.20 of tasks every round; refused presses in round 5 fall under half of round 0's.
   **Results (2026-12-04, `runs/relay-G2/best-effort-2d-report.txt`; final raced pool exported to
-  `snapshots/g2a-effort-best-2d`, press check `runs/relay-G2/check-e-effort-2d.json`):** jobs survive but shrink.
+  `snapshots/g2a-effort-best-2d` with `o2_race_loop.py --report-only --csv runs/relay-G2/best-effort-2d.json
+  --export brains snapshots/g2a-effort-best-2d`, press check `runs/relay-G2/check-e-effort-2d.json`):** jobs survive but shrink.
   Kept pool's tasks done / opened, rounds 0-5: raced 0.42 / 0.46 / 0.36 / 0.35 / 0.29 / 0.19; halls 0.41 / 0.52 /
   0.56 / 0.53 / 0.43 / 0.31; control 0.37 / 0.10 / 0.22 / 0.26 / 0.16 / 0.14 (G2a without effort ended at 0.45 on
   the same ladder). Refused presses per race world, round 0 -> 5: raced 1,997 -> 926, halls -> 1,602; presses
-  per job in the races stayed ~105-122. In the gym's world the final pool presses ~9x less than G2a's pool for
+  per job in the races: raced arm 122 / 85 / 85 / 75 / 80 / 114 over rounds 0-5, halls 98-122. In the gym's world the final pool presses ~9x less than G2a's pool for
   ~3x fewer jobs (67 presses a job vs 185), and where it presses is unchanged (on a station 13% vs 11%; away or
   no post 0.58 vs 0.67). Predictions: jobs >= 0.20 every round MISS (0.19 in round 5); presses halved HIT;
   slow thinking in the private log ("the trainer's order"); its check HIT.

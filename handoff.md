@@ -65,6 +65,11 @@ Milestones: `docs/ROADMAP.md`. Rules for working in the code: `AGENT_CONVENTIONS
     every food, and foraging is trivial (`gotchas.md`).
 
 ## Where to pick up
+**Also open (2026-12-05): the memory gym and effort** (`docs/plan-memory-reaction.md` MR3, from "G1a" to
+"Smaller effort"). No brain has used the chime, with learned memory or a scripted buffer (G1, G2). A free
+`sandbox` press was the shortcut (check e); `Config.sandbox_effort` makes presses cost hunger. From G2a's pool,
+jobs hold up to effort 0.5 and fall at 1.0. Next is 5zorro's (Shelf card G2-a): the chime arms from the effort
+0.5 pool, or not. Porting architecture: `docs/DESIGN.md` section 13.
 **Pick up here (2026-12-05, later): the native core's first step** (relay item N1). `core/` holds a C++
 brain loader and forward pass behind a plain C interface, built and tested in WSL Ubuntu under AddressSanitizer
 and UBSan, fuzzed, and checked against the Python brain (`core/README.md`: how to run it, the parity
@@ -211,8 +216,8 @@ decides whether lateness should cost more.
 - Compost holes: merged 2026-11-28 (plan-occupations "Compost holes").
 - Disk: ~100 GB free on C: (5zorro, 2026-11-26): no need to be stingy with
   snapshots yet; deleting them is not urgent.
-- Two experts exist (private): `.claude/agents/{neuroevolution,survival-mechanics}-expert.md`
-  with notes in `experts/` (README there).
+- Four experts exist (private): `.claude/agents/{neuroevolution,survival-mechanics,c-memory-safety,game-modding}-expert.md`
+  with notes in `experts/` (README there; the last two built 2026-12-04 for the port).
 - Fix after the queues (fresh review 2026-11-26; done 2026-11-27: entry checks, utf-8, the
   Windows replace retry, PIDs in the status, args-changed reruns, `--resume`/`--fresh`, exit 1
   on a failed run, int levers):
