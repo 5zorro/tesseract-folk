@@ -377,7 +377,9 @@ class Config:
     #   "rooms"  the border, plus a wall across axis 0 at size // 2 with a doorway where the axis-1
     #            coordinate is size // 4
     # A random placement (spawns, collapse respawns, shrines, posts, secrets) that lands on a wall moves
-    # to the next open cell in flat order. Sandbox stations and outhouses sit at fixed offsets from their
+    # to the next open cell in flat order (so the cells just after a run of wall are a little likelier).
+    # Not wall-aware yet: every direction sense and the fallback walk still point the wrap-around way
+    # (Shelf card T1-a), and the approach statistic's need_distance measures straight through walls. Sandbox stations and outhouses sit at fixed offsets from their
     # post and may land in a wall (not handled yet). Fields reflect at walls: a cell next to a wall
     # spreads as if the wall held the cell's own value, so nothing crosses.
     walls: str = ""

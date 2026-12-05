@@ -92,6 +92,7 @@ class World:
         # Per cell, the share of its neighbours that are walls: fields reflect there.
         self.wall_share = (None if self.wall is None else
                            self._neighbor_mean(self.wall.astype(float)))
+        self.open = None if self.wall is None else ~self.wall
         self.soil = np.full(self.shape, cfg.initial_soil_per_cell, dtype=float)
         self.patch_centers: list[list[Pos]] = []          # per food type
         self.zones = np.empty(0)                           # set by _make_capacity
@@ -238,11 +239,10 @@ class World:
             self.stink += emitted
 
         # Poop and soil spread to neighbors (mass: exact pairwise transfers).
-        open_ = None if self.wall is None else ~self.wall
         if cfg.poop_diffusion:
-            diffuse_mass(self.poop, cfg.poop_diffusion, cfg.dims, 0, open_)
+            diffuse_mass(self.poop, cfg.poop_diffusion, cfg.dims, 0, self.open)
         if cfg.soil_diffusion:
-            diffuse_mass(self.soil, cfg.soil_diffusion, cfg.dims, 0, open_)
+            diffuse_mass(self.soil, cfg.soil_diffusion, cfg.dims, 0, self.open)
 
         # Stink spreads to neighbors and fades.
         self.stink += cfg.stink_diffusion * (self._spread_mean(self.stink) - self.stink)
@@ -297,6 +297,13 @@ class World:
         order = np.roll(np.arange(flat_wall.size), -start)
         k = int(order[np.argmax(~flat_wall[order])])
         return tuple(int(v) for v in np.unravel_index(k, self.shape))
+
+    def check_cell(self, pos) -> Pos:
+        """`pos` as a tuple of ints, or ValueError if it isn't a cell of this world."""
+        pos = tuple(int(c) for c in pos)
+        if len(pos) != self.cfg.dims or not all(0 <= c < self.cfg.size for c in pos):
+            raise ValueError(f"{pos} isn't a cell of this {self.cfg.dims}D world")
+        return pos
 
     def blocked(self, pos: Pos) -> bool:
         """Whether a move into `pos` is refused (a wall)."""

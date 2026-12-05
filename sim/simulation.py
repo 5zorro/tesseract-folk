@@ -329,11 +329,11 @@ class Simulation:
         """`npc`'s senses as if it stood on cell `pos` now, everything else as it is: the
         sense code above with only this NPC's position changed, then put back. For viewers
         (scripts/view.py hover, item V2); no rule calls it, so no draw or result depends on it.
-        Its own-state parts (nutrients, memory, ...) are this NPC's; tile parts are `pos`'s."""
+        Its own-state parts (nutrients, memory, ...) are this NPC's; tile parts are `pos`'s.
+        Its one write is the sense code's own: a secret gone stale is forgotten (known_secret),
+        which the next tick's senses would do anyway (tests/test_view.py test_hover_only_reads)."""
         slot = self._slot(npc)
-        pos = tuple(int(c) for c in pos)
-        if len(pos) != self.cfg.dims or not all(0 <= c < self.cfg.size for c in pos):
-            raise ValueError(f"{pos} isn't a cell of this {self.cfg.dims}D world")
+        pos = self.world.check_cell(pos)
         P = self.pop
         old = P.pos[slot].copy()
         try:
@@ -785,8 +785,8 @@ class Batch:
                        if any(q is not None for q in quiet) else None)
         self._nbr = first.world.neighbor_table()                   # (cells, 2 * dims), same for all
         # Walls (Config.walls, structural: the same pattern in every world of the batch).
-        self._wall, self._wall_share = first.world.wall, first.world.wall_share
-        self._open = None if self._wall is None else ~self._wall
+        self._wall, self._open = first.world.wall, first.world.open
+        self._wall_share = None if self._wall is None else first.world.wall_share.astype(self.float)
         self._serves = np.stack([s.world.serves_table().reshape(cfg.n_nutrients, -1) for s in sims])
         self._rich = np.stack([s.world.rich for s in sims])        # (worlds, types): rich nutrient
         self._shrine = np.zeros((W, self.cells, cfg.dims + 1), dtype=self.float)

@@ -43,7 +43,7 @@ def test_walls_hold_nothing_and_nobody_enters(engine, extra):
     assert not w.food[:, wall].any() and not w.scent[:, wall].any() and not w.capacity[:, wall].any()
     assert abs(sim.total_mass() - start) < 1e-9 * start
     assert sim.stats.window.get("blocked_moves", 0) > 0
-    assert all(not wall[s] for s in w.shrines) and all(not wall[tuple(c)] for c, _ in sim.posts)
+    assert all(not wall[s] for s in w.shrines)
 
 
 @pytest.mark.parametrize("engine", [Simulation, ReferenceSimulation])
@@ -70,3 +70,23 @@ def test_fields_dont_cross_a_wall():
         w.step()
     assert w.stink[9:, 10:15].max() == 0.0                      # behind the wall, 3 steps can't go around
     assert w.stink[6, 12] > 0.0
+
+
+def test_a_wall_reflects_a_field():
+    """Reflection, not a sink: a uniform field next to a wall stays uniform after a step
+    (an absorbing wall would drain the cells beside it)."""
+    cfg = Config(size=8, walls="border", initial_npcs=1, min_population=1, stink_diffusion=0.5, stink_decay=0.0)
+    w = Simulation(cfg).world
+    w.stink[:] = 1.0
+    w.stink[w.wall] = 0.0
+    w.poop[:] = 0.0
+    w.step()
+    assert np.allclose(w.stink[~w.wall], 1.0) and not w.stink[w.wall].any()
+
+
+@pytest.mark.parametrize("engine", [Simulation, ReferenceSimulation])
+def test_posts_and_shrines_land_off_walls(engine):
+    for seed in range(6):
+        sim = engine(Config(**{**BUSY, "seed": seed, "walls": "rooms", "n_posts": 4, "n_shrines": 6}))
+        wall = sim.world.wall
+        assert all(not wall[tuple(c)] for c, _ in sim.posts) and all(not wall[s] for s in sim.world.shrines)

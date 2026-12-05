@@ -62,8 +62,10 @@ not before (except the sight card, which rung 1 needs now).
   world's mass is first counted, so the total stays constant from tick 0; nothing can enter a
   wall later (NPCs can't; poop lands where its NPC stands; fields don't spread in).
 - **Directional sight:** not in this rung; it waits on card SC1-a.
-- **Check:** both engines agree (`tests/test_engines.py` case "walls", 2D and 4D); mass stays
-  exact; fingerprints unchanged with walls off; the viewer draws walls. Measurement: warm brains
+- **Check:** both engines agree (`tests/test_engines.py` cases "walls, border (T1)", "walls, rooms,
+  4d, diffusion, mate sense", "walls, rooms, posts and holes"); `tests/test_walls.py` (both
+  engines: nobody enters a wall, walls hold nothing, fields reflect, mass exact, blocked moves
+  counted); fingerprints unchanged with walls off; the viewer draws walls. Measurement: warm brains
   (Z3's 2D hall, `snapshots/z3-best-2d`) in a world with walls, against the same world without:
   the share of moves blocked, and collapses per 1,000 NPC-ticks. Prediction written before the
   run (the AI-LLM expects many blocked moves at first, since no brain has met a wall: model).
@@ -164,5 +166,5 @@ not before (except the sight card, which rung 1 needs now).
 
 | Rung | State |
 |---|---|
-| 1 walls | relay item T1 (todo) |
+| 1 walls | done (relay item T1: rule and viewer 0be7d7a, measurement 2fe58ff; next waits on Shelf card T1-a) |
 | 2-7 | not started; not on the relay's item list |

@@ -65,6 +65,15 @@ Milestones: `docs/ROADMAP.md`. Rules for working in the code: `AGENT_CONVENTIONS
     every food, and foraging is trivial (`gotchas.md`).
 
 ## Where to pick up
+**Pick up here (2026-12-05): porting groundwork and walls** (relay items V2, H1, SC1, T1, queued by
+5zorro; item N1, the native core's first step, is next). Done, each with its home:
+- viewer hover: `scripts/view.py` (hover a tile: what is stored there and every sense an NPC there would
+  feel, from the sim's own `Simulation.sense_at`, both engines);
+- host interface draft: `docs/host-interface.md` (its 14 open choices wait on 5zorro);
+- side-scroller plan: `docs/plan-sidescroller.md` (7 rungs; the sight model waits on 5zorro);
+- walls, rung 1: `Config.walls` ("border", "rooms"), both engines, off by default, fingerprints unchanged;
+  measured in the plan's rung 1 "Result": walls raise collapses 8-11x for warm brains, likely because every
+  direction sense still points the wrap-around way (untested; a decision for 5zorro).
 **Now (2026-11-18): occupations plan drafted.** `docs/plan-occupations.md`:
 posts with shifts, senses for ticks-until-late and the post's direction, a
 fallback walk that leaves late workers frazzled, then a second (worker) net

@@ -429,13 +429,13 @@ class ReferenceSimulation:
     def _act(self, npc: NPC, action: int, index: dict | None, births: list[NPC]) -> None:
         name = self.actions[action]
         moved = did = False          # did: the action changed something (not just tried)
-        if name.startswith("move") and self.world.blocked(
-                self.world.neighbor(npc.pos, int(name[5:]), 1 if name[4] == "+" else -1)):
+        target = (self.world.neighbor(npc.pos, int(name[5:]), 1 if name[4] == "+" else -1)
+                  if name.startswith("move") else None)
+        if target is not None and self.world.blocked(target):
             self.stats.count("blocked_moves")          # a wall (Config.walls): refused, a stay
-        elif name.startswith("move"):
-            sign = 1 if name[4] == "+" else -1
+        elif target is not None:
             before = npc.pos
-            npc.pos = self.world.neighbor(npc.pos, int(name[5:]), sign)
+            npc.pos = target
             moved = True
             self._record_approach(npc, before)
             claimed = self.deity.claim_at(npc.pos, self.world)
@@ -1033,9 +1033,7 @@ class ReferenceSimulation:
     # ============================================================== helpers
     def sense_at(self, npc: NPC, pos) -> np.ndarray:
         """See Simulation.sense_at: `npc`'s senses as if it stood on `pos` now (viewers only)."""
-        pos = tuple(int(c) for c in pos)
-        if len(pos) != self.cfg.dims or not all(0 <= c < self.cfg.size for c in pos):
-            raise ValueError(f"{pos} isn't a cell of this {self.cfg.dims}D world")
+        pos = self.world.check_cell(pos)
         old = npc.pos
         try:
             npc.pos = pos

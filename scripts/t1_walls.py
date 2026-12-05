@@ -6,8 +6,8 @@ founder runs one hall entry; o2_race.clonal_world), with Config.walls off, "bord
 Per walls setting, over entries x seeds: blocked moves and collapses per 1,000 NPC-ticks, and the
 mean population. Nothing is trained; the brains have never met a wall.
 
-    python scripts/t1_walls.py --out runs/relay-T1/walls-2d.json
-    python scripts/t1_walls.py --report-only --out runs/relay-T1/walls-2d.json
+    python scripts/t1_walls.py --out runs/relay-T1/walls-2d-x06.json        (the recorded run, 2026-12-05)
+    python scripts/t1_walls.py --report-only --out runs/relay-T1/walls-2d-x06.json
 """
 from __future__ import annotations
 
@@ -57,7 +57,8 @@ def report(rows: list[dict]) -> str:
         per = np.array([1000 * x["collapses"] / max(x["npc_ticks"], 1) for x in r])
         blocked = 1000 * sum(x["blocked"] for x in r) / max(sum(x["npc_ticks"] for x in r), 1)
         out.append(f"{walls or 'none':<8} {len(r):>6} {blocked:>11.1f} {per.mean():>13.2f} "
-                   f"{per.std(ddof=1) / np.sqrt(len(per)):>7.2f} {np.mean([x['population'] for x in r]):>9.1f}")
+                   f"{(per.std(ddof=1) / np.sqrt(len(per)) if len(per) > 1 else float('nan')):>7.2f} "
+                   f"{np.mean([x['population'] for x in r]):>9.1f}")
     return "\n".join(out)
 
 
@@ -67,7 +68,8 @@ def main(argv=None) -> None:
     ap.add_argument("--entries", type=int, default=8, help="the hall's first N entries")
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--ticks", type=int, default=3000)
-    ap.add_argument("--scale", type=float, default=0.3, help="hunger scale (the viewer's default world)")
+    ap.add_argument("--scale", type=float, default=0.6, help="hunger scale (x0.3, the viewer's default, has no "
+                    "collapses to compare; measured in a pilot)")
     ap.add_argument("--founders", type=int, default=0, help="0: o5b_calibrate's default")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--out", required=True)
@@ -75,6 +77,8 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     out = Path(a.out)
     if a.report_only:
+        if not out.exists():
+            sys.exit(f"no results at {out}: run without --report-only first")
         print(report(json.loads(out.read_text(encoding="utf-8"))["rows"]))
         return
     tasks = [(a.pool, k, walls, seed, a.ticks, a.scale, a.founders)

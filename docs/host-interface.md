@@ -26,7 +26,8 @@ Terms used here:
 
 ## 1. Two facts about today's sim that shape the interface
 
-1. **Every move succeeds, and the world wraps around.** `world.neighbor` wraps at the edges
+1. **Every move succeeds, and the world wraps around** (when this was written; walls came the same
+   day, relay item T1, `Config.walls`, off by default). `world.neighbor` wraps at the edges
    (the world is a torus), and the action rule sets `moved` for every move (code:
    `sim/world.py` `neighbor`, `sim/reference.py` `_act`). No trained brain has ever been
    blocked or met an edge. A game has walls, cliffs and an end to the map.
@@ -50,7 +51,7 @@ per tick, and more game code to hook (model).
 |---|---|---|
 | advance | how many sim ticks to run (0, 1 or a few; section 5) | `Simulation.step` / `run` |
 | positions | each body's cell, by sim id | `pop.pos` (the sim moves NPCs itself) |
-| outcomes | for each NPC that tried to move: reached, blocked or displaced (section 3) | none: every move succeeds |
+| outcomes | for each NPC that tried to move: reached, blocked or displaced (section 3) | blocked only, at walls (`Config.walls`, off by default; counted as `blocked_moves`) |
 | player | active or away (AFK), and the player's position | `SimClock.player_active` |
 
 **Once at setup, then again only when it changes:**
@@ -58,7 +59,7 @@ per tick, and more game code to hook (model).
 | Input | What it is | Today in `sim/` |
 |---|---|---|
 | grid | anchor point, cell size, region bounds, the brain's dimension count | `Config.size`, `Config.dims` |
-| passability | which cells a body can enter, for the whole region; then only changes (a player digs) | none: every cell is open |
+| passability | which cells a body can enter, for the whole region; then only changes (a player digs) | `World.wall` from a fixed pattern (`Config.walls`); `World.blocked` |
 | places | shrines, posts, stations, outhouses, registered with their cells | `world.shrines`, `sim.posts`, `work.outhouse_cell`, `sandbox.station_cell`, `sim.holes` |
 
 **Line of sight: not needed yet.** No sense uses it today: fields are smell-like gradients,
@@ -211,7 +212,8 @@ tick order is `Batch._step`):
 | `resolve`: eat, pick up, give, poop, mate, pray, share, dig, sandbox | core (the game animates them) |
 | `_metabolize`, `_fall`, births, `_top_up`, `plug_mass` | core; births and deaths are events |
 | `clock.consume_tick` | core; the adapter sets `player_active` |
-| `world.neighbor`, `adjacent`, `wrapped_delta` | core, with the wrap replaced by bounds plus passability (card H1-b) |
+| `world.neighbor`, `adjacent`, `wrapped_delta` | core, with the wrap replaced by bounds plus passability (card H1-b; the direction senses still wrap, Shelf card T1-a) |
+| `World.wall`, `World.blocked`, `blocked_moves` | core; filled from the game's passability instead of a pattern |
 | `snapshot.save` / `load` | core; the adapter calls them from the game's save hooks |
 | `Simulation.sense_at` (the viewer's hover) | core; a debug read for adapters |
 

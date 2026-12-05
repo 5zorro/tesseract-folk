@@ -529,7 +529,9 @@ def sense_lines(sim, pos, npc, per_row: int = 6) -> list[tuple]:
         return [("senses: no NPC alive to lend its own state", dim)]
     vec = sim.sense_at(npc, pos)
     lines = [(f"senses here (derived: sim.sense_at); own state from NPC {npc.id}", dim),
-             ("  tag: tile = this cell, npc = its own state", dim)]
+             ("  tag: tile = this cell, npc = its own state, both, const", dim)]
+    if sim.world.blocked(pos):
+        lines.append(("  (a wall: no NPC can stand here; these are hypothetical)", (255, 150, 90)))
     for name, sl in sim.sense_layout().items():
         kind, _what = SENSE_SOURCES.get(name, ("?", "no source listed"))
         vals = [f"{v:+.2f}" for v in vec[sl]]
