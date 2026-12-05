@@ -291,12 +291,20 @@ re-derive. So:
   run repeatable.
 - **Level of detail** (full brains near the player, cheaper updates far away; brains were 22% of
   tick time, measured 2026-11-29): the rule of thumb, studied when we get there (5zorro).
-- **Language:** a C interface for its reach; whether the core itself is C or C++ is open, and
-  either needs care with memory safety (5zorro wants expert personas for C/C++ pitfalls and for
-  modding first: `openitems.md`, private).
-- **Precision:** open (5zorro is split); the measured facts are in `docs/plan-gpu-backend.md`
-  (float32 with exact transfers drifts ~5e-5 of all mass per 100,000 ticks; exact conservation
-  at any width needs integer mass units).
+- **Language (5zorro, 2026-12-04):** C++ inside, a plain C interface outside (the C interface is
+  what gives the reach). Guards that matter more than the language: every array allocated once
+  when a world is created, never per tick; tests run with AddressSanitizer and
+  UndefinedBehaviorSanitizer; the snapshot and brain loaders fuzzed (players can swap those files,
+  rule 8); the Python sim kept as the oracle every result is checked against. Expert personas for
+  C/C++ memory safety and for game modding (5zorro).
+- **Precision (5zorro, 2026-12-04):** mass in integer units (fixed point) in the native core, so
+  rule 1 holds exactly at any width on any machine (measured: float32 with exact transfers still
+  drifts ~5e-5 of all mass per 100,000 ticks, `docs/plan-gpu-backend.md`); float64 for everything
+  else, matching the Python oracle; float32 brains only as an optional speed mode, measured first
+  (float32 gave the same verdicts in all 6 rows of the M2 re-check). No promise of bit-identical
+  results across platforms: with the server running the sim, only one machine's numbers count
+  (compilers fuse multiply-adds and C libraries' `tanh` differ in the last bit; replays across
+  machines would need the core's own math routines).
 
 **4D Miner specifics:**
 
