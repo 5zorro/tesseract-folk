@@ -1,3 +1,5 @@
 # Store text with LF and let each git (Windows or WSL) check out its own line endings.
 * text=auto
 *.png binary
+# Shell scripts run in WSL bash, which rejects CRLF line endings
+*.sh text eol=lf

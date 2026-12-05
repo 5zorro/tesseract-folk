@@ -20,6 +20,8 @@ for the full design and `docs/ROADMAP.md` for milestones.
 
 ## Commands
 - Tests: `python -m pytest`
+- Native core (C++, built in WSL Ubuntu): `python core/tools/make_vectors.py`, then
+  `wsl.exe -d Ubuntu -- bash core/run_tests.sh` from the repo root (`core/README.md`).
 - Headless run: `python scripts/run_headless.py --ticks 3000`
 - Until stable + save baseline: `python scripts/run_headless.py --until-stable --max-ticks 20000 --save snapshots/baseline`
   (honestly fails until M3; the default `--max-ticks` of 100,000 takes ~5 minutes to say so)

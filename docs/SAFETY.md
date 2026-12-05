@@ -81,6 +81,12 @@ Players may share snapshots, so treat every snapshot as untrusted input.
   It already refuses brains whose shape doesn't fit the world.
 - **Rule:** never switch to pickle, `eval`, or any format that can carry code.
   The C++ port loads the same JSON and needs the same checks.
+- **[enforced]** The native core's brain loader (`core/`, 2026-12-05) has them, and
+  limits Python lacks: exact shapes, finite weights, no repeated keys, and caps on
+  input size, nesting, number length, net size and parsed values (`core/include/tf_core.h`).
+  Tests run under AddressSanitizer and UBSan, and the loader is fuzzed
+  (`core/README.md`, which lists where it is stricter than Python). The native
+  snapshot loader doesn't exist yet: [planned], under the same rules.
 
 ## 5. AI-model features (M8: LLM pawn and LLM deity)
 

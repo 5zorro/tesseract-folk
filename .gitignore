@@ -22,3 +22,6 @@ relay/
 
 # Sweep output (scripts/sweep.py --csv)
 runs/
+
+# Native core build output and generated test vectors (core/run_tests.sh)
+core/build/

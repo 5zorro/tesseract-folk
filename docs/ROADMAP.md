@@ -77,7 +77,8 @@ the inputs to regrow them.
 Same rules, nicer visuals, playable deity.
 
 ## M11: 4D Miner port
-1. C++ brain forward pass + JSON loader, verified against Python outputs.
+1. C++ brain forward pass + JSON loader, verified against Python outputs. Done 2026-12-05 (relay item N1):
+   `core/`, a plain C interface; parity, limits and fuzzing in `core/README.md`.
 2. World fields and NPC loop in a 4DModLoader mod, NPCs as simple shapes.
 3. Background-thread API calls for LLM features.
 4. The 4D body (six eyes, six arms, sign language, rhino head) and directional sound.

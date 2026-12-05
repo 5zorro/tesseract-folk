@@ -97,6 +97,16 @@ Traps that already bit us, by area. Add to this when something surprises you.
   3d0c8af). Assert each anchor occurs once, and diff before committing.
 - **Bash heredocs can fail on Python with quotes or backslashes** ("unexpected
   EOF"). Write the script to the scratchpad with the Write tool and run it.
+- **The AI-LLM's edit tools turn a JSON-style backslash-u escape into the character it names**
+  (found 2026-12-05, relay item N1): typed into a file, an escape for an emoji came out as the
+  emoji itself, so the native core's tests silently had no escapes or surrogate pairs. Status:
+  open. Guarded by: building such strings from parts (`chr(92) + 'u' + ...`, as in
+  `core/tools/make_vectors.py`'s `ESCAPES`) and checking the bytes with `od -c`. Found in:
+  the N1 review (the README's "Review against the expert's checklist").
+- **Python's `write_text` on Windows writes CRLF**, and WSL's bash then rejects a shell script
+  ("set: pipefail: invalid option name"). Status: guarded. Guarded by: `.gitattributes`
+  `*.sh text eol=lf` for checkouts; for scripts edited in place, `sed -i 's/\r$//'` or
+  `write_text(..., newline="\n")`. Found in: relay item N1, 2026-12-05.
 - A venv doesn't survive being moved: its `Scripts/*.exe` launchers hard-code
   the old path. After moving the folder, delete `.venv` and recreate it.
 - Commit identity: the repo's own `.git/config` pins `user.name`/`user.email`

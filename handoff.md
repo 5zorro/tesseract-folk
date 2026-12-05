@@ -65,6 +65,11 @@ Milestones: `docs/ROADMAP.md`. Rules for working in the code: `AGENT_CONVENTIONS
     every food, and foraging is trivial (`gotchas.md`).
 
 ## Where to pick up
+**Pick up here (2026-12-05, later): the native core's first step** (relay item N1). `core/` holds a C++
+brain loader and forward pass behind a plain C interface, built and tested in WSL Ubuntu under AddressSanitizer
+and UBSan, fuzzed, and checked against the Python brain (`core/README.md`: how to run it, the parity
+measured, where the loader is stricter than Python, and what is not done yet). Next on the
+port (ROADMAP M11 step 2) waits on the host-interface cards.
 **Pick up here (2026-12-05): porting groundwork and walls** (relay items V2, H1, SC1, T1, queued by
 5zorro; item N1, the native core's first step, is next). Done, each with its home:
 - viewer hover: `scripts/view.py` (hover a tile: what is stored there and every sense an NPC there would
