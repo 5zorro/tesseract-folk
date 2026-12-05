@@ -196,6 +196,32 @@ def test_engines_agree_with_controllers(case):
     assert_same(snapshot(ref), snapshot(arr))
 
 
+@pytest.mark.parametrize("case", CASES)
+def test_sense_at_is_a_real_npcs_senses_on_that_cell(case):
+    """sense_at (the viewer's hover, item V2) equals what the NPC senses after really moving
+    there, in both engines alike, and leaves its position as it was."""
+    cfg = Config(**{**BUSY, **CASES[case]})
+    ref, arr = ReferenceSimulation(cfg, log_every=50), Simulation(cfg, log_every=50)
+    ref.run(60)
+    arr.run(60)
+    cells = [arr.npcs[-1].pos, tuple([0] * cfg.dims), tuple([cfg.size - 1] * cfg.dims)]
+    for cell in cells:
+        got = []
+        for sim in (ref, arr):
+            b = sim.npcs[0]
+            home = b.pos
+            at = sim.sense_at(b, cell)
+            assert b.pos == home
+            b.pos = cell                     # now really move it there
+            real = sim.sense(b, sim._spatial_index())
+            b.pos = home
+            assert np.array_equal(at, real), f"{case}: sense_at differs from the real senses at {cell}"
+            got.append(at)
+        assert np.array_equal(*got), f"{case}: the engines' sense_at differ at {cell}"
+    with pytest.raises(ValueError):
+        arr.sense_at(arr.npcs[0], (cfg.size,) * cfg.dims)
+
+
 def test_slot_layout_doesnt_matter():
     """Reloading everyone in reverse puts NPCs in other slots; nothing may change."""
     cfg = Config(**BUSY)

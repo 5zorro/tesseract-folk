@@ -44,7 +44,9 @@ python scripts/view.py --world sandbox --scale 0.3 --fraction 0.25
 python scripts/view.py --world zero-food --dims 4
 ```
 
-Click an NPC to inspect it. `python scripts/view.py --help` lists the keys, the colours and
+Click an NPC to inspect it. Hover a tile to see what is stored there (soil, food, poop, stink)
+and every sense an NPC standing there would feel, from the sim's own sense code, each tagged
+by its source. `python scripts/view.py --help` lists the keys, the colours and
 the worlds' defaults (one list, in the script's docstring).
 
 ## Layout

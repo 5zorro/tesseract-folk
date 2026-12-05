@@ -107,3 +107,69 @@ def test_a_pool_from_other_dims_is_refused(tmp_path):
     a = view.parse(["--world", "zero-food", "--dims", "4", "--pool", str(pool(tmp_path, 2)), "--founders", "4"])
     with pytest.raises(SystemExit, match="don.t fit a 4D zero-food world"):
         view.build(a)
+
+
+# ---------------------------------------------------------------- hover (item V2)
+EVERY_SENSE = dict(size=8, initial_npcs=6, food_scent=True, craving_sense=True, mate_sense=True, reaction_queue=2,
+                   memory_slots=2, n_posts=1, workers_per_post=0, wage_rule="pack", sandbox=True,
+                   sandbox_task_ticks=4, outhouses=True, compost_holes=True)
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_every_sense_group_has_a_source(dims):
+    sim = Simulation(Config(dims=dims, **EVERY_SENSE))
+    missing = set(sim.sense_layout()) - set(view.SENSE_SOURCES)
+    assert not missing, f"add these sense groups to view.SENSE_SOURCES: {missing}"
+    assert set(kind for kind, _ in view.SENSE_SOURCES.values()) <= set(view.SOURCE_COLOURS)
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_hover_shows_the_tile_and_the_sims_own_senses(dims):
+    sim = Simulation(Config(dims=dims, **EVERY_SENSE))
+    sim.run(30)
+    s = view.Slice(dims, sim.cfg.size)
+    s.fixed = list(sim.npcs[0].pos)
+    cell = 10
+    pos = view.hover_cell(sim, s, cell, (3 * cell + 4, 5 * cell + 4))
+    assert pos[s.axes[0]] == 3 and pos[s.axes[1]] == 5
+    assert all(pos[d] == s.fixed[d] for d in range(dims) if d not in s.axes)   # hidden axes: the followed plane
+    assert view.hover_cell(sim, s, cell, (sim.cfg.size * cell + 1, 0)) is None
+    npc = view.lender(sim.npcs, None)
+    text = [t for t, _ in view.hover_lines(sim, s, pos, npc)]
+    assert any(f"soil {sim.world.soil[pos]:.3f}" in t for t in text)
+    assert any(f"stink {sim.world.stink[pos]:.3f}" in t for t in text)
+    vec = sim.sense_at(npc, pos)
+    stink = sim.sense_layout()["stink_here"]
+    assert any(t.startswith(f"  stink_here [tile] {vec[stink][0]:+.2f}") for t in text)
+    assert sum(t.startswith("  ") and "[" in t for t in text) == len(sim.sense_layout())
+    queue = vec[sim.sense_layout()["queue"]].reshape(-1, len(sim.actions)).argmax(axis=1)
+    assert any(t == "  queue [npc] " + " ".join(sim.actions[int(k)] for k in queue) for t in text)
+    post = tuple(int(c) for c in sim.posts[0][0])
+    assert "post 0" in view.tile_lines(sim, post)[-1][0]
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_viewer_runs_with_a_pinned_hover(tmp_path, dims):
+    shot = tmp_path / "hover.png"
+    view.main(["--world", "sandbox", "--dims", str(dims), "--pool", str(pool(tmp_path, dims)), "--founders", "6",
+               "--frames", "2", "--hover", "2,3", "--shot", str(shot)])
+    assert shot.stat().st_size > 0
+    with pytest.raises(SystemExit, match="--hover"):
+        view.main(["--world", "plain", "--frames", "1", "--hover", "two"])
+
+
+def test_hover_only_reads():
+    """sense_at moves an NPC for a moment and puts it back: a world hovered every tick ends
+    exactly where an unhovered one does."""
+    cfg = Config(dims=2, seed=4, secret_interval=10, **EVERY_SENSE)
+    hovered, plain = Simulation(cfg), Simulation(cfg)
+    s = view.Slice(2, cfg.size)
+    for t in range(60):
+        pos = (t % cfg.size, (3 * t) % cfg.size)
+        for n in hovered.npcs[:3]:
+            view.hover_lines(hovered, s, pos, n)
+        hovered.step()
+        plain.step()
+    state = lambda sim: sorted((n.id, tuple(n.pos), n.health, n.known_secret) for n in sim.npcs)  # noqa: E731
+    assert state(hovered) == state(plain)
+    assert np.array_equal(hovered.world.food, plain.world.food)

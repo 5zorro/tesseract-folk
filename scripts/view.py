@@ -30,6 +30,12 @@ Controls:
     A       toggle player AFK (aging pauses while AFK)
     F       turn the clock: fast-forward 500 ticks with aging on
     S       reveal / hide the deity's secrets (gold rings)
+    hover   the right-hand panel shows the tile under the mouse: what is stored there (soil, each
+            food type, poop, stink, scent; shrine, post, outhouse, sandbox, station, hole, NPCs)
+            and every sense an NPC standing there would feel, by sense group, from the sim's own
+            sense code (Simulation.sense_at). Each group is tagged by its source: tile (this cell
+            and its neighbours), npc (the NPC's own state, borrowed from the selected NPC, else the
+            first), both, or const. In 4D the hidden axes are the followed plane's
     TAB     4D: next pair of axes to show (the other two stay at the followed NPC's)
     P       4D: projection (everyone, squashed onto the shown axes; the default) or slice (the
             followed NPC's plane, as 4D Miner shows it, plus faint dots one step off it; ~1 NPC
@@ -69,6 +75,7 @@ from sim.snapshot import load_snapshot  # noqa: E402
 
 VIEW = 720            # pixels for the map's side
 PANEL = 330           # pixels for the side panel
+HOVER = 400           # pixels for the hover panel (item V2), right of the side panel
 HISTORY = 8           # last actions kept per NPC
 COLLAPSE_SHOW = 40    # ticks an NPC stays red after a collapse
 WORLDS = ("zero-food", "sandbox", "plain")
@@ -379,7 +386,12 @@ def panel_lines(sim, rec: Recorder, view: Slice, selected, paused: bool, speed: 
     return lines
 
 
-def draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets) -> None:
+def lender(npcs, selected):
+    """The NPC whose own state the hover's senses borrow: the selected one, else the first."""
+    return next((n for n in npcs if n.id == selected), npcs[0] if npcs else None)
+
+
+def draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets, hover=None, small=None) -> None:
     npcs = sim.npcs                                # one read per frame (each read builds views)
     states = [rec.state(n) for n in npcs]
     screen.fill((10, 10, 14))
@@ -393,6 +405,17 @@ def draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets) -
     x = sim.cfg.size * cell + 10
     for i, (text, c) in enumerate(panel_lines(sim, rec, view, selected, paused, speed, npcs, states)):
         screen.blit(font.render(text, True, c), (x, 8 + 18 * i))
+    if small is not None:
+        if hover is not None:
+            hx, hy = view.plane(hover)
+            pygame.draw.rect(screen, (255, 255, 255), (hx * cell, hy * cell, cell, cell), 1)
+        x += PANEL
+        rows = (screen.get_height() - 8) // 15
+        lines = hover_lines(sim, view, hover, lender(npcs, selected))
+        if len(lines) > rows:
+            lines = lines[:rows - 1] + [(f"... {len(lines) - rows + 1} more rows", (150, 150, 160))]
+        for i, (text, c) in enumerate(lines):
+            screen.blit(small.render(text, True, c), (x, 8 + 15 * i))
 
 
 def pick(sim, view: Slice, cell: int, mouse) -> int | None:
@@ -407,6 +430,126 @@ def pick(sim, view: Slice, cell: int, mouse) -> int | None:
         if d < best_d:
             best, best_d = n.id, d
     return best
+
+
+# ------------------------------------------------------------------ hover (item V2)
+# Where each sense group comes from, by its name in Simulation.sense_layout: "tile" (the cell
+# and what is near it), "npc" (the NPC's own state), "both" (its state read from this cell), or
+# "const". tests/test_view.py checks every group the sim can lay out has an entry here.
+SENSE_SOURCES = {
+    "nutrients": ("npc", "nutrient levels"), "health": ("npc", "health"),
+    "age": ("npc", "age / old_age, max 1.5"), "body": ("npc", "body / npc_start_mass"),
+    "bowel": ("npc", "bowel / bowel_capacity"), "satiation": ("npc", "satiation per food type"),
+    "food_here": ("tile", "world.food here / food_capacity"),
+    "food_grad": ("tile", "food at +1 minus -1 / capacity, per axis, per type"),
+    "stink_here": ("tile", "world.stink here"), "stink_grad": ("tile", "stink at +1 minus -1, per axis"),
+    "neighbors": ("tile", "other NPCs here or 1 step away / 4, max 1"),
+    "inventory": ("npc", "pack / carry_capacity"), "piety": ("npc", "piety"), "smite": ("npc", "smite"),
+    "secret": ("both", "knows a secret; its direction from here"),
+    "shrine": ("tile", "direction to the nearest shrine; on one"),
+    "moved": ("npc", "moved last tick"), "memory": ("npc", "memory units"), "bias": ("const", "always 1"),
+    "scent_here": ("tile", "world.scent here, as s / (s + scent_half)"),
+    "scent_grad": ("tile", "scent +1 vs -1, relative, per axis, per type"),
+    "craving": ("both", "scent slope of foods rich in its lowest nutrient"),
+    "can_mate": ("npc", "can mate"), "partner_ready": ("tile", "a ready partner here or 1 step away"),
+    "pheromone_here": ("tile", "world.pheromone here, as p / (p + half)"),
+    "pheromone_grad": ("tile", "pheromone +1 vs -1, relative, per axis"),
+    "queue": ("npc", "pending actions, one-hot"),
+    "slots": ("both", "memory slots: filled, direction from here, freshness, food"),
+    "work": ("both", "post, shift, time, reach, frazzled, direction from here (+ sandbox task)"),
+}
+SOURCE_COLOURS = {"tile": (150, 220, 150), "npc": (150, 180, 255), "both": (220, 200, 140), "const": (150, 150, 160)}
+
+
+def hover_cell(sim, view: Slice, cell: int, mouse) -> tuple | None:
+    """The world cell under the mouse: the shown axes from the pixel, the hidden ones from
+    the followed plane (view.fixed). None off the map."""
+    size = sim.cfg.size
+    x, y = int(mouse[0] // cell), int(mouse[1] // cell)
+    if not (0 <= x < size and 0 <= y < size):
+        return None
+    pos = list(view.fixed)
+    pos[view.axes[0]], pos[view.axes[1]] = x, y
+    return tuple(pos)
+
+
+def tile_lines(sim, pos) -> list[tuple]:
+    """What is stored on cell `pos`: the world's own fields, read directly, and the things
+    placed there (shrine, post, outhouse, sandbox area and station, hole)."""
+    cfg, w = sim.cfg, sim.world
+    white, dim = (230, 230, 230), (150, 150, 160)
+    fmt = lambda v: " ".join(f"{x:.3f}" for x in np.atleast_1d(v))   # noqa: E731
+    lines = [(f"stored on the tile (world fields, read as they are):", dim),
+             (f"  soil {w.soil[pos]:.3f}   poop {w.poop[pos]:.3f}   stink {w.stink[pos]:.3f}", white),
+             (f"  food {fmt(w.food_at(pos))}  (cap {cfg.food_capacity:g})", white)]
+    if cfg.food_scent:
+        lines.append((f"  scent {fmt(w.scent_at(pos))}", white))
+    if cfg.mate_sense:
+        lines.append((f"  pheromone {w.pheromone[pos]:.3f}", white))
+    things = []
+    if pos in [tuple(int(c) for c in s) for s in w.shrines]:
+        things.append("shrine")
+    if w.quiet is not None and w.quiet[pos]:
+        things.append("quiet (poop here makes no stink)")
+    for k, (post, _start) in enumerate(sim.posts):
+        post = tuple(int(c) for c in post)
+        if pos == post:
+            things.append(f"post {k}")
+        if cfg.outhouses and pos == tuple(work.outhouse_cell(post, cfg.size)):
+            things.append(f"outhouse of post {k}")
+        if cfg.sandbox:
+            if sandbox.in_area(cfg, np.array([pos]), post)[0]:
+                things.append(f"sandbox area of post {k}")
+            for s in range(sandbox.N_STATIONS):
+                if pos == tuple(int(c) for c in sandbox.station_cell(cfg, post, s)):
+                    open_here = sim.tasks[k][sandbox.STATION] == s
+                    things.append(f"station {s} of post {k}" + (" (task open)" if open_here else ""))
+    if pos in sim.holes:
+        things.append(f"hole, closes at tick {sim.holes[pos]}")
+    here = sum(1 for n in sim.npcs if tuple(n.pos) == pos)
+    if here:
+        things.append(f"{here} NPC{'s' if here > 1 else ''}")
+    lines.append(("  " + ("; ".join(things) if things else "nothing placed here"), white))
+    return lines
+
+
+def sense_lines(sim, pos, npc, per_row: int = 6) -> list[tuple]:
+    """The senses an NPC standing on `pos` would feel, from the sim's own sense code
+    (Simulation.sense_at), by sense group, each tagged with its source (SENSE_SOURCES).
+    The NPC's own-state parts are `npc`'s, so they're only an example."""
+    dim = (150, 150, 160)
+    if npc is None:
+        return [("senses: no NPC alive to lend its own state", dim)]
+    vec = sim.sense_at(npc, pos)
+    lines = [(f"senses here (derived: sim.sense_at); own state from NPC {npc.id}", dim),
+             ("  tag: tile = this cell, npc = its own state", dim)]
+    for name, sl in sim.sense_layout().items():
+        kind, _what = SENSE_SOURCES.get(name, ("?", "no source listed"))
+        vals = [f"{v:+.2f}" for v in vec[sl]]
+        if name == "queue":               # one-hot rows, shown as the action each row picks
+            onehot = vec[sl].reshape(-1, len(sim.actions))
+            vals = [sim.actions[int(k)] for k in onehot.argmax(axis=1)]
+        rows = [vals[i:i + per_row] for i in range(0, len(vals), per_row)] or [[]]
+        colour = SOURCE_COLOURS.get(kind, (255, 90, 90))
+        lines.append((f"  {name} [{kind}] " + " ".join(rows[0]), colour))
+        lines += [("      " + " ".join(r), colour) for r in rows[1:]]
+    return lines
+
+
+def hover_lines(sim, view: Slice, pos, npc) -> list[tuple]:
+    """The hover panel's text: the cell, what is stored there, and the senses there."""
+    white, dim = (230, 230, 230), (150, 150, 160)
+    if pos is None:
+        return [("hover a tile to see what is there", dim),
+                ("and what an NPC there would sense", dim)]
+    lines = [(f"tile {pos}", white)]
+    if sim.cfg.dims > 2:
+        held = ", ".join(f"axis {d}={pos[d]}" for d in range(sim.cfg.dims) if d not in view.axes)
+        lines.append((f"  hidden axes at the followed plane: {held}", dim))
+        if view.project:
+            lines.append(("  (projection: the map's colours are means over", dim))
+            lines.append(("   the hidden axes; these numbers are this one cell)", dim))
+    return lines + tile_lines(sim, pos) + [("", white)] + sense_lines(sim, pos, npc)
 
 
 # ------------------------------------------------------------------ main
@@ -427,6 +570,8 @@ def parse(argv=None) -> argparse.Namespace:
     ap.add_argument("--frames", type=int, default=0, help="quit after N frames (0 = run until closed)")
     ap.add_argument("--select", type=int, default=None, help="NPC id selected at the start")
     ap.add_argument("--shot", default=None, help="save the last frame to this PNG")
+    ap.add_argument("--hover", default=None, help="pin the hover to this map cell, 'x,y' on the shown axes "
+                    "(for --shot; the mouse is ignored then)")
     return ap.parse_args(argv)
 
 
@@ -441,12 +586,20 @@ def main(argv=None) -> tuple:
     rec.after_tick()
     view = Slice(cfg.dims, cfg.size)
     selected = a.select if a.select is not None else (sim.npcs[0].id if cfg.dims > 2 and sim.npcs else None)
+    pinned = None
+    if a.hover:
+        try:
+            hx, hy = (int(v) for v in a.hover.split(","))
+        except ValueError:
+            sys.exit(f"--hover must be 'x,y' (two whole numbers), got {a.hover!r}")
+        pinned = (hx * cell + cell // 2, hy * cell + cell // 2)
 
     pygame.init()
     try:
-        screen = pygame.display.set_mode((cfg.size * cell + PANEL, max(cfg.size * cell, 560)))
+        screen = pygame.display.set_mode((cfg.size * cell + PANEL + HOVER, max(cfg.size * cell, 560)))
         pygame.display.set_caption(f"Tesseract Folk - {a.load or a.world} ({cfg.dims}D)")
         font = pygame.font.Font(None, 20)
+        small = pygame.font.Font(None, 17)
         clock = pygame.time.Clock()
         paused, speed, frames, step_once, secrets = False, a.speed, 0, False, False
         running = True
@@ -491,7 +644,9 @@ def main(argv=None) -> tuple:
                     selected = None                     # it died: the view stays where it was
                 else:
                     view.fixed = [int(v) for v in followed.pos]
-            draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets)
+            mouse = pinned if pinned is not None else pygame.mouse.get_pos()
+            draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets,
+                 hover_cell(sim, view, cell, mouse), small)
             pygame.display.flip()
             clock.tick(30)
             frames += 1

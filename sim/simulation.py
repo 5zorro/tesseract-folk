@@ -325,6 +325,23 @@ class Simulation:
         """One NPC's senses (`index` is ignored; kept for the reference's signature)."""
         return self.batch.sense_slots(np.array([self._slot(npc)]))[0]
 
+    def sense_at(self, npc, pos) -> np.ndarray:
+        """`npc`'s senses as if it stood on cell `pos` now, everything else as it is: the
+        sense code above with only this NPC's position changed, then put back. For viewers
+        (scripts/view.py hover, item V2); no rule calls it, so no draw or result depends on it.
+        Its own-state parts (nutrients, memory, ...) are this NPC's; tile parts are `pos`'s."""
+        slot = self._slot(npc)
+        pos = tuple(int(c) for c in pos)
+        if len(pos) != self.cfg.dims or not all(0 <= c < self.cfg.size for c in pos):
+            raise ValueError(f"{pos} isn't a cell of this {self.cfg.dims}D world")
+        P = self.pop
+        old = P.pos[slot].copy()
+        try:
+            P.pos[slot] = pos
+            return self.batch.sense_slots(np.array([slot]))[0]
+        finally:
+            P.pos[slot] = old
+
     def _spatial_index(self) -> None:
         return None
 

@@ -1028,6 +1028,18 @@ class ReferenceSimulation:
                 work.dole(self, npc)
 
     # ============================================================== helpers
+    def sense_at(self, npc: NPC, pos) -> np.ndarray:
+        """See Simulation.sense_at: `npc`'s senses as if it stood on `pos` now (viewers only)."""
+        pos = tuple(int(c) for c in pos)
+        if len(pos) != self.cfg.dims or not all(0 <= c < self.cfg.size for c in pos):
+            raise ValueError(f"{pos} isn't a cell of this {self.cfg.dims}D world")
+        old = npc.pos
+        try:
+            npc.pos = pos
+            return self.sense(npc, self._spatial_index())
+        finally:
+            npc.pos = old
+
     def _spatial_index(self) -> dict:
         index: dict = {}
         for n in self.npcs:
