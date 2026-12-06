@@ -4,8 +4,8 @@ Z3's 2D hall (`snapshots/z3-best-2d`, workers bred in item Z's zero-food world) 
 world (z_calibrate.world at hunger --scale, as scripts/view.py builds it), in clonal worlds (every
 founder runs one hall entry; o2_race.clonal_world), with Config.walls off, "border" and "rooms".
 Per walls setting, over entries x seeds: blocked moves and collapses per 1,000 NPC-ticks, the
-mean population, and the founders' own collapses per 1,000 founder-ticks (item E1: pools that breed
-differently crowd their worlds differently, so only the founders compare on equal numbers). Nothing is trained; the brains have never met a wall.
+mean population, and the founders' own collapses per 1,000 founder-ticks (item E1: pools that
+breed differently crowd their worlds differently, so only the founders compare on equal numbers). Nothing is trained; the brains have never met a wall.
 
     python scripts/t1_walls.py --out runs/relay-T1/walls-2d-x06.json        (the recorded run, 2026-12-05)
     python scripts/t1_walls.py --report-only --out runs/relay-T1/walls-2d-x06.json
@@ -57,12 +57,17 @@ def one(task: tuple) -> dict:
             "founder_collapses": int(last.sum())}
 
 
-def founders(r: list[dict]) -> str:
+def se(per: np.ndarray) -> float:
+    """The standard error of a mean over worlds."""
+    return per.std(ddof=1) / np.sqrt(len(per)) if len(per) > 1 else float("nan")
+
+
+def founder_column(r: list[dict]) -> str:
     """The founders' own collapses per 1,000 founder-ticks (item E1; runs before it lack the count)."""
     if not all("founder_ticks" in x for x in r):
         return f" {'n/a':>12}"
     per = np.array([1000 * x["founder_collapses"] / max(x["founder_ticks"], 1) for x in r])
-    return f" {per.mean():>12.2f} {per.std(ddof=1) / np.sqrt(len(per)) if len(per) > 1 else float('nan'):>6.2f}"
+    return f" {per.mean():>12.2f} {se(per):>6.2f}"
 
 
 def report(rows: list[dict]) -> str:
@@ -75,8 +80,8 @@ def report(rows: list[dict]) -> str:
         per = np.array([1000 * x["collapses"] / max(x["npc_ticks"], 1) for x in r])
         blocked = 1000 * sum(x["blocked"] for x in r) / max(sum(x["npc_ticks"] for x in r), 1)
         out.append(f"{walls or 'none':<8} {len(r):>6} {blocked:>11.1f} {per.mean():>13.2f} "
-                   f"{(per.std(ddof=1) / np.sqrt(len(per)) if len(per) > 1 else float('nan')):>7.2f} "
-                   f"{np.mean([x['population'] for x in r]):>9.1f}" + founders(r))
+                   f"{se(per):>7.2f} "
+                   f"{np.mean([x['population'] for x in r]):>9.1f}" + founder_column(r))
     return "\n".join(out)
 
 

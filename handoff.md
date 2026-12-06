@@ -65,6 +65,11 @@ Milestones: `docs/ROADMAP.md`. Rules for working in the code: `AGENT_CONVENTIONS
     every food, and foraging is trivial (`gotchas.md`).
 
 ## Where to pick up
+**Relay, 2026-12-06 (leg-20261205-231204):** V3 done (the viewer pans: right-drag, C/Home or the recenter
+button; 94328e0). L1 done: `docs/licence-exception.md`, a draft section 7 permission for closed games, not in
+effect (950d387). E1 measured (ffc13c7): border-trained brains make 7.5-12.6% fewer blocked moves but collapse
+more and breed 2-3x (`docs/plan-sidescroller.md` rung 1 "E1"); its next step and G3, O5s are in the relay's
+items (`relay/goal.md`, private).
 **Pick up here (2026-12-05, evening, attended): the relay is RUNNING again** on items V3, E1, G3, O5s
 and L1 (`relay/goal.md`, private), queued from 5zorro's answers to the Shelf cards T1-a, SC1-a, H1-a..n,
 G2-a and O5r; the host decisions live in `docs/host-interface.md` section 9, T1-a and SC1-a in

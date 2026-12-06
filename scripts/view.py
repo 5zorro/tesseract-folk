@@ -752,6 +752,14 @@ def time_lines(tc: TimeControl) -> list[tuple]:
             ("  + / - , UP / DOWN, mouse wheel, or click below", dim)]
 
 
+def draw_button(screen, font, rect, label: str, lit: bool) -> None:
+    """One panel button (time block, pan row): lit blue when on."""
+    pygame.draw.rect(screen, (90, 140, 220) if lit else (45, 45, 58), rect)
+    pygame.draw.rect(screen, (120, 120, 140), rect, 1)
+    text = font.render(label, True, (240, 240, 240))
+    screen.blit(text, text.get_rect(center=rect.center))
+
+
 def draw_time(screen, font, tc: TimeControl, widgets) -> None:
     """The time block: its text, the buttons, and the rate bar with the current rate lit."""
     x, top = widgets[0][0].x, screen.get_height() - TIME_H
@@ -761,10 +769,7 @@ def draw_time(screen, font, tc: TimeControl, widgets) -> None:
         lit = (action[0] == "rate" and action[1] == tc.rate) or (action[0] == "pause" and tc.paused)
         if action[0] == "pause":
             label = "play" if tc.paused else "pause"
-        pygame.draw.rect(screen, (90, 140, 220) if lit else (45, 45, 58), rect)
-        pygame.draw.rect(screen, (120, 120, 140), rect, 1)
-        text = font.render(label, True, (240, 240, 240))
-        screen.blit(text, text.get_rect(center=rect.center))
+        draw_button(screen, font, rect, label, lit)
 
 
 # ------------------------------------------------------------------ pan (item V3)
@@ -776,20 +781,24 @@ def pan_widgets(x: int, height: int) -> list[tuple]:
     return [(pygame.Rect(x, height - TIME_H - PAN_H + 2, 80, 22), ("recenter",), "recenter")]
 
 
+def shown_pan(view: Slice) -> tuple[int, int]:
+    """How far the content was dragged right and down on the shown axes, in cells, as the shorter
+    way around the wrap (a drag one cell left reads -1, not size - 1)."""
+    half = view.size // 2
+    return tuple(((-view.pan[a] + half) % view.size) - half for a in view.axes)
+
+
 def pan_label(view: Slice) -> str:
-    """The pan on the shown axes, in cells (how far the content was dragged right, down)."""
-    ax, ay = view.axes
-    dx, dy = (-view.pan[ax]) % view.size, (-view.pan[ay]) % view.size
-    return f"pan {dx},{dy} cells (right-drag; C/Home)" if any(view.pan) else "pan: none (right-drag to pan)"
+    dx, dy = shown_pan(view)
+    hidden = any(view.pan[d] for d in range(len(view.pan)) if d not in view.axes)
+    tail = "; other axes panned too" if hidden else ""
+    return (f"pan {dx:+d},{dy:+d} cells (C/Home){tail}" if (dx, dy) != (0, 0)
+            else f"pan: none (right-drag){tail}")
 
 
 def draw_pan(screen, font, view: Slice, widgets) -> None:
     rect, _action, label = widgets[0]
-    lit = any(view.pan)
-    pygame.draw.rect(screen, (90, 140, 220) if lit else (45, 45, 58), rect)
-    pygame.draw.rect(screen, (120, 120, 140), rect, 1)
-    text = font.render(label, True, (240, 240, 240))
-    screen.blit(text, text.get_rect(center=rect.center))
+    draw_button(screen, font, rect, label, shown_pan(view) != (0, 0))
     screen.blit(font.render(pan_label(view), True, (150, 150, 160)), (rect.right + 8, rect.top + 5))
 
 
@@ -798,7 +807,7 @@ class Drag:
     where the drag began (so rounding never drifts)."""
 
     def __init__(self):
-        self.start = None
+        self.start, self.moved = None, (0, 0)
 
     def begin(self, pos) -> None:
         self.start, self.moved = pos, (0, 0)
@@ -1016,7 +1025,10 @@ def main(argv=None) -> tuple:
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3 and event.pos[0] < cfg.size * cell:
                     drag.begin(event.pos)
                 elif event.type == pygame.MOUSEMOTION:
-                    drag.move(view, event.pos, cell)
+                    if event.buttons[2]:
+                        drag.move(view, event.pos, cell)
+                    else:
+                        drag.end()      # the button-up was lost (e.g. focus left mid-drag)
                 elif event.type == pygame.MOUSEBUTTONUP and event.button == 3:
                     drag.end()
                 elif event.type == pygame.MOUSEWHEEL and event.y > 0:

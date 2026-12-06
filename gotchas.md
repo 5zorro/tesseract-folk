@@ -268,6 +268,14 @@ Traps that already bit us, by area. Add to this when something surprises you.
   Windows, worker processes re-import the script when a pool starts, so a
   half-edited file reaches them mid-run. Finish edits (and `py_compile`) before
   a run reaches its next pool, or copy the script for long runs.
+- **`o2_race_loop.py --export` works only with `--report-only`** (2026-12-06, item E1). Run alone with
+  `--csv` and `--export`, it checks the settings first and stops with "was made with other settings; use
+  another --csv", which reads like a clash with the run. Use
+  `--report-only --csv <run's json> --export brains <folder>`.
+- **A pool that breeds more crowds its own measuring worlds** (2026-12-06, item E1). In zero-food clonal
+  worlds, collapses per 1,000 NPC-ticks rise with population (no walls: Spearman +0.78 over 120 worlds),
+  so pools that breed differently aren't comparable on that rate. `t1_walls.py` also reports the
+  founders' own rate; compare pools on that.
 - **Change a rule mid-run with `Simulation.set_rule`,** not `sim.cfg.x = ...`:
   the array engine reads most rules from `batch.par`, which only `set_rule`
   updates (the reference reads `cfg`).

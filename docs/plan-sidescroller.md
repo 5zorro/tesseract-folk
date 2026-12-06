@@ -88,23 +88,24 @@ not before (except the sight card, which rung 1 needs now).
   kept as an idea. The cheap check of the cause (card T1-a's option 0) was not run.
 - **E1, an edge-trained hall (relay item E1, 2026-12-06; 5zorro's question from card H1-b: are
   brains trained with an edge better at random walls?).** Design (the AI-LLM's): Z3's 2D loop
-  (6 rounds, hunger x0.2 -> x0.35, mutations 120 -> 30) started from Z3's hall, in two arms on the
-  same seeds: `walls=border`, and no walls (the control for 6 more rounds of training). Each arm's
-  kept pool (`snapshots/e1-{border,none}-best-2d`) measured as T1c (x0.6, 8 entries x 5 seeds, 3,000
+  (6 rounds, hunger x0.2 -> x0.35, mutations 120 -> 30) started from Z3's hall, in two runs on the
+  same seeds: `walls=border`, and no walls (the control for 6 more rounds of training). From each
+  run, the loop's brains arm's kept pool at round 5 (`snapshots/e1-{border,none}-best-2d`) measured as T1c (x0.6, 8 entries x 5 seeds, 3,000
   ticks), plus the founders' own collapses (`t1_walls.py` now counts them, since the pools breed
-  differently). Commands: `runs/relay-E1/commands.txt`. Per 1,000 NPC-ticks (founders per 1,000
+  differently). Commands, exports and measurements: `runs/relay-E1/commands.txt`; the table is from
+  `runs/relay-E1/founders-*-x06.json` (the earlier `walls-*-x06.json` are the same runs without founder counts). Per 1,000 NPC-ticks (founders per 1,000
   founder-ticks), standard errors in brackets:
 
   | pool | rooms: blocked | rooms: collapses | rooms: founders | no walls: founders | rooms: population |
   |---|---|---|---|---|---|
   | Z3's hall | 114.3 | 11.29 (0.36) | 11.57 (0.45) | 0.99 (0.05) | 30.8 |
-  | none arm | 114.0 | 10.88 (0.31) | 10.56 (0.41) | 1.48 (0.12) | 32.4 |
-  | border arm | 105.4 | 12.37 (0.19) | 12.83 (0.38) | 2.57 (0.12) | 68.3 |
+  | no-walls run | 114.0 | 10.88 (0.31) | 10.56 (0.41) | 1.48 (0.12) | 32.4 |
+  | border run | 105.4 | 12.37 (0.19) | 12.83 (0.38) | 2.57 (0.12) | 68.3 |
 
   - **Not yet.** Border training cut blocked moves a little (rooms -7.5%, on the border itself
     -12.6%), but its brains collapse more, founders included, with walls and without. They also
     breed 2-3x more (population 68 vs 32 on rooms, 157 vs 52 with no walls). Six more rounds
-    without walls changed nothing on walls (none arm vs Z3's hall).
+    without walls changed nothing on walls (no-walls run vs Z3's hall).
   - In the loop the border cost a lot even at the easy end: the start hall's race collapses
     were 3.58 per 1,000 ticks with the border at x0.2, vs 0.02 without, and 3.66 after 6 rounds
     at x0.35 (`o2_race_loop.py --report-only --csv runs/relay-E1/e1-{border,none}-2d.json`).

@@ -295,7 +295,7 @@ def test_pan_is_only_a_display_shift(dims):
     drawn there has that cell's own colour (the unpanned view's)."""
     import pygame
     pygame.init()
-    sim = Simulation(Config(dims=dims, seed=2, walls="border"))
+    sim = Simulation(Config(dims=dims, seed=2, size=12, walls="border"))   # small: the mapping, not the world
     sim.run(20)
     size, cell = sim.cfg.size, 6
     s = view.Slice(dims, size)
@@ -320,11 +320,10 @@ def test_pan_is_only_a_display_shift(dims):
             assert view.hover_cell(sim, s, cell, (sx * cell + cell // 2, sy * cell + cell // 2)) == tuple(pos)
             assert (img[sx * cell + 1, sy * cell + 1] == plain[wx * cell + 1, wy * cell + 1]).all()
         assert s.plane(s.fixed) == ((s.fixed[s.axes[0]] + pan[0]) % size, (s.fixed[s.axes[1]] + pan[1]) % size)
-    s.next_pair()
     s.recenter()
-    assert not any(s.pan)
+    assert not any(s.pan) and (ground() == plain).all()
+    s.next_pair()
     assert all(s.plane(p) == (p[s.axes[0]], p[s.axes[1]]) for p in [tuple(range(dims)), tuple([size - 1] * dims)])
-    assert (ground() == plain).all() if dims == 2 else True
 
 
 def test_pan_is_kept_per_axis_through_tab():
@@ -336,6 +335,15 @@ def test_pan_is_kept_per_axis_through_tab():
     assert s.pan == [8, 7, 6, 0]
     s.recenter()
     assert s.pan == [0, 0, 0, 0]
+
+
+def test_pan_label_reads_the_shown_axes_the_short_way_round():
+    s = view.Slice(4, 10)
+    assert view.shown_pan(s) == (0, 0) and "none" in view.pan_label(s)
+    s.pan_by(-1, 3)
+    assert view.shown_pan(s) == (-1, 3) and "-1,+3" in view.pan_label(s)
+    s.next_pair()                       # axes 0, 2: axis 1's pan is hidden now
+    assert view.shown_pan(s) == (-1, 0) and "other axes panned too" in view.pan_label(s)
 
 
 def test_drag_pans_in_whole_cells_without_drift():

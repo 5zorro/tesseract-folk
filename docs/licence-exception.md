@@ -8,7 +8,7 @@ ruling, lawyer or game's end-user licence was read. A fresh reviewer then checke
 AGPL text, and its findings were applied (see "How this draft was checked").
 
 Why it exists: on 2026-12-05 5zorro decided (`docs/host-interface.md` section 9, row H1-l) that
-the core may run inside a closed game "as a separate mod, never as part of its closed source".
+the core may run inside a closed game. Their words: "This can run inside a closed game as a separate mod, (but not as part of the closed source)".
 That decision called for an expert consult and a review of the cases where it applies and where
 it doesn't. This file holds that case list and the proposed text.
 
@@ -41,7 +41,8 @@ it doesn't. This file holds that case list and the proposed text.
 > changed in a modified Core conveyed under (b), whether called in the same process or carried
 > between processes on the same or another machine. "Closed Game": a game, together with any mod
 > loader, script extender or engine runtime used to run it, that is not itself licensed under
-> the GNU AGPL version 3 and that you convey or run under terms of your choice. "Separate Mod":
+> the GNU GPL version 3 or the GNU AGPL version 3, and that you convey or run under terms of your
+> choice. "Separate Mod":
 > the Core, modified or not, built as one or more shared libraries or executables of its own.
 > Its Core part talks to other code only through the Interface. Its adapters talk to the Closed
 > Game only through that game's published mod or plug-in interface.
@@ -84,7 +85,7 @@ It is modelled on three primary texts, read on 2026-12-05 by the expert:
 
 The GCC Runtime Library Exception was not read.
 
-How "never part of the closed source" is enforced: 5zorro's words can be read two ways.
+How "not as part of the closed source" is enforced: 5zorro's words can be read two ways.
 1. The core's source never becomes closed: conditions (b) and the scope of source.
 2. The core never merges into the game's executable: conditions (a) and (c).
 
@@ -93,8 +94,8 @@ build**, a modified one included. Reading 1 alone would also allow static linkin
 
 ## Cases: where it applies and where not
 
-The column "Settled by the line?" asks whether 5zorro's line, "a separate mod, never part of the
-closed source", decides the case by itself. Source labels:
+The column "Settled by the line?" asks whether 5zorro's line (a separate mod, but not as part of
+the closed source; quoted at the top) decides the case by itself. Source labels:
 - **AGPL:** the repo's `LICENSE`.
 - **FAQ:** the GNU licence FAQ (link above).
 - **model:** the AI-LLM's reasoning, untested.
@@ -102,8 +103,8 @@ closed source", decides the case by itself. Source labels:
 
 | # | Case | Permission | Why | Source | Settled by the line? |
 |---|---|---|---|---|---|
-| 1 | The core as a library file that a mod loader puts into a closed game (4DModLoader, SKSE) | **applies** (the main case) | The FAQ counts a dynamically linked plug-in and its host as one program, and a GPL plug-in for a closed program needs an exception from its copyright holders. The loader counts as part of the Closed Game. | FAQ (primary) | yes |
-| 2 | An adapter that includes the game's or loader's headers (`4dm.h`, SKSE's) | **covers our code; a closed loader's headers are covered as part of the Closed Game** | `4dm.h` is plain GPL-3.0 with no exception ([its LICENSE](https://raw.githubusercontent.com/4D-Modding/4dm.h/main/LICENSE)), so condition (d) leaves it to its own licence. AGPL section 13 lets our code combine with GPL-3.0 code. | AGPL; primary | no (question 7) |
+| 1 | The core as a library file that a mod loader puts into a closed game (4DModLoader, SKSE) | **applies** (the main case) | The FAQ counts a dynamically linked plug-in and its host as one program, and a GPL plug-in for a closed program needs an exception from its copyright holders. A closed loader counts as part of the Closed Game; a GPL loader such as 4DModLoader stays under its own licence (condition (d), case 8). | FAQ (primary) | yes |
+| 2 | An adapter that includes the game's or loader's headers (`4dm.h`; a closed loader's) | **covers our code; a closed loader's headers count as part of the Closed Game** | `4dm.h` is plain GPL-3.0 with no exception ([its LICENSE](https://raw.githubusercontent.com/4D-Modding/4dm.h/main/LICENSE)), so condition (d) leaves it to its own licence. AGPL section 13 lets our code combine with GPL-3.0 code. Which loaders are closed (SKSE's licence, for one) was not checked (model). | AGPL; primary (`4dm.h`); model | no (question 7) |
 | 3 | The game's developer statically links the core into the executable | **does not apply** | The core is no longer a part the user can replace. | model | yes, by reading 2 |
 | 4 | The core is shipped in a closed game's installer as its own file, with source offered | **applies** if the user can replace the file | Same as case 1. The AGPL's source duties stay. | AGPL; model | partly (question 1) |
 | 5 | A closed fork of the core | **does not apply** | Changes to the core stay AGPL (condition (b)). | AGPL | yes |
@@ -119,13 +120,13 @@ closed source", decides the case by itself. Source labels:
 | 15 | "-or-later" | **written into the text** | The permission names AGPL version 3's sections and holds under later versions. Anyone who conveys a copy may remove it (section 7). | AGPL | no |
 | 16 | Asset-only mods (textures, settings, brain files without core code) | **not needed** | Nothing is linked. | model | n/a |
 | 17 | The game's developer bundles the mod officially | **applies** if the core stays a separate, replaceable file (case 4) | | model | no (question 1) |
-| 18 | The Python prototype `sim/` | **not covered**: stays AGPL-only, except for porting (case 14) | 5zorro's decision. | `docs/host-interface.md` section 9 | yes |
+| 18 | The Python prototype `sim/` | **not covered** (proposed): stays AGPL-only, except for porting (case 14) | The AI-LLM's proposal: 5zorro's words cover the core running in a closed game and don't mention `sim/`. | model | no (question 10) |
 | 19 | The Interface's header compiled into the closed game's code, or copied into bindings (Unity, Godot) | **applies** (the Headers clause) | Every host compiles the header's declarations. Without the clause, closed code that includes the header could be read as part of the core. | model | no |
 | 20 | Anti-cheat that blocks unsigned libraries; signed or notarized app bundles (macOS); a game that checks the library's hash | **does not apply** while replacement is prevented | Condition (c). A user-signable file, or a game that loads any build, passes. Steam Deck is an ordinary Linux system, so the file can be replaced there. | model | yes, by reading 2 |
-| 21 | A closed mod loader or script extender that injects the core (SKSE) | **applies** | It is part of the Closed Game by definition. | model | yes |
+| 21 | A closed mod loader or script extender that injects the core | **applies** | It is part of the Closed Game by definition. | model | yes |
 | 22 | A closed third-party mod (not the game) that links the core | **does not apply** (as drafted) | A mod is not a Closed Game. Whether to cover it is question 8. | model | no (question 8) |
 | 23 | A mod for an open game under the GPL or AGPL version 3 | **not needed** | Such a game is not a Closed Game. The AGPL's section 13 allows combining with GPL-3.0 code. | AGPL | n/a |
-| 24 | A game under another licence (GPL-2.0-only, MIT, MPL, dual-licensed) | **applies** | "Closed Game" means any game not itself under AGPL version 3 that you convey on terms of your choice. That includes a GPL-2.0-only game, which could not use the AGPL core otherwise. | model | no |
+| 24 | A game under another licence (GPL-2.0-only, MIT, MPL, dual-licensed) | **applies** | "Closed Game" means any game not itself under the GPL or AGPL version 3 that you convey on terms of your choice. That includes a GPL-2.0-only game, which could not use the AGPL core otherwise. | model | no |
 | 25 | Game editors, the game's own closed dedicated server, closed non-game tools | editor and server: **apply** (part of the game); non-game tools: **do not apply** | Whether "game" should stretch further is question 5. | model | no (question 5) |
 | 26 | A mod author who ships binaries only, through a mod site | **source still owed** | AGPL section 6: the core's Corresponding Source (scope clause), for example a source link on the mod page. | AGPL | yes |
 | 27 | Brain and snapshot files shipped with the core, or a closed game's own brains | **open** | No licence is set for data files yet (question 9). | model | no |
@@ -165,6 +166,9 @@ closed source", decides the case by itself. Source labels:
    Recommendation (the AI-LLM's): the same as the core plus the permission, so a closed game can
    ship the project's brains. Trade-off: a permissive licence (for example CC0) is simpler, but
    gives up copyleft on trained brains.
+10. **Is `sim/` covered?** (case 18). The AI-LLM's proposal: no; `sim/` stays AGPL-only, and its code
+   may be ported into the core under the permission (case 14). Trade-off: a closed game can't embed
+   the Python prototype; the core is the only route.
 
 ## Risks in the wording
 
@@ -211,7 +215,10 @@ The reviewer found these fine as first drafted:
 - closed forks are excluded;
 - condition (d) is a limit on the permission, not a further restriction under section 10.
 
-The revised text has not had a second review.
+A second, code-wide review the same day (the relay's precompact review) found and fixed: a GPL-3.0 game
+counted as a Closed Game (now excluded, matching case 23); case 1 calling 4DModLoader part of the Closed
+Game (it is GPL, case 8); `sim/`'s exclusion credited to 5zorro (it is a proposal, question 10); and a
+paraphrase quoted as 5zorro's words. The revised text has had no full legal-style re-review since.
 
 ## What happens on approval
 
@@ -222,7 +229,8 @@ The revised text has not had a second review.
   including future ones;
 - adds the contributor terms (question 4) to the README, and a line saying that closed
   third-party mods are not covered, if question 8 stays "no";
-- leaves `sim/` as it is;
-- makes `docs/host-interface.md` section 7 point here.
+- leaves `sim/` as it is (if question 10 is answered "not covered").
+
+`docs/host-interface.md` section 7 already points here.
 
 Until then nothing outward changes.
