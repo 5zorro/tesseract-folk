@@ -20,6 +20,12 @@ shift's end (or in `meal_breaks` meals spread over the shift: one lump is
 mostly wasted by satiation); `post_layout` "ring" puts posts evenly on a circle. A worker
 within reach of its post on shift is busy, not idle: no idle hunger (5zorro:
 "idling should not be penalized" for occupations).
+
+The loiter world (relay item LW, 5zorro 2026-12-06; plan-occupations slice O5 "O5L"), off by
+default: with `post_moves` a post's cell is drawn again at its first tick off shift (move_posts,
+before its workers are tended), so everything computed from the cell (outhouse, area, stations,
+the direction-to-post sense, the walk, post pain) follows it; with `post_far_pain` a post holder
+off shift more than `post_far_distance` steps from its post's cell is hurt (too_far).
 """
 from __future__ import annotations
 
@@ -77,6 +83,8 @@ def check_work_settings(cfg) -> None:
         raise ValueError(f"n_posts must be >= 0, got {cfg.n_posts!r}")
     if cfg.worker_net and not cfg.n_posts:
         raise ValueError("worker_net needs n_posts (the worker net acts around a post's shift)")
+    if cfg.post_moves and not cfg.n_posts:
+        raise ValueError("post_moves needs n_posts")
     if cfg.freeze_forager and not cfg.worker_net:
         raise ValueError("freeze_forager needs worker_net (otherwise nothing would mutate)")
     if not cfg.n_posts:
@@ -198,6 +206,35 @@ def place_posts(cfg, world, keys) -> list[tuple[tuple, int]]:
     if cfg.post_layout == "ring":
         return list(zip(ring_cells(cfg), starts))
     return [(world.random_cell(keys.stream(0, i, keyed.POST)), starts[i]) for i in range(cfg.n_posts)]
+
+
+def move_posts(sim) -> list[int]:
+    """Config.post_moves (relay item LW2): at a post's first tick off shift its cell is drawn again
+    (keyed on the tick and the post, off walls, as place_posts draws it), and the quiet cells follow
+    the outhouses. Returns the posts moved (callers with cached cells refresh them)."""
+    cfg = sim.cfg
+    moved = []
+    for k, (cell, start) in enumerate(sim.posts):
+        if (sim.tick - start) % cfg.day_length == cfg.shift_length:
+            sim.posts[k] = (sim.world.random_cell(sim.keys.stream(sim.tick, k, keyed.POST_MOVE)), start)
+            moved.append(k)
+    if moved:
+        sim.world.quiet = quiet_mask(cfg, sim.posts, sim.world.wall)
+    return moved
+
+
+def check_posts(cfg, cells, wall) -> list[tuple]:
+    """Saved post cells (a snapshot of a world with post_moves; untrusted, docs/SAFETY.md section 4):
+    one cell per post, inside the world, not on a wall."""
+    try:
+        out = [tuple(int(v) for v in c) for c in cells]
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"saved post cells are malformed: {e}") from e
+    if len(out) != cfg.n_posts or any(len(c) != cfg.dims or not all(0 <= v < cfg.size for v in c) for c in out):
+        raise ValueError("saved post cells don't fit this world")
+    if wall is not None and any(wall[c] for c in out):
+        raise ValueError("a saved post cell is a wall")
+    return out
 
 
 def ring_cells(cfg) -> list[tuple]:

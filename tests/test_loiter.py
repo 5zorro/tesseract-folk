@@ -77,3 +77,95 @@ def test_the_ring_counts_as_at_the_post(engine):
     assert npc.shift_ticks == 1
     stay(sim, npc, 15)                                          # to tick 16: off shift
     assert counted(sim, "work_pain_ticks") >= 1
+
+
+# ------------------------------------------------------------------ LW2: moving shift places
+def test_post_moves_needs_posts():
+    with pytest.raises(ValueError, match="post_moves needs n_posts"):
+        Simulation(Config(size=8, initial_npcs=1, post_moves=True))
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_post_moves_at_its_shifts_end_only(engine):
+    sim = engine(Config(**{**BASE, "post_moves": True, "n_posts": 2}))
+    npc = sim.npcs[0]
+    first = [c for c, _ in sim.posts]
+    starts = [t for _, t in sim.posts]                          # post 0 at 0, post 1 at 20 (day 40)
+    stay(sim, npc, 14)                                          # to tick 14: post 0's shift still on
+    assert [c for c, _ in sim.posts] == first
+    stay(sim, npc)                                              # tick 15: post 0's first tick off shift
+    assert sim.posts[0][0] != first[0] and sim.posts[1][0] == first[1]
+    assert [t for _, t in sim.posts] == starts                  # shift times never move
+    moved = sim.posts[0][0]
+    stay(sim, npc, 20)                                          # to tick 35: post 1's end (20 + 15)
+    assert sim.posts[0][0] == moved and sim.posts[1][0] != first[1]
+
+
+def test_moves_are_keyed_and_the_same_in_both_engines():
+    cfg = Config(**{**BASE, "post_moves": True, "n_posts": 2})
+    runs = []
+    for engine in ENGINES:
+        sim = engine(cfg)
+        npc = sim.npcs[0]
+        seen = []
+        for _ in range(4):
+            stay(sim, npc, 40)
+            seen.append([tuple(int(v) for v in c) for c, _ in sim.posts])
+        runs.append(seen)
+    assert runs[0] == runs[1]
+    assert len({tuple(s[0]) for s in runs[0]}) > 1              # it really moves day after day
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_moved_post_takes_everything_with_it(engine):
+    """The outhouse (quiet cell), the area and the direction-to-post sense follow the new cell."""
+    sim = engine(Config(**{**BASE, "post_moves": True, "outhouses": True}))
+    npc = sim.npcs[0]
+    stay(sim, npc, 15)                                          # tick 15: moved
+    cell = sim.posts[0][0]
+    toilet = work.outhouse_cell(cell, sim.cfg.size, sim.world.wall)
+    assert sim.world.quiet[toilet] and int(sim.world.quiet.sum()) == 1
+    npc = sim.npcs[0]
+    obs = sim.sense_at(npc, npc.pos)
+    start = len(obs) - work.work_inputs(sim.cfg)
+    delta = obs[start + 5:start + 5 + sim.cfg.dims] * (sim.cfg.size / 2)
+    assert np.allclose(delta, work.wrapped_delta(npc.pos, cell, sim.cfg.size))
+    assert obs[start + 3] == float(work.at_post(sim.cfg, npc.pos, cell))
+
+
+@pytest.mark.parametrize("walls", ["border", "rooms"])
+def test_moves_land_off_walls(walls):
+    sim = Simulation(Config(**{**BASE, "post_moves": True, "walls": walls, "n_posts": 3, "day_length": 30,
+                               "shift_length": 3}))
+    npc = sim.npcs[0]
+    for _ in range(30):
+        stay(sim, npc, 10)
+        assert not any(sim.world.wall[c] for c, _ in sim.posts)
+
+
+def test_moved_posts_survive_a_snapshot(tmp_path):
+    from sim.snapshot import load_snapshot, save_snapshot
+    cfg = Config(**{**BASE, "post_moves": True, "outhouses": True, "n_posts": 2, "initial_npcs": 6})
+    a = Simulation(cfg)
+    a.run(55)
+    save_snapshot(a, tmp_path / "s")
+    b = load_snapshot(tmp_path / "s")
+    assert b.posts == a.posts and (b.world.quiet == a.world.quiet).all()
+    a.run(80)
+    b.run(80)
+    assert b.posts == a.posts
+    assert [n.pos for n in b.npcs] == [n.pos for n in a.npcs]
+
+
+def test_saved_posts_are_checked(tmp_path):
+    import json
+    from sim.snapshot import load_snapshot, save_snapshot
+    a = Simulation(Config(**{**BASE, "post_moves": True}))
+    a.run(20)
+    path = save_snapshot(a, tmp_path / "s")
+    state = json.loads((path / "state.json").read_text())
+    for bad in ([[99, 0]], [[0, 0], [1, 1]], [["x", 0]]):
+        state["posts"] = bad
+        (path / "state.json").write_text(json.dumps(state))
+        with pytest.raises(ValueError, match="post cells"):
+            load_snapshot(path)

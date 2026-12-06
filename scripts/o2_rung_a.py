@@ -78,7 +78,6 @@ class Attend:
         self.pack_bites = {"all": 0, "shift": 0}
         self.last = None                       # (ids sorted, pack, position) after the last tick
         if sim.posts:
-            self.cells = np.array([c for c, _ in sim.posts], dtype=np.int64)
             self.starts = np.array([t for _, t in sim.posts], dtype=np.int64)
 
     def count_pack_bites(self, live: np.ndarray, on_shift: np.ndarray) -> None:
@@ -116,9 +115,10 @@ class Attend:
         offset = (sim.tick - self.starts[post]) % cfg.day_length
         on = offset < cfg.shift_length
         forced = offset < work.forced_ticks(cfg)
-        near = np.abs(wrapped_delta(P.pos[w], self.cells[post], cfg.size)).sum(axis=1) <= 1
+        cells = np.array([c for c, _ in sim.posts], dtype=np.int64)    # read live: posts move (post_moves, LW2)
+        near = np.abs(wrapped_delta(P.pos[w], cells[post], cfg.size)).sum(axis=1) <= 1
         if cfg.sandbox:          # O5: "at the post" includes the occupation area, as for wages (work.at_post)
-            near |= sandbox.in_area(cfg, P.pos[w], self.cells[post])
+            near |= sandbox.in_area(cfg, P.pos[w], cells[post])
         for part, mask in (("forced", on & forced), ("optional", on & ~forced)):
             self.ticks[part] += int(mask.sum())
             self.near[part] += int((mask & near).sum())

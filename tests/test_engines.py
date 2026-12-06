@@ -176,6 +176,14 @@ CASES = {
                                           wage=1.5, eat_pack_action=True, meal_breaks=3, day_length=40,
                                           shift_length=15, sandbox=True, sandbox_task_ticks=6, sandbox_gap=1,
                                           sandbox_wage=0.5, post_pain=0.02, sandbox_margin=1),
+    "moving posts (LW2), ring, outhouses, per-NPC tasks": dict(
+        n_posts=2, workers_per_post=0, forced_share=0.3, wage_rule="pack", wage=1.5, eat_pack_action=True,
+        meal_breaks=3, day_length=40, shift_length=15, sandbox=True, sandbox_task_ticks=6, sandbox_gap=1,
+        sandbox_wage=0.5, post_pain=0.02, sandbox_margin=1, post_moves=True, outhouses=True, sandbox_per_npc=True),
+    "moving posts (LW2), rooms, outhouses, 4d": dict(dims=4, size=6, food_growth_rate=0.005, old_age=120,
+                                                    walls="rooms", n_posts=2, workers_per_post=0, wage_rule="meal",
+                                                    wage=1.5, day_length=30, shift_length=12, outhouses=True,
+                                                    post_moves=True, post_pain=0.02),
     "walls, border (T1)": dict(walls="border"),
     "walls, rooms, 4d, diffusion, mate sense": dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms",
                                                      poop_diffusion=0.4, soil_diffusion=0.2, mate_sense=True),
@@ -206,6 +214,7 @@ def snapshot(sim) -> dict:
         "chime_heard": dict(sim.chime_heard), "npc_tasks": {k: list(t) for k, t in sim.npc_tasks.items()},
         "filler": {k: list(r) for k, r in sim.filler.items()},
         "countup": {k: list(c) for k, c in sim.countup.items()},
+        "posts": [(tuple(int(v) for v in c), int(t)) for c, t in sim.posts],
     }
 
 

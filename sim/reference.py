@@ -1020,6 +1020,8 @@ class ReferenceSimulation:
         work.assign), then every worker is tended in id order (work.tend)."""
         cfg = self.cfg
         self.relieved = set()
+        if cfg.post_moves:                       # LW2: a post whose shift just ended moves first
+            work.move_posts(self)
         alive = sorted((n for n in self.npcs if n.alive), key=lambda n: n.id)
         counts = [0] * cfg.n_posts
         for n in alive:

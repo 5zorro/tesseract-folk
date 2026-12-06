@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import sandbox
+from . import sandbox, work
 from .clock import SimClock
 from .config import Config
 from .npc import NPC
@@ -47,6 +47,8 @@ LEGACY = {
     "sandbox_filler": False,              # 2026-12-06 (relay item O5s step 2b); off by default too
     "sandbox_countup": False,             # 2026-12-06 (relay item O5s step 2c); off by default too
     "sandbox_margin": 0,                  # 2026-12-06 (relay item LW1); off by default too
+    "post_moves": False,                  # 2026-12-06 (relay item LW2); off by default too
+    "post_far_pain": 0.0,                 # 2026-12-06 (relay item LW3); off by default too
     "dole_satiation": 1.0,                # 2026-11-26: saved before the gate, the old rule
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06
@@ -86,6 +88,7 @@ def save_snapshot(sim: Simulation, path: str | Path) -> Path:
         "tick": sim.tick,
         "holes": [[*cell, end] for cell, end in sorted(sim.holes.items())],
         "sandbox": sandbox.to_state(sim) if sim.cfg.sandbox else None,
+        **({"posts": [list(c) for c, _ in sim.posts]} if sim.cfg.post_moves else {}),   # LW2: they move
         "next_id": sim.next_id,
         "shrines": [list(s) for s in sim.world.shrines],
         "clock": sim.clock.to_dict(),
@@ -130,7 +133,11 @@ def load_snapshot(path: str | Path, log_every: int = 100) -> Simulation:
                 # In place: the world's arrays are views into its batch's (simulation.py).
                 getattr(sim.world, k)[...] = _checked(k, arrays[k], getattr(sim.world, k), sim.cfg)
     sim.world.shrines = [tuple(s) for s in state["shrines"]]
-    sim.world_changed()
+    if "posts" in state:                 # moved posts (Config.post_moves, LW2); the starts follow from the config
+        cells = work.check_posts(sim.cfg, state["posts"], sim.world.wall)
+        sim.posts = [(c, start) for c, (_, start) in zip(cells, sim.posts)]
+        sim.world.quiet = work.quiet_mask(sim.cfg, sim.posts, sim.world.wall)
+    sim.world_changed()                  # also refreshes the batch's cached post cells
     sim.tick = state["tick"]
     sim.holes = {tuple(h[:-1]): h[-1] for h in state.get("holes", [])}   # open compost holes
     sandbox.from_state(sim, state.get("sandbox"))                          # sandbox tasks (O5)

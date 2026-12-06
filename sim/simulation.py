@@ -806,6 +806,19 @@ class Batch:
         self._serves[i] = w.serves_table().reshape(self._serves.shape[1], -1)
         self._rich[i] = w.rich
         self._shrines_cached[i] = None
+        self._refresh_posts(i)
+
+    def _refresh_posts(self, i: int) -> None:
+        """Rebuild world i's cached post and outhouse cells and quiet cells from its posts (they move
+        with Config.post_moves, and a snapshot may hold moved ones)."""
+        s = self.sims[i]
+        if not self.n_posts:
+            return
+        self._post_cell[i] = np.array([c for c, _ in s.posts], dtype=np.int64)
+        self._toilet_cell[i] = np.array([work.outhouse_cell(c, s.cfg.size, s.world.wall) for c, _ in s.posts],
+                                        dtype=np.int64)
+        if self._quiet is not None:
+            self._quiet[i] = s.world.quiet if s.world.quiet is not None else False
 
     def outside_tick(self) -> _OutsideTick:
         return _OutsideTick(self)
@@ -890,6 +903,8 @@ class Batch:
         P = self.pop
         for i, s in enumerate(self.sims):
             s.relieved = set()
+            if s.cfg.post_moves and work.move_posts(s):    # LW2: a post whose shift just ended moves first
+                self._refresh_posts(i)
             live = s._by_id(P.live(i))
             posts = P.post[live]
             counts = np.bincount(posts[posts >= 0], minlength=self.n_posts).tolist()
