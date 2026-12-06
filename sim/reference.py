@@ -77,6 +77,7 @@ class ReferenceSimulation:
         self.chime_heard: dict[int, tuple] = {}             # the chime buffer: (tick heard, station) by id (G2b)
         self.npc_tasks: dict[int, list] = {}                # per-NPC task records by id (sandbox_per_npc, O5s)
         self.filler: dict[int, list] = {}                   # filler records by id (sandbox_filler, O5s step 2b)
+        self.countup: dict[int, list] = {}                  # count-up records by id (sandbox_countup, O5s step 2c)
         self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
         self._act_index = {name: i for i, name in enumerate(self.actions)}
         self.n_inputs = self.sensor_size()

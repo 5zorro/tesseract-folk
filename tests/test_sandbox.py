@@ -650,3 +650,100 @@ def test_a_sandbox_pool_seeds_a_filler_world():
     brain = filled.npcs[0].brain
     assert np.all(brain.w1[:, -added:] == 0)                  # the filler senses come in at zero weight
     assert np.array_equal(brain.w1[:, :-added], plain.npcs[0].brain.w1)
+
+
+# --- The count-up (sandbox_countup, relay item O5s step 2c; plan-occupations slice O5 "O5s") -------------
+
+def counting(engine, **extra):
+    """One worker on station 1 (where its first count-up opens), per-NPC tasks and the count-up on."""
+    sim, npc = setup(engine, sandbox_per_npc=True, sandbox_countup=True, sandbox_countup_ticks=3, **extra)
+    npc.pos = sandbox.station_cell(sim.cfg, sim.posts[0][0], 1)
+    return sim, npc
+
+
+def test_countup_settings_and_senses_group():
+    with pytest.raises(ValueError, match="needs sandbox_per_npc"):
+        Simulation(Config(**{**BASE, "sandbox_countup": True}))
+    with pytest.raises(ValueError, match="shorter than shift_length"):
+        Simulation(Config(**{**BASE, "sandbox_per_npc": True, "sandbox_countup": True, "sandbox_countup_ticks": 15}))
+    sim, _ = counting(Simulation, sandbox_filler=True)
+    assert sandbox.inputs(sim.cfg) == 3 * (2 + sim.cfg.dims)    # task, filler, count-up
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_countup_pays_on_its_target_tick_only(engine):
+    sim, npc = counting(engine)
+    act(sim, npc, "stay")                                      # tick 1: opens at station 1, target tick 4
+    assert sim.countup[npc.id][:2] == [1, 4]
+    for _ in range(2):
+        act(sim, npc, "stay")
+    act(sim, npc, "sandbox")                                   # tick 4: on target
+    assert counted(sim, "sandbox_countup_done") == 1 and sim.sandbox_done == {npc.id: 1}
+    assert sim.countup[npc.id][sandbox.STATION] == -1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_countup_spoils_early_and_expires_late(engine):
+    sim, npc = counting(engine)
+    act(sim, npc, "stay")
+    act(sim, npc, "sandbox")                                   # tick 2, before the target: spoiled
+    assert counted(sim, "sandbox_countup_spoiled") == 1 and sim.sandbox_done == {}
+    assert sim.countup[npc.id][sandbox.STATION] == -1 and counted(sim, "sandbox_refused") == 0
+    sim2, npc2 = counting(engine)
+    for _ in range(5):                                         # ticks 1-5: target 4 passes unpressed
+        act(sim2, npc2, "stay")
+    assert counted(sim2, "sandbox_countup_expired") == 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_countup_is_not_spoiled_by_working_the_countdown_on_its_station(engine):
+    sim, npc = counting(engine, sandbox_gap=0)
+    npc.pos = tuple(sim.posts[0][0])                           # station 0: the countdown's first task
+    act(sim, npc, "stay")                                      # tick 1: countdown at 0, count-up at 1
+    act(sim, npc, "sandbox")                                   # tick 2: works the countdown
+    assert counted(sim, "sandbox_done") == 1
+    # The next countdown opens at station 1 (alternating), where the count-up waits: a press works it, and
+    # leaves the count-up open.
+    npc.pos = sandbox.station_cell(sim.cfg, sim.posts[0][0], 1)
+    act(sim, npc, "sandbox")                                   # tick 3: countdown (station 1) done, target is 4
+    assert counted(sim, "sandbox_done") == 2 and counted(sim, "sandbox_countup_spoiled") == 0
+    assert sim.countup[npc.id][sandbox.STATION] == 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_countup_senses(engine):
+    sim, npc = counting(engine)
+    act(sim, npc, "stay")                                      # tick 1: target 4
+    s = sandbox.sense(sim, npc)
+    u = s.size - (2 + sim.cfg.dims)
+    assert s[u] == 1.0 and s[u + 1] == pytest.approx(3 / 3) and np.all(s[u + 2:] == 0)
+    act(sim, npc, "stay")
+    act(sim, npc, "stay")                                      # tick 3
+    assert sandbox.sense(sim, npc)[u + 1] == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_countup_tallies_add_up_and_the_dead_are_dropped(engine):
+    sim, npc = counting(engine)
+    sim.countup[10_000] = [0, 5, 0, 1]                         # a dead owner's open count-up
+    while sim.tick < 41:
+        act(sim, npc, "stay")
+    assert 10_000 not in sim.countup
+    opened, done, spoiled, expired, unfinished = (counted(sim, k) for k in sandbox.COUNTUP_COUNTERS)
+    open_now = sum(1 for c in sim.countup.values() if c[sandbox.STATION] >= 0)
+    assert opened + 1 == done + spoiled + expired + unfinished + open_now   # + 1: the planted record
+
+
+def test_countup_survives_a_snapshot(tmp_path):
+    sim = Simulation(Config(**{**BASE, "initial_npcs": 6, "min_population": 4, "seed": 9, "sandbox_per_npc": True,
+                               "sandbox_countup": True}))
+    sim.run(30)
+    assert sim.countup
+    save_snapshot(sim, tmp_path / "s")
+    back = load_snapshot(tmp_path / "s")
+    assert back.countup == sim.countup
+    sim.run(60)
+    back.run(60)
+    assert back.countup == sim.countup
+    with pytest.raises(ValueError, match="without sandbox_countup"):
+        sandbox.from_state(Simulation(Config(**{**BASE, "sandbox_per_npc": True})), sandbox.to_state(sim))

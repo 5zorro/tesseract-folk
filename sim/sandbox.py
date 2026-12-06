@@ -80,6 +80,20 @@ money pump. Its "needs work" smell is its own group of 2 + dims senses, the last
 the wait left (/ sandbox_filler_ticks; 0 when ready), and the direction to the filler station; all zero off
 shift or without a post. State: `sim.filler` ({NPC id: [the first tick it pays again, presses owed pay]}),
 per NPC in either task mode; dead NPCs' entries are dropped once a day.
+
+**The count-up** (`sandbox_countup`, relay item O5s step 2c, card O5r's "count-up exact tick"; the AI-LLM's
+choices, recorded in docs/plan-occupations.md slice O5 "O5s"; off by default; needs `sandbox_per_npc`, because
+a shared count-up would be spoiled by any of a post's ~15 workers pressing early): each post holder's own
+second task, `sim.countup` ({NPC id: [station, target tick, next opening tick, opened so far]}). It opens on
+its owner's shift (first at the shift's first tick, then `sandbox_gap` after the last one ended) at a task
+station, alternating and starting at station 1 (so at a shift's start it and the countdown sit at opposite
+corners), with a target `sandbox_countup_ticks` ahead. A press on its station on the target tick does it
+(`sandbox_wage`, through the same tally as a task); a press there before the target spoils it (closed, unpaid,
+counted); it expires on the tick after the target. One press does one thing, in this order: the count-up on
+its target, the filler, the countdown, then a count-up spoiled early (so working the countdown on a shared
+station never spoils the count-up). Its smell is its own sense group (2 + dims, the last): open, the ticks to
+the target (/ sandbox_countup_ticks; 0 on the target tick), the direction to its station. Dead owners' records
+are dropped once a day, an open one counted unfinished.
 """
 from __future__ import annotations
 
@@ -97,17 +111,21 @@ from .world import wrapped_delta
 # sandbox_filler_done: filler presses paid (not tasks: outside the opened = done + ... sum)
 SANDBOX_COUNTERS = ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_unfinished", "sandbox_refused",
                     "sandbox_filler_done")
+# The count-up's own counters (opened = done + spoiled + expired + unfinished, plus one for each open now)
+COUNTUP_COUNTERS = ("sandbox_countup_opened", "sandbox_countup_done", "sandbox_countup_spoiled",
+                    "sandbox_countup_expired", "sandbox_countup_unfinished")
 N_STATIONS = 2       # the task stations (the countdown's and the chime's); the filler's is apart
 FILLER_STATION = N_STATIONS
 FILLER_NEXT, FILLER_OWED = range(2)   # a filler record: the first tick a press pays again, presses owed pay
 # A task record (a post's, sim.tasks[post], or an NPC's, sim.npc_tasks[id]) is a list of four whole numbers:
 STATION, OPENED, NEXT, COUNT = range(4)   # open station (-1: none), tick it opened, next opening tick, opened so far
+TARGET = OPENED      # a count-up record is laid out as a task's, with its target tick where OPENED is
 MAX_TALLY = 10_000   # tasks one NPC may be owed pay for in a loaded snapshot (far above any real shift)
 
 
 def check_settings(cfg) -> None:
     for name in ("sandbox_width", "sandbox_depth", "sandbox_task_ticks", "sandbox_gap", "sandbox_chime_delay",
-                 "sandbox_chime_memory", "sandbox_filler_ticks"):
+                 "sandbox_chime_memory", "sandbox_filler_ticks", "sandbox_countup_ticks"):
         v = getattr(cfg, name)
         low = 0 if name in ("sandbox_gap", "sandbox_chime_delay", "sandbox_chime_memory") else 1
         if int(v) != v or v < low:
@@ -118,6 +136,10 @@ def check_settings(cfg) -> None:
         raise ValueError("sandbox_per_npc needs sandbox")
     if cfg.sandbox_filler and not cfg.sandbox:
         raise ValueError("sandbox_filler needs sandbox")
+    if cfg.sandbox_countup and not cfg.sandbox_per_npc:
+        raise ValueError("sandbox_countup needs sandbox_per_npc (a shared count-up is spoiled by anyone pressing early)")
+    if cfg.sandbox_countup and cfg.sandbox_countup_ticks >= cfg.shift_length:
+        raise ValueError("sandbox_countup_ticks must be shorter than shift_length (else no count-up can be done)")
     if not (math.isfinite(cfg.sandbox_filler_wage) and cfg.sandbox_filler_wage >= 0):
         raise ValueError(f"sandbox_filler_wage must be a number >= 0, got {cfg.sandbox_filler_wage!r}")
     if not (math.isfinite(cfg.sandbox_chime_cue) and 0 <= cfg.sandbox_chime_cue <= 1):
@@ -157,7 +179,8 @@ def input_groups(cfg) -> tuple:
     # without the chime (a Simulation sizes its senses first).
     return tuple(g for g in (2 + cfg.dims, N_STATIONS if cfg.sandbox_chime else 0,
                              N_STATIONS if cfg.sandbox_chime and cfg.sandbox_chime_memory else 0,
-                             2 + cfg.dims if cfg.sandbox_filler else 0) if g)
+                             2 + cfg.dims if cfg.sandbox_filler else 0,
+                             2 + cfg.dims if cfg.sandbox_countup else 0) if g)
 
 
 def inputs(cfg) -> int:
@@ -208,7 +231,8 @@ def step(sim) -> None:
     time is up, then open one if the shift is on and its gap has passed. Off shift no
     task is open, and the next one opens at the shift's first tick."""
     cfg = sim.cfg
-    if sim.tick % cfg.day_length == 0 and (sim.sandbox_done or sim.chime_heard or sim.npc_tasks or sim.filler):
+    if sim.tick % cfg.day_length == 0 and (sim.sandbox_done or sim.chime_heard or sim.npc_tasks or sim.filler
+                                             or sim.countup):
         # once a day: drop what the dead left (tallies of NPCs that died before being paid, buffers,
         # per-NPC records), so it doesn't pile up; a dead owner's open task counts as unfinished
         alive = {int(n.id) for n in sim.npcs if n.alive}
@@ -220,12 +244,18 @@ def step(sim) -> None:
                 sim.stats.count("sandbox_unfinished")
         sim.npc_tasks = {k: v for k, v in sim.npc_tasks.items() if k in alive}
         sim.filler = {k: v for k, v in sim.filler.items() if k in alive}
+        for k, c in sim.countup.items():
+            if k not in alive and c[STATION] >= 0:
+                sim.stats.count("sandbox_countup_unfinished")
+        sim.countup = {k: v for k, v in sim.countup.items() if k in alive}
     if cfg.sandbox_per_npc:            # each holder's own record, on its post's shift
         for npc in sim.npcs:
             if npc.alive and npc.post >= 0:
                 i = int(npc.id)
                 start = sim.posts[int(npc.post)][1]
                 _advance(sim, sim.npc_tasks.setdefault(i, fresh_task()), i, start, lambda i=i: (i,))
+                if cfg.sandbox_countup:
+                    _advance_countup(sim, sim.countup.setdefault(i, fresh_task()), start)
         return
     for k, (cell, start) in enumerate(sim.posts):
         _advance(sim, sim.tasks[k], k, start,
@@ -257,6 +287,24 @@ def _advance(sim, t: list, key: int, start: int, hearers) -> None:
             t[STATION], t[OPENED] = t[COUNT] % N_STATIONS, sim.tick
         t[COUNT] += 1
         sim.stats.count("sandbox_opened")
+
+
+def _advance_countup(sim, c: list, start: int) -> None:
+    """One NPC's count-up record at the start of a tick: closed off shift (counted unfinished if open),
+    expired the tick after its target, then opened if the shift is on and its gap has passed."""
+    cfg = sim.cfg
+    if (sim.tick - start) % cfg.day_length >= cfg.shift_length:
+        if c[STATION] >= 0:
+            sim.stats.count("sandbox_countup_unfinished")
+        c[STATION], c[NEXT] = -1, 0
+        return
+    if c[STATION] >= 0 and sim.tick > c[TARGET]:
+        c[STATION], c[NEXT] = -1, sim.tick + cfg.sandbox_gap
+        sim.stats.count("sandbox_countup_expired")
+    if c[STATION] < 0 and sim.tick >= c[NEXT]:
+        c[STATION], c[TARGET] = (c[COUNT] + 1) % N_STATIONS, sim.tick + int(cfg.sandbox_countup_ticks)
+        c[COUNT] += 1
+        sim.stats.count("sandbox_countup_opened")
 
 
 def task_of(sim, npc) -> list | None:
@@ -311,6 +359,13 @@ def act(sim, npc) -> bool:
     if cfg.sandbox_effort:          # effort: every press costs, done or refused
         npc.nutrients[:] = np.maximum(npc.nutrients - cfg.sandbox_effort * cfg.nutrient_decay, 0.0)
     pos = tuple(int(v) for v in npc.pos)
+    c = sim.countup.get(int(npc.id)) if cfg.sandbox_countup else None
+    on_countup = c is not None and c[STATION] >= 0 and pos == station_cell(cfg, sim.posts[int(npc.post)][0], c[STATION])
+    if on_countup and sim.tick == c[TARGET]:
+        c[STATION], c[NEXT] = -1, sim.tick + 1 + cfg.sandbox_gap
+        sim.sandbox_done[int(npc.id)] = sim.sandbox_done.get(int(npc.id), 0) + 1
+        sim.stats.count("sandbox_countup_done")
+        return True
     if (cfg.sandbox_filler and npc.post >= 0 and pos == station_cell(cfg, sim.posts[int(npc.post)][0], FILLER_STATION)
             and _filler_ready(sim, npc)):
         rec = sim.filler.setdefault(int(npc.id), [0, 0])
@@ -320,6 +375,10 @@ def act(sim, npc) -> bool:
         return True
     t = task_of(sim, npc)
     if t is None or not _workable(sim, t) or pos != station_cell(cfg, sim.posts[int(npc.post)][0], t[STATION]):
+        if on_countup:                  # pressed before its target: spoiled
+            c[STATION], c[NEXT] = -1, sim.tick + 1 + cfg.sandbox_gap
+            sim.stats.count("sandbox_countup_spoiled")
+            return False
         sim.stats.count("sandbox_refused")
         return False
     t[STATION], t[NEXT] = -1, sim.tick + 1 + sim.cfg.sandbox_gap
@@ -348,14 +407,22 @@ def sense(sim, npc) -> np.ndarray:
     task = 2 + cfg.dims
     if npc.post < 0:                   # no post, no sandbox senses (as the array engine; module docstring)
         return out
-    if cfg.sandbox_filler and _on_shift(sim, npc):   # the filler's group, the last one
-        f = out.size - task
+    if cfg.sandbox_countup:            # the count-up's group, the last one
+        c = sim.countup.get(int(npc.id))
+        if c is not None and c[STATION] >= 0:
+            u = out.size - task
+            out[u] = 1.0
+            out[u + 1] = (c[TARGET] - sim.tick) / cfg.sandbox_countup_ticks
+            cell = station_cell(cfg, sim.posts[int(npc.post)][0], c[STATION])
+            out[u + 2:] = wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
+    if cfg.sandbox_filler and _on_shift(sim, npc):   # the filler's group, after the chime's and the buffer's
+        f = out.size - task * (2 if cfg.sandbox_countup else 1)
         rec = sim.filler.get(int(npc.id))
         wait = max(rec[FILLER_NEXT] - sim.tick, 0) if rec is not None else 0
         out[f] = 0.0 if wait else 1.0
         out[f + 1] = wait / cfg.sandbox_filler_ticks
         cell = station_cell(cfg, sim.posts[int(npc.post)][0], FILLER_STATION)
-        out[f + 2:] = wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
+        out[f + 2:f + task] = wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
     if cfg.sandbox_chime and cfg.sandbox_chime_memory:   # the NPC's own buffer, whatever became of the task
         heard = sim.chime_heard.get(int(npc.id))
         if heard is not None and 0 <= sim.tick - heard[0] < cfg.sandbox_chime_memory:
@@ -386,6 +453,8 @@ def to_state(sim) -> dict:
         out["npc_tasks"] = [[k, *(int(v) for v in t)] for k, t in sorted(sim.npc_tasks.items())]
     if sim.filler:                     # only with the filler (likewise)
         out["filler"] = [[k, *(int(v) for v in r)] for k, r in sorted(sim.filler.items())]
+    if sim.countup:                    # only with the count-up (likewise)
+        out["countup"] = [[k, *(int(v) for v in c)] for k, c in sorted(sim.countup.items())]
     return out
 
 
@@ -395,6 +464,7 @@ def from_state(sim, state: dict | None) -> None:
     sim.chime_heard = {}
     sim.npc_tasks = {}
     sim.filler = {}
+    sim.countup = {}
     if not state:
         return
     try:     # a shared snapshot is untrusted input (docs/SAFETY.md section 4)
@@ -403,6 +473,7 @@ def from_state(sim, state: dict | None) -> None:
         heard = {int(k): (int(when), int(station)) for k, when, station in state.get("heard", [])}
         own = {int(row[0]): [int(v) for v in row[1:]] for row in state.get("npc_tasks", [])}
         filler = {int(row[0]): [int(v) for v in row[1:]] for row in state.get("filler", [])}
+        countup = {int(row[0]): [int(v) for v in row[1:]] for row in state.get("countup", [])}
     except (TypeError, ValueError, IndexError, KeyError) as e:
         raise ValueError(f"sandbox state is malformed: {e}") from e
     def fits(t):
@@ -415,6 +486,10 @@ def from_state(sim, state: dict | None) -> None:
         raise ValueError("sandbox per-NPC tasks in a world without sandbox_per_npc")
     if not all(len(r) == 2 and r[FILLER_NEXT] >= 0 and 0 <= r[FILLER_OWED] <= MAX_TALLY for r in filler.values()):
         raise ValueError("sandbox filler records don't fit")
+    if not all(fits(c) for c in countup.values()):
+        raise ValueError("sandbox count-up records don't fit this world's stations")
+    if countup and not sim.cfg.sandbox_countup:
+        raise ValueError("sandbox count-up records in a world without sandbox_countup")
     if filler and not sim.cfg.sandbox_filler:
         raise ValueError("sandbox filler records in a world without sandbox_filler")
     if any(not 0 <= v <= MAX_TALLY for v in done.values()):
@@ -428,3 +503,4 @@ def from_state(sim, state: dict | None) -> None:
     sim.chime_heard = heard
     sim.npc_tasks = own
     sim.filler = filler
+    sim.countup = countup

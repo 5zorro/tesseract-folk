@@ -7,7 +7,7 @@ import numpy as np
 
 from .npc import DAMAGE_CAUSES
 from .compost import COMPOST_COUNTERS
-from .sandbox import SANDBOX_COUNTERS
+from .sandbox import COUNTUP_COUNTERS, SANDBOX_COUNTERS
 from .work import WORK_COUNTERS
 
 # "unknown" covers health set to zero directly (tests, future mechanics).
@@ -23,6 +23,7 @@ COUNTERS = [
     *WORK_COUNTERS,                               # occupations (plan-occupations O1)
     *COMPOST_COUNTERS,                            # compost holes (sim/compost.py)
     *SANDBOX_COUNTERS,                            # sandbox duties (sim/sandbox.py)
+    *COUNTUP_COUNTERS,                            # the sandbox count-up (sim/sandbox.py "The count-up")
 ] + [f"collapse_{c}" for c in CAUSES] + [f"death_{c}" for c in CAUSES]
 
 

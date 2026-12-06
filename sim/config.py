@@ -379,6 +379,12 @@ class Config:
     sandbox_filler: bool = False
     sandbox_filler_wage: float = 0.1
     sandbox_filler_ticks: int = 10
+    # The count-up (relay item O5s step 2c, card O5r's "count-up exact tick"; sim/sandbox.py "The count-up"):
+    # each post holder's own second task, at a task station with a target sandbox_countup_ticks ahead; a press
+    # on the target tick pays sandbox_wage, a press there earlier spoils it, and it expires the tick after the
+    # target. Needs sandbox_per_npc. Off by default; 6 is a starting value (the AI-LLM's), tuned in step 3.
+    sandbox_countup: bool = False
+    sandbox_countup_ticks: int = 6
 
     # --- terrain (docs/plan-sidescroller.md) --------------------------------
     # Walls (relay item T1, 5zorro 2026-12-05; rung 1): a wall cell can't be entered (a move into one

@@ -3519,6 +3519,23 @@ Still open:
       filler ..." in 2D (per-NPC tasks, effort) and 4D (shared tasks, wage 0), in a 1 x 3 area so random brains
       press the filler 13 and 5 times a run (2 x 3 gave 1 and 0). Fingerprints unchanged (predictions.md "item O5s
       step 2b": F1, F2 HIT).
+    - **O5s2c built (2026-12-06, relay leg-20261206-080428):** `sandbox_countup` (`sim/config.py`; `sim/sandbox.py`
+      "The count-up"), off by default. The AI-LLM's choices, beyond the design above: it needs `sandbox_per_npc` (a
+      shared count-up would be spoiled by any of a post's ~15 workers pressing early); each holder has one count-up
+      record (`sim.countup`) beside its countdown, on the same schedule rules (first at the shift's first tick,
+      then `sandbox_gap` after the last ended), alternating stations from station 1, so at a shift's start it and
+      the countdown sit at opposite corners and the two can be open at once (step 3's "which first" measure); its
+      pay goes through the task tally (`sandbox_wage`); one press does one thing, in this order: the count-up on
+      its target, the filler, the countdown, then a count-up spoiled early (so working the countdown on a station
+      the count-up shares never spoils it); `sandbox_countup_ticks` must be shorter than the shift. Its smell is the
+      last sense group (2 + dims): open, ticks to the target (/ `sandbox_countup_ticks`, 0 on the target tick),
+      direction to its station. Counters `sandbox_countup_opened`, `_done`, `_spoiled`, `_expired`, `_unfinished`
+      (opened = the other four + open now; a dead owner's open record counts unfinished when dropped). Tests:
+      `tests/test_sandbox.py` "The count-up" (both engines: pays on the target only, spoils early, expires late,
+      not spoiled by the countdown on its station, senses, the tallies add up, snapshot), `tests/test_engines.py`
+      cases "sandbox count-up ..." in 2D (with the filler and effort) and 4D. Random brains in those cases do
+      0-2 count-ups and spoil 0-1 a run, so the done and spoiled paths rest on the unit tests. Fingerprints
+      unchanged (predictions.md "item O5s step 2c": C1, C2 HIT; C2's first run found a filler sense bug, fixed).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.

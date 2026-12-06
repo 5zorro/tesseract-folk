@@ -45,6 +45,7 @@ LEGACY = {
     "sandbox_chime_cue": 0.0,             # 2026-12-02 (relay item G2b); off by default too
     "sandbox_chime_memory": 0,            # 2026-12-02 (relay item G2b); off by default too
     "sandbox_filler": False,              # 2026-12-06 (relay item O5s step 2b); off by default too
+    "sandbox_countup": False,             # 2026-12-06 (relay item O5s step 2c); off by default too
     "dole_satiation": 1.0,                # 2026-11-26: saved before the gate, the old rule
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06
