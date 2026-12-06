@@ -291,7 +291,7 @@ def tend(sim, npc, posts) -> None:
     on = offset < cfg.shift_length
     reach = at_post(cfg, npc.pos, cell)
     if offset == cfg.shift_length:                # the first tick off shift
-        if cfg.wage > 0 or (cfg.sandbox and cfg.sandbox_wage > 0):   # O5: the bonus pays even at wage 0
+        if cfg.wage > 0 or sandbox.pays(cfg):     # O5: the bonus pays even at wage 0
             if cfg.wage_rule in ("meal", "pack"):
                 extra = sandbox.bonus(sim, npc)          # tasks done (O5); 0 with sandbox off
                 if npc.shift_ticks or extra:

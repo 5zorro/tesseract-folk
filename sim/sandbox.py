@@ -69,6 +69,17 @@ its own task. The per-post records (`sim.tasks`) stay idle in this mode, so scri
 viewer, the gym) see no task. Dead NPCs' records are dropped once a day, as the tallies are. A record is
 not reset if its owner's post changes: posts are never released or swapped today; a rule that moves posts
 must reset it.
+
+**The filler** (`sandbox_filler`, relay item O5s step 2b, card O5r's "always-on filler", the accounting books;
+the AI-LLM's choices, recorded in docs/plan-occupations.md slice O5 "O5s"; off by default): a third station,
+FILLER_STATION, at the area's middle cell (offsets (width - 1) // 2 and (depth - 1) // 2 from the post's
+cell, so the area must be bigger than 2 x 2), open to every post holder whenever its shift is on. A press
+there pays `sandbox_filler_wage` (added to the next wage payment, as a task's pay is) at most once every
+`sandbox_filler_ticks` ticks per NPC; a press during that wait is refused, so pressing on every tick is no
+money pump. Its "needs work" smell is its own group of 2 + dims senses, the last group: ready now (1 or 0),
+the wait left (/ sandbox_filler_ticks; 0 when ready), and the direction to the filler station; all zero off
+shift or without a post. State: `sim.filler` ({NPC id: [the first tick it pays again, presses owed pay]}),
+per NPC in either task mode; dead NPCs' entries are dropped once a day.
 """
 from __future__ import annotations
 
@@ -83,8 +94,12 @@ from .world import wrapped_delta
 # counts as unfinished.
 # sandbox_unfinished: still open when the shift ended, or (per-NPC tasks) when its dead owner's record was
 # dropped (so opened = done + expired + unfinished, plus one for each task open now)
-SANDBOX_COUNTERS = ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_unfinished", "sandbox_refused")
-N_STATIONS = 2
+# sandbox_filler_done: filler presses paid (not tasks: outside the opened = done + ... sum)
+SANDBOX_COUNTERS = ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_unfinished", "sandbox_refused",
+                    "sandbox_filler_done")
+N_STATIONS = 2       # the task stations (the countdown's and the chime's); the filler's is apart
+FILLER_STATION = N_STATIONS
+FILLER_NEXT, FILLER_OWED = range(2)   # a filler record: the first tick a press pays again, presses owed pay
 # A task record (a post's, sim.tasks[post], or an NPC's, sim.npc_tasks[id]) is a list of four whole numbers:
 STATION, OPENED, NEXT, COUNT = range(4)   # open station (-1: none), tick it opened, next opening tick, opened so far
 MAX_TALLY = 10_000   # tasks one NPC may be owed pay for in a loaded snapshot (far above any real shift)
@@ -92,7 +107,7 @@ MAX_TALLY = 10_000   # tasks one NPC may be owed pay for in a loaded snapshot (f
 
 def check_settings(cfg) -> None:
     for name in ("sandbox_width", "sandbox_depth", "sandbox_task_ticks", "sandbox_gap", "sandbox_chime_delay",
-                 "sandbox_chime_memory"):
+                 "sandbox_chime_memory", "sandbox_filler_ticks"):
         v = getattr(cfg, name)
         low = 0 if name in ("sandbox_gap", "sandbox_chime_delay", "sandbox_chime_memory") else 1
         if int(v) != v or v < low:
@@ -101,6 +116,10 @@ def check_settings(cfg) -> None:
         raise ValueError("sandbox_chime needs sandbox")
     if cfg.sandbox_per_npc and not cfg.sandbox:
         raise ValueError("sandbox_per_npc needs sandbox")
+    if cfg.sandbox_filler and not cfg.sandbox:
+        raise ValueError("sandbox_filler needs sandbox")
+    if not (math.isfinite(cfg.sandbox_filler_wage) and cfg.sandbox_filler_wage >= 0):
+        raise ValueError(f"sandbox_filler_wage must be a number >= 0, got {cfg.sandbox_filler_wage!r}")
     if not (math.isfinite(cfg.sandbox_chime_cue) and 0 <= cfg.sandbox_chime_cue <= 1):
         raise ValueError(f"sandbox_chime_cue must be within 0-1, got {cfg.sandbox_chime_cue!r}")
     if (cfg.sandbox_chime_cue or cfg.sandbox_chime_memory) and not cfg.sandbox_chime:
@@ -119,6 +138,8 @@ def check_settings(cfg) -> None:
         raise ValueError("sandbox needs dims >= 2 (the area spans axes 0 and 1)")
     if cfg.sandbox_width * cfg.sandbox_depth < 2:
         raise ValueError("sandbox needs an area of at least 2 cells (two stations)")
+    if cfg.sandbox_filler and cfg.sandbox_width <= 2 and cfg.sandbox_depth <= 2:
+        raise ValueError("sandbox_filler needs an area bigger than 2 x 2 (its middle cell would be a task station)")
     if max(cfg.sandbox_width, cfg.sandbox_depth) > cfg.size // 2:
         raise ValueError("sandbox area is wider than half the world")
     if cfg.wage_rule not in ("meal", "pack"):
@@ -135,7 +156,8 @@ def input_groups(cfg) -> tuple:
     # The chime is tested again with the buffer: this may run before check_settings refuses a buffer
     # without the chime (a Simulation sizes its senses first).
     return tuple(g for g in (2 + cfg.dims, N_STATIONS if cfg.sandbox_chime else 0,
-                             N_STATIONS if cfg.sandbox_chime and cfg.sandbox_chime_memory else 0) if g)
+                             N_STATIONS if cfg.sandbox_chime and cfg.sandbox_chime_memory else 0,
+                             2 + cfg.dims if cfg.sandbox_filler else 0) if g)
 
 
 def inputs(cfg) -> int:
@@ -143,10 +165,19 @@ def inputs(cfg) -> int:
     return sum(input_groups(cfg))
 
 
+def pays(cfg) -> bool:
+    """Whether sandbox work earns anything (a task's or the filler's pay), so a wage payment is due even at wage 0."""
+    return bool(cfg.sandbox) and (cfg.sandbox_wage > 0 or (cfg.sandbox_filler and cfg.sandbox_filler_wage > 0))
+
+
 def station_cell(cfg, post_cell, k: int) -> tuple:
-    """Station k's cell for a post at `post_cell` (0: the post's cell, 1: the far corner)."""
+    """Station k's cell for a post at `post_cell` (0: the post's cell, 1: the far corner,
+    FILLER_STATION: the middle cell)."""
     cell = [int(v) for v in post_cell]
-    if k:
+    if k == FILLER_STATION:
+        cell[0] = (cell[0] + (cfg.sandbox_width - 1) // 2) % cfg.size
+        cell[1] = (cell[1] + (cfg.sandbox_depth - 1) // 2) % cfg.size
+    elif k:
         cell[0] = (cell[0] + cfg.sandbox_width - 1) % cfg.size
         cell[1] = (cell[1] + cfg.sandbox_depth - 1) % cfg.size
     return tuple(cell)
@@ -177,7 +208,7 @@ def step(sim) -> None:
     time is up, then open one if the shift is on and its gap has passed. Off shift no
     task is open, and the next one opens at the shift's first tick."""
     cfg = sim.cfg
-    if sim.tick % cfg.day_length == 0 and (sim.sandbox_done or sim.chime_heard or sim.npc_tasks):
+    if sim.tick % cfg.day_length == 0 and (sim.sandbox_done or sim.chime_heard or sim.npc_tasks or sim.filler):
         # once a day: drop what the dead left (tallies of NPCs that died before being paid, buffers,
         # per-NPC records), so it doesn't pile up; a dead owner's open task counts as unfinished
         alive = {int(n.id) for n in sim.npcs if n.alive}
@@ -188,6 +219,7 @@ def step(sim) -> None:
             if k not in alive and t[STATION] >= 0:
                 sim.stats.count("sandbox_unfinished")
         sim.npc_tasks = {k: v for k, v in sim.npc_tasks.items() if k in alive}
+        sim.filler = {k: v for k, v in sim.filler.items() if k in alive}
     if cfg.sandbox_per_npc:            # each holder's own record, on its post's shift
         for npc in sim.npcs:
             if npc.alive and npc.post >= 0:
@@ -261,13 +293,33 @@ def workable(sim, post: int) -> bool:
     return _workable(sim, _post_task(sim, post))
 
 
+def _on_shift(sim, npc) -> bool:
+    """Whether the NPC's post's shift is on this tick (the NPC holds a post)."""
+    return (sim.tick - sim.posts[int(npc.post)][1]) % sim.cfg.day_length < sim.cfg.shift_length
+
+
+def _filler_ready(sim, npc) -> bool:
+    """Whether a filler press by this post holder would pay now (on shift, its wait over)."""
+    rec = sim.filler.get(int(npc.id))
+    return _on_shift(sim, npc) and (rec is None or sim.tick >= rec[FILLER_NEXT])
+
+
 def act(sim, npc) -> bool:
-    """The sandbox action: work the NPC's open task (its post's, or its own with sandbox_per_npc) from its station."""
-    if sim.cfg.sandbox_effort:          # effort: every press costs, done or refused
-        npc.nutrients[:] = np.maximum(npc.nutrients - sim.cfg.sandbox_effort * sim.cfg.nutrient_decay, 0.0)
+    """The sandbox action: work the NPC's open task (its post's, or its own with sandbox_per_npc) from its
+    station, or with sandbox_filler press the filler from its station."""
+    cfg = sim.cfg
+    if cfg.sandbox_effort:          # effort: every press costs, done or refused
+        npc.nutrients[:] = np.maximum(npc.nutrients - cfg.sandbox_effort * cfg.nutrient_decay, 0.0)
+    pos = tuple(int(v) for v in npc.pos)
+    if (cfg.sandbox_filler and npc.post >= 0 and pos == station_cell(cfg, sim.posts[int(npc.post)][0], FILLER_STATION)
+            and _filler_ready(sim, npc)):
+        rec = sim.filler.setdefault(int(npc.id), [0, 0])
+        rec[FILLER_NEXT] = sim.tick + int(cfg.sandbox_filler_ticks)
+        rec[FILLER_OWED] += 1
+        sim.stats.count("sandbox_filler_done")
+        return True
     t = task_of(sim, npc)
-    if t is None or not _workable(sim, t) or tuple(int(v) for v in npc.pos) != station_cell(
-            sim.cfg, sim.posts[int(npc.post)][0], t[STATION]):
+    if t is None or not _workable(sim, t) or pos != station_cell(cfg, sim.posts[int(npc.post)][0], t[STATION]):
         sim.stats.count("sandbox_refused")
         return False
     t[STATION], t[NEXT] = -1, sim.tick + 1 + sim.cfg.sandbox_gap
@@ -277,11 +329,16 @@ def act(sim, npc) -> bool:
 
 
 def bonus(sim, npc) -> float:
-    """The sandbox wage owed to a worker now (its tasks done since its last payment),
-    cleared: the caller pays it with the wage."""
+    """The sandbox wage owed to a worker now (its tasks done and filler presses since its last
+    payment), cleared: the caller pays it with the wage."""
     if not sim.cfg.sandbox:
         return 0.0
-    return sim.cfg.sandbox_wage * sim.sandbox_done.pop(int(npc.id), 0)
+    owed = sim.cfg.sandbox_wage * sim.sandbox_done.pop(int(npc.id), 0)
+    rec = sim.filler.get(int(npc.id))
+    if rec is not None and rec[FILLER_OWED]:
+        owed += sim.cfg.sandbox_filler_wage * rec[FILLER_OWED]
+        rec[FILLER_OWED] = 0
+    return owed
 
 
 def sense(sim, npc) -> np.ndarray:
@@ -291,6 +348,14 @@ def sense(sim, npc) -> np.ndarray:
     task = 2 + cfg.dims
     if npc.post < 0:                   # no post, no sandbox senses (as the array engine; module docstring)
         return out
+    if cfg.sandbox_filler and _on_shift(sim, npc):   # the filler's group, the last one
+        f = out.size - task
+        rec = sim.filler.get(int(npc.id))
+        wait = max(rec[FILLER_NEXT] - sim.tick, 0) if rec is not None else 0
+        out[f] = 0.0 if wait else 1.0
+        out[f + 1] = wait / cfg.sandbox_filler_ticks
+        cell = station_cell(cfg, sim.posts[int(npc.post)][0], FILLER_STATION)
+        out[f + 2:] = wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
     if cfg.sandbox_chime and cfg.sandbox_chime_memory:   # the NPC's own buffer, whatever became of the task
         heard = sim.chime_heard.get(int(npc.id))
         if heard is not None and 0 <= sim.tick - heard[0] < cfg.sandbox_chime_memory:
@@ -319,6 +384,8 @@ def to_state(sim) -> dict:
         out["heard"] = [[k, int(v[0]), int(v[1])] for k, v in sorted(sim.chime_heard.items())]
     if sim.npc_tasks:                  # only with per-NPC tasks (likewise)
         out["npc_tasks"] = [[k, *(int(v) for v in t)] for k, t in sorted(sim.npc_tasks.items())]
+    if sim.filler:                     # only with the filler (likewise)
+        out["filler"] = [[k, *(int(v) for v in r)] for k, r in sorted(sim.filler.items())]
     return out
 
 
@@ -327,6 +394,7 @@ def from_state(sim, state: dict | None) -> None:
     sim.sandbox_done = {}
     sim.chime_heard = {}
     sim.npc_tasks = {}
+    sim.filler = {}
     if not state:
         return
     try:     # a shared snapshot is untrusted input (docs/SAFETY.md section 4)
@@ -334,6 +402,7 @@ def from_state(sim, state: dict | None) -> None:
         done = {int(k): int(v) for k, v in state.get("done", [])}
         heard = {int(k): (int(when), int(station)) for k, when, station in state.get("heard", [])}
         own = {int(row[0]): [int(v) for v in row[1:]] for row in state.get("npc_tasks", [])}
+        filler = {int(row[0]): [int(v) for v in row[1:]] for row in state.get("filler", [])}
     except (TypeError, ValueError, IndexError, KeyError) as e:
         raise ValueError(f"sandbox state is malformed: {e}") from e
     def fits(t):
@@ -344,6 +413,10 @@ def from_state(sim, state: dict | None) -> None:
         raise ValueError("sandbox per-NPC tasks don't fit this world's stations")
     if own and not sim.cfg.sandbox_per_npc:
         raise ValueError("sandbox per-NPC tasks in a world without sandbox_per_npc")
+    if not all(len(r) == 2 and r[FILLER_NEXT] >= 0 and 0 <= r[FILLER_OWED] <= MAX_TALLY for r in filler.values()):
+        raise ValueError("sandbox filler records don't fit")
+    if filler and not sim.cfg.sandbox_filler:
+        raise ValueError("sandbox filler records in a world without sandbox_filler")
     if any(not 0 <= v <= MAX_TALLY for v in done.values()):
         raise ValueError(f"sandbox tallies must be within 0-{MAX_TALLY}")
     if any(not 0 <= when <= sim.tick or not 0 <= station < N_STATIONS for when, station in heard.values()):
@@ -354,3 +427,4 @@ def from_state(sim, state: dict | None) -> None:
     sim.sandbox_done = done
     sim.chime_heard = heard
     sim.npc_tasks = own
+    sim.filler = filler

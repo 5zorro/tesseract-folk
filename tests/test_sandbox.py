@@ -542,3 +542,111 @@ def test_per_npc_per_post_readers_refuse_and_set_rule_refuses():
         sandbox.chiming(sim, 0)
     with pytest.raises(ValueError, match="can't change mid-run"):
         sim.set_rule("sandbox_per_npc", False)
+
+
+# --- The filler (sandbox_filler, relay item O5s step 2b; plan-occupations slice O5 "O5s") ---------------
+
+def at_filler(engine, **extra):
+    """One worker standing on the filler station (the area's middle cell), filler on."""
+    sim, npc = setup(engine, sandbox_filler=True, sandbox_filler_wage=0.2, sandbox_filler_ticks=3, **extra)
+    npc.pos = sandbox.station_cell(sim.cfg, sim.posts[0][0], sandbox.FILLER_STATION)
+    return sim, npc
+
+
+def test_filler_station_is_the_middle_cell_apart_from_the_task_stations():
+    sim, _ = setup(Simulation, sandbox_filler=True)          # BASE's area is 2 x 3
+    post = sim.posts[0][0]
+    cells = [sandbox.station_cell(sim.cfg, post, k) for k in (0, 1, sandbox.FILLER_STATION)]
+    assert len(set(cells)) == 3
+    assert [(c - p) % sim.cfg.size for c, p in zip(cells[2], post)] == [0, 1]
+    assert sandbox.inputs(sim.cfg) == 2 * (2 + sim.cfg.dims)  # the task's group, then the filler's
+
+
+@pytest.mark.parametrize("bad, match", [(dict(sandbox=False), "sandbox_filler needs sandbox"),
+                                        (dict(sandbox_width=2, sandbox_depth=2), "bigger than 2 x 2"),
+                                        (dict(sandbox_filler_ticks=0), "sandbox_filler_ticks"),
+                                        (dict(sandbox_filler_wage=-0.1), "sandbox_filler_wage")])
+def test_filler_settings(bad, match):
+    with pytest.raises(ValueError, match=match):
+        Simulation(Config(**{**BASE, "sandbox_filler": True, **bad}))
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_filler_pays_at_most_once_per_wait(engine):
+    sim, npc = at_filler(engine)
+    for _ in range(6):                                        # ticks 1-6: pays on 1 and 4, refused between
+        act(sim, npc, "sandbox")
+    assert counted(sim, "sandbox_filler_done") == 2 and counted(sim, "sandbox_refused") == 4
+    assert sim.filler[npc.id] == [7, 2]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_filler_is_closed_off_shift_and_on_other_cells(engine):
+    sim, npc = at_filler(engine)
+    while sim.tick < 16:                                      # shift is ticks 0-14
+        act(sim, npc, "stay")
+    act(sim, npc, "sandbox")
+    assert counted(sim, "sandbox_filler_done") == 0 and counted(sim, "sandbox_refused") == 1
+    sim2, npc2 = setup(engine, sandbox_filler=True)           # on the post's cell, station 0
+    act(sim2, npc2, "stay")                                   # tick 1: a task opens at station 0
+    act(sim2, npc2, "sandbox")                                # on station 0: works the task, not the filler
+    assert counted(sim2, "sandbox_done") == 1 and counted(sim2, "sandbox_filler_done") == 0
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_filler_pay_comes_with_the_wage_and_conserves_mass(engine):
+    sim, npc = at_filler(engine, wage=0.0, sandbox_wage=0.0)  # only the filler pays: the wage is still due
+    total = sim.total_mass()
+    for _ in range(3):
+        act(sim, npc, "sandbox")                              # one paid press (tick 1), two refused
+    while sim.tick < 16:
+        act(sim, npc, "stay")
+    assert sim.filler[npc.id][sandbox.FILLER_OWED] == 0
+    assert float(npc.inventory.sum()) == pytest.approx(0.2, abs=1e-6)
+    assert abs(sim.total_mass() - total) < 1e-9
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_filler_senses(engine):
+    sim, npc = at_filler(engine)
+    act(sim, npc, "stay")
+    s = sandbox.sense(sim, npc)
+    f = 2 + sim.cfg.dims
+    assert s[f] == 1.0 and s[f + 1] == 0.0 and np.all(s[f + 2:] == 0)   # ready, no wait, standing on it
+    act(sim, npc, "sandbox")                                  # paid on tick 2: waits until tick 5
+    s = sandbox.sense(sim, npc)
+    assert s[f] == 0.0 and s[f + 1] == pytest.approx(3 / 3)
+    npc.pos = tuple(sim.posts[0][0])                          # station 0: the filler is one step up axis 1
+    s = sandbox.sense(sim, npc)
+    assert s[f + 3] == pytest.approx(1 / (sim.cfg.size / 2)) and s[f + 2] == 0.0
+    while sim.tick < 16:
+        act(sim, npc, "stay")
+    assert np.all(sandbox.sense(sim, npc)[f:] == 0)            # off shift: dark
+
+
+def test_filler_survives_a_snapshot_and_the_dead_are_dropped(tmp_path):
+    sim = Simulation(Config(**{**BASE, "initial_npcs": 6, "min_population": 4, "seed": 9, "sandbox_filler": True,
+                               "sandbox_per_npc": True}))
+    sim.filler[10_000] = [0, 3]                               # nobody alive has this id
+    sim.filler[int(sim.npcs[0].id)] = [5, 1]
+    save_snapshot(sim, tmp_path / "s")
+    back = load_snapshot(tmp_path / "s")
+    assert back.filler == sim.filler
+    sim.run(45)                                               # past tick 40: the dead's entry is dropped
+    assert 10_000 not in sim.filler
+    with pytest.raises(ValueError, match="without sandbox_filler"):
+        sandbox.from_state(Simulation(Config(**BASE)), sandbox.to_state(back))
+    with pytest.raises(ValueError, match="filler records"):
+        sandbox.from_state(sim, {"tasks": [[-1, 0, 0, 0]], "done": [], "filler": [[1, 0, -1]]})
+
+
+def test_a_sandbox_pool_seeds_a_filler_world():
+    plain = Simulation(Config(**{**BASE, "initial_npcs": 2}))
+    filled = Simulation(Config(**{**BASE, "initial_npcs": 2, "sandbox_filler": True}))
+    assert filled.n_inputs == plain.n_inputs + 2 + plain.cfg.dims
+    from sim.nursery import seed_brains
+    seed_brains(filled, [{"brain": n.brain, "fitness": 0.0, "generation": 0} for n in plain.npcs])
+    added = 2 + plain.cfg.dims
+    brain = filled.npcs[0].brain
+    assert np.all(brain.w1[:, -added:] == 0)                  # the filler senses come in at zero weight
+    assert np.array_equal(brain.w1[:, :-added], plain.npcs[0].brain.w1)

@@ -153,6 +153,15 @@ CASES = {
                                             day_length=30, shift_length=12, sandbox=True, sandbox_width=2,
                                             sandbox_depth=2, sandbox_task_ticks=5, sandbox_gap=0,
                                             sandbox_wage=0.4, sandbox_per_npc=True),
+    "sandbox filler with per-NPC tasks and effort (O5s step 2b), 2d": dict(
+        n_posts=2, workers_per_post=0, wage_rule="pack", wage=1.5, eat_pack_action=True, meal_breaks=3,
+        day_length=40, shift_length=20, sandbox=True, sandbox_task_ticks=4, sandbox_gap=1, sandbox_wage=0.5,
+        sandbox_per_npc=True, sandbox_filler=True, sandbox_filler_wage=0.2, sandbox_filler_ticks=3,
+        sandbox_effort=1.0, reaction_queue=2, sandbox_width=1, sandbox_depth=3),   # 1 x 3: ~13 filler presses a run
+    "sandbox filler, shared tasks (O5s step 2b), 4d": dict(
+        dims=4, size=6, food_growth_rate=0.005, old_age=120, n_posts=1, workers_per_post=0, wage_rule="meal",
+        wage=0.0, meal_breaks=2, day_length=30, shift_length=12, sandbox=True, sandbox_width=1, sandbox_depth=3,
+        sandbox_task_ticks=5, sandbox_gap=0, sandbox_wage=0.4, sandbox_filler=True, sandbox_filler_ticks=2),  # ~5 a run
     "walls, border (T1)": dict(walls="border"),
     "walls, rooms, 4d, diffusion, mate sense": dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms",
                                                      poop_diffusion=0.4, soil_diffusion=0.2, mate_sense=True),
@@ -178,6 +187,7 @@ def snapshot(sim) -> dict:
         "holes": dict(sim.holes),
         "tasks": [list(t) for t in sim.tasks], "sandbox_done": dict(sim.sandbox_done),
         "chime_heard": dict(sim.chime_heard), "npc_tasks": {k: list(t) for k, t in sim.npc_tasks.items()},
+        "filler": {k: list(r) for k, r in sim.filler.items()},
     }
 
 

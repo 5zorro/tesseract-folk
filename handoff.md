@@ -70,7 +70,8 @@ of ticks) whose own moves bump walls less (44% on rooms), and the posts' scripte
 (`docs/plan-sidescroller.md` rung 1 "E1", "Why"; Shelf cards E1-a, E1-b). G3 done: costly presses didn't make
 the scripted chime worth following (gym lift ~0; `docs/plan-memory-reaction.md` MR3 "G3"; card G3-a). O5s step 1
 built (d0b0f6a): `sandbox_per_npc`, per-NPC tasks in both engines, off by default; the gym, the viewer and
-`g2_jobs_source.py` still read the per-post tasks only (`gotchas.md`). Next: O5s2b, the filler
+`g2_jobs_source.py` still read the per-post tasks only (`gotchas.md`). O5s step 2b built (2026-12-06):
+`sandbox_filler`, the always-on filler station, both engines, off by default. Next: O5s2c, the count-up
 (`docs/plan-occupations.md` slice O5 "O5s").
 **Relay, 2026-12-06 (leg-20261205-231204):** V3 done (the viewer pans: right-drag, C/Home or the recenter
 button; 94328e0). L1 done: `docs/licence-exception.md`, a draft section 7 permission for closed games, not in

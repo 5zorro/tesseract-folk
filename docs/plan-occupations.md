@@ -3505,6 +3505,20 @@ Still open:
       unfinished when its record is dropped, so opened = done + expired + unfinished + open still holds; direct
       tests for the per-NPC chime, a record made mid-shift and the dead owner. The scripts that read `sim.tasks`
       are open items (`gotchas.md`).
+    - **O5s2b built (2026-12-06, relay leg-20261206-080428):** `sandbox_filler` (`sim/config.py`; `sim/sandbox.py`
+      "The filler"), off by default, works with shared or per-NPC tasks. The AI-LLM's choices, beyond the design
+      above: the filler station is the middle cell at offsets ((width - 1) // 2, (depth - 1) // 2), so an area of
+      2 x 2 or less is refused (its middle would be a task station; today's 2 x 3 gives offsets (0, 1)); a press
+      during the wait is refused (counted `sandbox_refused`, and with `sandbox_effort` it still costs), a paid one
+      counts `sandbox_filler_done`; its smell is the last sense group, 2 + dims: ready now, the wait left
+      (/ `sandbox_filler_ticks`, standing in for the countdown's "time left", which a filler doesn't have), and the
+      direction to its station, all dark off shift. Its pay joins the task pay in `sandbox.bonus`, so a payment is
+      due at wage 0 when only the filler pays (`sandbox.pays`). Tests: `tests/test_sandbox.py` "The filler" (the
+      station, settings, at most one pay per wait, closed off shift, pay with the wage and mass conserved, senses,
+      snapshot and the dead dropped, a sandbox pool seeds a filler world), `tests/test_engines.py` cases "sandbox
+      filler ..." in 2D (per-NPC tasks, effort) and 4D (shared tasks, wage 0), in a 1 x 3 area so random brains
+      press the filler 13 and 5 times a run (2 x 3 gave 1 and 0). Fingerprints unchanged (predictions.md "item O5s
+      step 2b": F1, F2 HIT).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
