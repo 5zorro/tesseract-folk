@@ -971,8 +971,10 @@ choices: done presses cost too (effort is the act, not the miss), and the cost s
   steadily with effort; jobs hold to 0.5 and then fall: **a threshold between 0.5 and 1.0**. Effort 0.5 keeps
   jobs within ~0.04 of 0.25 with ~27% fewer presses. One round alone is a noisy reading (0.25's round 5
   dropped to 0.28 after 0.51-0.56): predictions "smaller effort" A MISS on a single round, ordered on the
-  mean; B (0.5 stays >= 0.25 every round) HIT. Pools: `snapshots/g2a-effort{025,05}-from-best-2d` (not
-  exported). Next, if chosen: the chime arms from the effort 0.5 pool, or a press check on it.
+  mean; B (0.5 stays >= 0.25 every round) HIT. Pools: `snapshots/g2a-effort{025,05}-from-best-2d`. 0.5's
+  final raced pool was exported on 2026-12-05 for the viewer (`view-2d.bat`, problem case 5) to
+  `snapshots/g2a-effort05-best-2d`, with `o2_race_loop.py --report-only --csv runs/relay-G2/best-effort05-2d.json
+  --out snapshots/g2a-effort05-from-best-2d --export brains snapshots/g2a-effort05-best-2d` (0.25 not exported). Next, if chosen: the chime arms from the effort 0.5 pool, or a press check on it.
 
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
