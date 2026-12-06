@@ -977,6 +977,27 @@ choices: done presses cost too (effort is the act, not the miss), and the cost s
   --out snapshots/g2a-effort05-from-best-2d --export brains snapshots/g2a-effort05-best-2d` (0.25 not exported). **Next (5zorro, Shelf card G2-a,
   2026-12-05):** the scripted chime (G2b's buffer arm) from the effort 0.5 pool, relay item G3.
 
+**G3: the scripted chime where guessing costs (relay item G3, 2026-12-06, leg-20261206-040418).** G2b's
+buffer arm already was this script (a per-NPC chime buffer read as a sense, `sandbox_chime_memory = 12`), run
+while presses were free. G3 reran it with presses costing: G2b's buffer loop (same chime world, cue schedule 1,
+0.5, 0.25, 0, 0, 0, hunger x0.3 -> x0.6, mutations 120 -> 30, 6 rounds) started from the effort-0.5 pool
+(`snapshots/g2a-effort05-best-2d`) with `sandbox_effort=0.5` added; the final raced pool
+(`snapshots/g3-buffer-best-2d`) in the G1 gym as G2b's, with `sandbox_effort=0.5` in the gym's world too so it
+matches training (the AI-LLM's choice). Commands: `runs/relay-G3/commands.txt`; 2 h at `--jobs 14` alone.
+- **No chime skill.** Gym lift (as trained minus deaf) at delays 1 / 2 / 4 / 8: -0.005 / -0.002 / -0.003 /
+  +0.007 (G2b's buffer: -0.002 / -0.004 / -0.003 / -0.003); 1 of 20 versions above 2 se at delay 2, about
+  chance; hits 0.164 vs wrongs 0.158 per worker-event at delay 2 (`runs/relay-G3/gym-buffer-2d.log`).
+- Jobs held while the cue faded and fell at the end: raced kept pool's tasks done / opened, rounds 0-5, 0.42 /
+  0.39 / 0.39 / 0.36 / 0.31 / 0.19 (halls 0.41 -> 0.14, unraced control 0.30 -> 0.20;
+  `runs/relay-G3/g3-buffer-2d.log`).
+- Predictions (the private log, "item G3"): no lift at delay 2 HIT; jobs share >= 0.20 on the mean of rounds
+  1-5 HIT (0.33).
+- Reading (model, untested): a press cost alone doesn't make the chime worth following. Two causes remain on
+  the table: about 15 workers share each post's one task (card O5r, measured), so following the chime pays one
+  worker in about 15; and with the cue gone the buffer names the station but not its direction. Per-NPC tasks
+  (relay item O5s, step 1; plan-occupations slice O5 "O5s") remove the first; the chime in that world is the
+  next test the relay proposes (Shelf card G3-a).
+
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).
 2. ~~Keep today's 2 recurrent units?~~ MR0 (2026-11-10): keep; ablating
