@@ -110,10 +110,24 @@ not before (except the sight card, which rung 1 needs now).
     were 3.58 per 1,000 ticks with the border at x0.2, vs 0.02 without, and 3.66 after 6 rounds
     at x0.35 (`o2_race_loop.py --report-only --csv runs/relay-E1/e1-{border,none}-2d.json`).
   - Predictions: blocked moves -25% MISS, collapses -25% MISS, the control HIT; crowding alone and
-    "the excess is newborns" both measured false (the private predictions log, "item E1"). Untested
-    candidates: selection under the border favoured breeding, or a hall fitted at x0.2-0.35 with a
-    border doesn't carry to x0.6. Brains still have no sense of a wall ahead, only `moved` = 0
-    after a bump (card H1-c).
+    "the excess is newborns" both measured false (the private predictions log, "item E1").
+  - **Why (measured 2026-12-06, relay leg-20261206-040418): the border bred breeders, not
+    wall-avoiders.** In the same no-walls x0.6 world, the border run's founders choose "mate" on
+    282 of every 1,000 ticks (se 21), against 24 (3) for the no-walls run and 14 (1) for Z3's
+    hall, and have 3.75 children per 1,000 ticks against 1.13 and 0.57
+    (`runs/relay-E1/proxy/effort-x06.json`). Per 1,000 moves acted on, they walk into a wall as
+    often as untrained brains: rooms 405 (10) vs 385 (5) vs 394 (6); border 309 vs 318 vs 314
+    (`runs/relay-E1/proxy/moves-x06.json`). So the "fewer blocked moves" above is fewer moves,
+    and the extra collapses are the mating time's cost. The border arm's training worlds made
+    1.3x the NPCs of the no-walls arm's at round 1 and 2.0-2.9x at rounds 2-5 (its nursery
+    snapshots): selected, not only the world. The AI-LLM's reading (model, from a proxy search:
+    life-history theory, where deaths an animal can't avoid select for earlier, more breeding):
+    a wall adds collapses the brains can't see coming (no passability sense, only `moved` = 0
+    after a bump: card H1-c), births decide which lineages fill a nursery, and the hall's merit
+    ignores births, so breeding is the cheapest way to win. Measuring stick from here on: wall
+    skill is blocked moves per move acted on, not per NPC-tick. The probes are kept beside their
+    results (`runs/relay-E1/proxy/`). What next (breeding taken out of training, a wall sense
+    first, or a pause until sight and memory exist) is 5zorro's call.
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),

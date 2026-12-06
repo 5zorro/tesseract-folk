@@ -65,6 +65,9 @@ Milestones: `docs/ROADMAP.md`. Rules for working in the code: `AGENT_CONVENTIONS
     every food, and foraging is trivial (`gotchas.md`).
 
 ## Where to pick up
+**Relay, 2026-12-06 (leg-20261206-040418):** E1 done: the border bred breeders, not wall-avoiders (its
+brains pick "mate" on 28% of ticks and bump walls per move as often as untrained brains; `docs/plan-sidescroller.md`
+rung 1 "E1", "Why"); what next is a Shelf card (E1-a). G3 and O5s follow.
 **Relay, 2026-12-06 (leg-20261205-231204):** V3 done (the viewer pans: right-drag, C/Home or the recenter
 button; 94328e0). L1 done: `docs/licence-exception.md`, a draft section 7 permission for closed games, not in
 effect (950d387). E1 measured (ffc13c7): border-trained brains make 7.5-12.6% fewer blocked moves but collapse
