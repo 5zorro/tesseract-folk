@@ -248,3 +248,33 @@ def test_measured_rate_comes_from_wall_time():
 def test_bad_speed_is_refused():
     with pytest.raises(SystemExit, match="--speed"):
         view.main(["--world", "plain", "--frames", "1", "--speed", "0"])
+
+
+def test_legend_names_only_what_the_world_has_and_draws(tmp_path):
+    """The legend's swatches come from the map's own drawing code (ground_rgb, mark_*), and
+    it lists only what this world can show."""
+    labels = lambda sim: " | ".join(lab for _h, items in view.legend_sections(sim) for _s, lab in items)  # noqa: E731
+    plain = Simulation(Config(dims=2, seed=1))
+    assert "food type 0" in labels(plain) and "station" not in labels(plain) and "post" not in labels(plain)
+    assert "wall" not in labels(plain)
+    walled = Simulation(Config(dims=2, seed=1, walls="rooms"))
+    assert "wall" in labels(walled)
+    sim, _rec = view.main(["--world", "sandbox", "--pool", str(pool(tmp_path, 2)), "--founders", "6", "--frames", "1"])
+    for word in ("station", "task open", "post, shift on", "tried sandbox", "on shift", "sandbox area"):
+        assert word in labels(sim)
+    four = Simulation(Config(dims=4, size=8, seed=1))
+    assert "off the followed plane" in labels(four)
+    import pygame
+    pygame.init()
+    screen = pygame.Surface((400, 720))
+    sections = view.legend_sections(sim)
+    view.draw_legend(screen, pygame.font.Font(None, 17), sections, 0, 720 - view.legend_height(sections), 400)
+    pygame.quit()
+
+
+def test_ground_colours_match_the_legend():
+    red, green, blue = (view.ground_rgb([np.array(float(i == t)) for i in range(3)], np.array(0.0), np.array(0.0))
+                        for t in range(3))
+    assert red.argmax() == 0 and green.argmax() == 1 and blue.argmax() == 2
+    empty = view.ground_rgb([np.array(0.0)] * 3, np.array(0.0), np.array(0.0))
+    assert tuple(empty) == (12, 12, 12)

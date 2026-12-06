@@ -37,6 +37,7 @@ Controls:
     A       toggle player AFK (aging pauses while AFK)
     F       turn the clock: fast-forward 500 ticks with aging on
     S       reveal / hide the deity's secrets (gold rings)
+    L       show / hide the legend (bottom of the right-hand panel; hide it to see every sense row)
     hover   the right-hand panel shows the tile under the mouse: what is stored there (soil, each
             food type, poop, stink, scent; shrine, post, outhouse, sandbox, station, hole, NPCs)
             and every sense an NPC standing there would feel, by sense group, from the sim's own
@@ -49,7 +50,8 @@ Controls:
             in 30 is on the plane)
     ESC     drop the selection, or quit if nothing is selected
 
-Drawn (the legend is in the panel): food as red/green/blue (types 0/1/2), poop as brown, stink as
+Drawn (the legend at the bottom of the right-hand panel draws each one, with only what this
+world has; the colours and marks come from the same code that draws the map): food as red/green/blue (types 0/1/2), poop as brown, stink as
 a haze, walls (Config.walls) as grey; shrines as white crosses; posts as white squares (filled while on shift); the sandbox area
 as a tint, its two stations as diamonds, an open task as an orange diamond with a bar for its time
 left; compost holes as dark rings. NPC colours by state, first match wins:
@@ -243,19 +245,30 @@ class Slice:
 
 
 # ------------------------------------------------------------------ drawing
+def ground_rgb(food, poop, stink, wall=None) -> np.ndarray:
+    """Tile colours, 0-255 RGB, from fractions (arrays of one shape): food types 0/1/2 as red,
+    green and blue (1 = food_capacity, so brighter is fuller and mixes blend: 0 + 1 is yellow),
+    then poop (brown, 1 = food_capacity), stink (a brown haze, 1 = twice stink_threshold) and
+    walls (grey) mixed over. The map (draw_ground) and the legend both use it."""
+    rgb = np.zeros(np.shape(poop) + (3,))
+    for t in range(min(3, len(food))):
+        rgb[..., t] = food[t]
+    poop = np.clip(poop, 0, 1)[..., None]
+    rgb = rgb * (1 - 0.7 * poop) + np.array([0.55, 0.35, 0.1]) * 0.7 * poop
+    stink = np.clip(stink, 0, 1)[..., None]
+    rgb = rgb * (1 - 0.4 * stink) + np.array([0.45, 0.3, 0.1]) * 0.4 * stink
+    if wall is not None:                       # projection: the share of the hidden cells that are wall
+        wall = np.asarray(wall, float)[..., None]
+        rgb = rgb * (1 - wall) + np.array([0.6, 0.6, 0.62]) * wall
+    return (np.clip(rgb, 0, 1) * 200 + 12).astype(np.uint8)
+
+
 def draw_ground(screen, sim, view: Slice, cell: int) -> None:
     cfg, w = sim.cfg, sim.world
-    rgb = np.zeros((cfg.size, cfg.size, 3))
-    for t in range(min(3, cfg.n_food_types)):
-        rgb[..., t] = view.flat(w.food[t]) / cfg.food_capacity
-    poop = np.clip(view.flat(w.poop) / max(cfg.food_capacity, 1e-9), 0, 1)[..., None]
-    rgb = rgb * (1 - 0.7 * poop) + np.array([0.55, 0.35, 0.1]) * 0.7 * poop
-    stink = np.clip(view.flat(w.stink) / (2 * cfg.stink_threshold), 0, 1)[..., None]
-    rgb = rgb * (1 - 0.4 * stink) + np.array([0.45, 0.3, 0.1]) * 0.4 * stink
-    if w.wall is not None:                     # walls grey (projection: the share of the hidden cells that are wall)
-        wall = view.flat(w.wall.astype(float))[..., None]
-        rgb = rgb * (1 - wall) + np.array([0.6, 0.6, 0.62]) * wall
-    img = (np.clip(rgb, 0, 1) * 200 + 12).astype(np.uint8)
+    food = [view.flat(w.food[t]) / cfg.food_capacity for t in range(min(3, cfg.n_food_types))]
+    img = ground_rgb(food, view.flat(w.poop) / max(cfg.food_capacity, 1e-9),
+                     view.flat(w.stink) / (2 * cfg.stink_threshold),
+                     None if w.wall is None else view.flat(w.wall.astype(float)))
     surf = pygame.surfarray.make_surface(img)
     screen.blit(pygame.transform.scale(surf, (cfg.size * cell, cfg.size * cell)), (0, 0))
 
@@ -265,13 +278,59 @@ def centre(view: Slice, pos, cell: int) -> tuple[int, int]:
     return x * cell + cell // 2, y * cell + cell // 2
 
 
+# The marks, each drawn by one function that the map and the legend share.
+SANDBOX_TINT = (255, 230, 120, 45)
+OPEN_TASK, STATION = (255, 140, 0), (200, 200, 120)
+
+
+def mark_shrine(screen, c, r) -> None:
+    cx, cy = c
+    pygame.draw.line(screen, (255, 255, 255), (cx - r, cy), (cx + r, cy), 2)
+    pygame.draw.line(screen, (255, 255, 255), (cx, cy - r), (cx, cy + r), 2)
+
+
+def mark_post(screen, rect, on: bool) -> None:
+    """A post: a white square, filled while its shift is on."""
+    pygame.draw.rect(screen, (255, 255, 255), rect, 0 if on else 2)
+
+
+def mark_tint(screen, rect) -> None:
+    """The sandbox area's tint over one cell."""
+    tint = pygame.Surface(rect.size, pygame.SRCALPHA)
+    tint.fill(SANDBOX_TINT)
+    screen.blit(tint, rect.topleft)
+
+
+def mark_station(screen, c, r, open_here: bool, left: float = 1.0) -> None:
+    """A sandbox station: a diamond, filled orange with a bar for the time left while its task is open."""
+    cx, cy = c
+    pts = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
+    pygame.draw.polygon(screen, OPEN_TASK if open_here else STATION, pts, 0 if open_here else 1)
+    if open_here:
+        pygame.draw.rect(screen, OPEN_TASK, (cx - r, cy + r + 2, int(2 * r * max(left, 0)), 3))
+
+
+def mark_hole(screen, c, r) -> None:
+    pygame.draw.circle(screen, (20, 14, 8), c, r, 2)
+
+
+def mark_secret(screen, c, r) -> None:
+    pygame.draw.circle(screen, (255, 215, 0), c, r, 1)
+
+
+def mark_npc(screen, c, radius, rgb, elder: bool = False, selected_r: int | None = None) -> None:
+    """An NPC: a dot in its state's colour, a grey rim if it is an elder, a white ring if selected."""
+    pygame.draw.circle(screen, rgb, c, radius)
+    if elder:
+        pygame.draw.circle(screen, (150, 150, 150), c, radius, 2)
+    if selected_r is not None:
+        pygame.draw.circle(screen, (255, 255, 255), c, selected_r, 2)
+
+
 def draw_shrines(screen, sim, view: Slice, cell: int) -> None:
     for s in sim.world.shrines:
         if view.shown(s):
-            cx, cy = centre(view, s, cell)
-            r = cell // 3
-            pygame.draw.line(screen, (255, 255, 255), (cx - r, cy), (cx + r, cy), 2)
-            pygame.draw.line(screen, (255, 255, 255), (cx, cy - r), (cx, cy + r), 2)
+            mark_shrine(screen, centre(view, s, cell), cell // 3)
 
 
 def draw_work(screen, font, sim, view: Slice, cell: int) -> None:
@@ -282,14 +341,12 @@ def draw_work(screen, font, sim, view: Slice, cell: int) -> None:
             held = post if view.project else view.fixed    # projection: the area at the post's own plane
             grid = np.stack(np.meshgrid(*[np.arange(cfg.size) if d in view.axes else np.array([held[d]])
                                           for d in range(cfg.dims)], indexing="ij"), axis=-1).reshape(-1, cfg.dims)
-            tint = pygame.Surface((cell, cell), pygame.SRCALPHA)
-            tint.fill((255, 230, 120, 45))
             for c in grid[sandbox.in_area(cfg, grid, post)]:
                 x, y = view.plane(c)
-                screen.blit(tint, (x * cell, y * cell))
+                mark_tint(screen, pygame.Rect(x * cell, y * cell, cell, cell))
         if view.shown(post):
             x, y = view.plane(post)
-            pygame.draw.rect(screen, (255, 255, 255), (x * cell + 2, y * cell + 2, cell - 4, cell - 4), 0 if on else 2)
+            mark_post(screen, (x * cell + 2, y * cell + 2, cell - 4, cell - 4), on)
             screen.blit(font.render(f"P{k}", True, (255, 255, 255)), (x * cell + cell, y * cell - 4))
         if not cfg.sandbox:
             continue
@@ -298,32 +355,32 @@ def draw_work(screen, font, sim, view: Slice, cell: int) -> None:
             st = sandbox.station_cell(cfg, post, s)
             if not view.shown(st):
                 continue
-            cx, cy = centre(view, st, cell)
-            r = cell // 2 - 1
-            pts = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
             open_here = task[sandbox.STATION] == s
-            pygame.draw.polygon(screen, (255, 140, 0) if open_here else (200, 200, 120), pts, 0 if open_here else 1)
-            if open_here:
-                left = 1 - (sim.tick - task[sandbox.OPENED]) / cfg.sandbox_task_ticks
-                pygame.draw.rect(screen, (255, 140, 0), (cx - r, cy + r + 2, int(2 * r * max(left, 0)), 3))
+            left = 1 - (sim.tick - task[sandbox.OPENED]) / cfg.sandbox_task_ticks if open_here else 1.0
+            mark_station(screen, centre(view, st, cell), cell // 2 - 1, open_here, left)
 
 
 def draw_holes(screen, sim, view: Slice, cell: int) -> None:
     for c in sim.holes:
         if view.shown(c):
-            pygame.draw.circle(screen, (20, 14, 8), centre(view, c, cell), cell // 3, 2)
+            mark_hole(screen, centre(view, c, cell), cell // 3)
 
 
 def draw_secrets(screen, sim, view: Slice, cell: int) -> None:
     for secret in sim.deity.secrets.values():
         if view.shown(secret.pos):
-            pygame.draw.circle(screen, (255, 215, 0), centre(view, secret.pos, cell), cell // 3, 1)
+            mark_secret(screen, centre(view, secret.pos, cell), cell // 3)
 
 
 def colour(rec: Recorder, npc, state: str) -> tuple:
     if state != "foraging":
         return COLOURS[state]
-    h = max(0.0, min(1.0, npc.health))
+    return forage_colour(npc.health)
+
+
+def forage_colour(health: float) -> tuple:
+    """A foraging NPC's colour: green when healthy, blue when hurt."""
+    h = max(0.0, min(1.0, health))
     return 40, int(120 + 120 * h), int(255 - 120 * h)
 
 
@@ -339,11 +396,8 @@ def draw_npcs(screen, font, sim, rec: Recorder, view: Slice, cell: int, selected
             pygame.draw.circle(screen, tuple(v // 3 for v in colour(rec, n, state)), c, max(cell // 5, 2))
             continue
         radius = max(cell // 3, 3) if off == 0 else max(cell // 5, 3)   # projection: off-plane smaller
-        pygame.draw.circle(screen, colour(rec, n, state), c, radius)
-        if n.age >= cfg.old_age:
-            pygame.draw.circle(screen, (150, 150, 150), c, radius, 2)
-        if n.id == selected:
-            pygame.draw.circle(screen, (255, 255, 255), c, cell // 2 + 2, 2)
+        mark_npc(screen, c, radius, colour(rec, n, state), n.age >= cfg.old_age,
+                 cell // 2 + 2 if n.id == selected else None)
     for (x, y), count in stacked.items():
         if count > 1:
             screen.blit(font.render(str(count), True, (255, 255, 255)), (x * cell + 2, y * cell + 1))
@@ -367,7 +421,6 @@ def panel_lines(sim, rec: Recorder, view: Slice, selected, npcs, states) -> list
     lines.append(("", white))
     for k, c in COLOURS.items():
         lines.append((f"  {k:<13} {counts[k]:>4}", c))
-    lines.append(("  (foraging: green = healthy, blue = hurt)", dim))
     lines.append((f"collapses since tick {sim.tick - sim.tick % sim.stats.log_every}: "
                   f"{sim.stats.window.get('collapses', 0)}", dim))
     for k, (_post, start) in enumerate(sim.posts):
@@ -402,12 +455,99 @@ def panel_lines(sim, rec: Recorder, view: Slice, selected, npcs, states) -> list
     return lines
 
 
+# ------------------------------------------------------------------ legend
+LEGEND_ROW = 16       # pixels per legend row
+
+
+def legend_sections(sim) -> list[tuple[str, list]]:
+    """The legend: (heading, [(swatch, label)]) with only what this world can show. A swatch
+    draws itself into a small rect with the same functions as the map (ground_rgb, mark_*)."""
+    cfg, w = sim.cfg, sim.world
+    n_food = min(3, cfg.n_food_types)
+
+    def tile(food=(0, 0, 0), poop=0.0, stink=0.0, wall=None, tint=False):
+        rgb = tuple(int(v) for v in ground_rgb(list(food)[:n_food], np.array(poop), np.array(stink), wall))
+        def swatch(screen, r):
+            screen.fill(rgb, r)
+            if tint:
+                mark_tint(screen, r)
+        return swatch
+
+    def at_centre(fn, *args):
+        return lambda screen, r: fn(screen, r.center, *args)
+
+    tiles = [(tile(tuple(float(i == t) for i in range(3))), f"food type {t} ({'red green blue'.split()[t]})")
+             for t in range(n_food)]
+    if n_food >= 2:
+        tiles.append((tile((1, 1, 0)), "food types 0 + 1 (mixes blend)"))
+    tiles.append((tile((0.3, 0, 0)), "dim = little food (1 = full)"))
+    tiles.append((tile(), "no food"))
+    tiles.append((tile(poop=1.0), "poop"))
+    tiles.append((tile(stink=1.0), "stink (brown haze)"))
+    if w.wall is not None:
+        tiles.append((tile(wall=1.0), "wall (can't be entered)"))
+    if cfg.sandbox:
+        tiles.append((tile(tint=True), "sandbox area (tint)"))
+
+    marks = [(at_centre(mark_shrine, 5), "shrine")]
+    if sim.posts:
+        marks.append((lambda s, r: mark_post(s, r.inflate(-2, -2), False), "post, shift off"))
+        marks.append((lambda s, r: mark_post(s, r.inflate(-2, -2), True), "post, shift on"))
+    if cfg.sandbox:
+        marks.append((at_centre(mark_station, 6, False), "station, no task"))
+        marks.append((lambda s, r: mark_station(s, (r.centerx, r.centery - 2), 5, True, 0.6),
+                      "task open (bar = time left)"))
+    if cfg.compost_holes:
+        marks.append((lambda s, r: (s.fill((60, 40, 20), r), mark_hole(s, r.center, 5)), "compost hole"))
+    marks.append((at_centre(mark_secret, 5), "secret (S shows)"))
+
+    npcs = [(at_centre(mark_npc, 5, COLOURS["collapsed"]), f"collapsed (last {COLLAPSE_SHOW} ticks)")]
+    if cfg.sandbox:
+        npcs.append((at_centre(mark_npc, 5, COLOURS["tried sandbox"]), "tried sandbox"))
+    if sim.posts:
+        npcs.append((at_centre(mark_npc, 5, COLOURS["on shift"]), "on shift (may be away)"))
+    npcs += [(at_centre(mark_npc, 5, forage_colour(1.0)), "foraging, healthy"),
+             (at_centre(mark_npc, 5, forage_colour(0.0)), "foraging, hurt"),
+             (at_centre(mark_npc, 5, forage_colour(1.0), True), "elder (grey rim)"),
+             (lambda s, r: mark_npc(s, r.center, 4, forage_colour(1.0), False, 7), "selected (click)")]
+    if cfg.dims > 2:
+        npcs.append((at_centre(mark_npc, 3, forage_colour(1.0)), "smaller: off the followed plane"))
+    return [("map tiles   (L hides this legend)", tiles), ("marks", marks), ("NPCs (first match wins)", npcs)]
+
+
+def legend_rows(sections) -> list[tuple]:
+    """The legend as rows, (None, heading) or (swatch, label), in reading order."""
+    rows = []
+    for heading, items in sections:
+        rows.append((None, heading))
+        rows += items
+    return rows
+
+
+def legend_height(sections) -> int:
+    return 10 + LEGEND_ROW * ((len(legend_rows(sections)) + 1) // 2)
+
+
+def draw_legend(screen, font, sections, x: int, top: int, width: int) -> None:
+    """The legend in two columns, filled top to bottom then left to right."""
+    rows = legend_rows(sections)
+    per_col, col_w = (len(rows) + 1) // 2, width // 2
+    pygame.draw.line(screen, (60, 60, 72), (x, top + 2), (x + width - 10, top + 2))
+    for i, (swatch, label) in enumerate(rows):
+        cx, cy = x + (i // per_col) * col_w, top + 8 + (i % per_col) * LEGEND_ROW
+        if swatch is None:
+            screen.blit(font.render(label, True, (150, 150, 160)), (cx, cy))
+            continue
+        swatch(screen, pygame.Rect(cx + 2, cy, 14, 14))
+        screen.blit(font.render(label, True, (220, 220, 220)), (cx + 22, cy + 1))
+
+
 def lender(npcs, selected):
     """The NPC whose own state the hover's senses borrow: the selected one, else the first."""
     return next((n for n in npcs if n.id == selected), npcs[0] if npcs else None)
 
 
-def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, small=None) -> None:
+def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, small=None, legend=True) -> None:
     npcs = sim.npcs                                # one read per frame (each read builds views)
     states = [rec.state(n) for n in npcs]
     screen.fill((10, 10, 14))
@@ -431,12 +571,16 @@ def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, 
             hx, hy = view.plane(hover)
             pygame.draw.rect(screen, (255, 255, 255), (hx * cell, hy * cell, cell, cell), 1)
         x += PANEL
-        rows = (screen.get_height() - 8) // 15
+        sections = legend_sections(sim) if legend else []
+        bottom = screen.get_height() - (legend_height(sections) if legend else 0)
+        rows = (bottom - 8) // 15
         lines = hover_lines(sim, view, hover, lender(npcs, selected))
         if len(lines) > rows:
             lines = lines[:rows - 1] + [(f"... {len(lines) - rows + 1} more rows", (150, 150, 160))]
         for i, (text, c) in enumerate(lines):
             screen.blit(small.render(text, True, c), (x, 8 + 15 * i))
+        if legend:
+            draw_legend(screen, small, sections, x, bottom, HOVER)
 
 
 def pick(sim, view: Slice, cell: int, mouse) -> int | None:
@@ -753,7 +897,7 @@ def main(argv=None) -> tuple:
         font = pygame.font.Font(None, 20)
         small = pygame.font.Font(None, 17)
         clock = pygame.time.Clock()
-        tc, frames, secrets = TimeControl(a.speed), 0, False
+        tc, frames, secrets, legend = TimeControl(a.speed), 0, False, True
         running = True
         while running:
             for event in pygame.event.get():
@@ -781,6 +925,8 @@ def main(argv=None) -> tuple:
                         rec.after_tick(flash=False)
                     elif event.key == pygame.K_s:
                         secrets = not secrets
+                    elif event.key == pygame.K_l:
+                        legend = not legend
                     elif event.key == pygame.K_TAB:
                         view.next_pair()
                     elif event.key == pygame.K_p and cfg.dims > 2:
@@ -801,7 +947,7 @@ def main(argv=None) -> tuple:
                     view.fixed = [int(v) for v in followed.pos]
             mouse = pinned if pinned is not None else pygame.mouse.get_pos()
             draw(screen, font, sim, rec, view, cell, selected, tc, secrets,
-                 hover_cell(sim, view, cell, mouse), small)
+                 hover_cell(sim, view, cell, mouse), small, legend)
             pygame.display.flip()
             clock.tick(FPS)
             frames += 1
