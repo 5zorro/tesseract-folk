@@ -198,6 +198,8 @@ When the two disagree (model unless cited):
   game only through the loader's API, redistributes no game code, and keeps the core a separate
   library behind the C interface (model). Outside contributions wait until the exception is in
   place, because contributors become copyright holders (card H1-l). Not legal advice.
+  The proposed permission text and the case list (where it applies and where not) are in
+  `docs/licence-exception.md`: a draft, not in effect until 5zorro approves it.
 
 ## 8. Today's `sim/` mapped onto the interface
 
