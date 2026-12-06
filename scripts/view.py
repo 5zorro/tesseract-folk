@@ -65,7 +65,8 @@ left; compost holes as dark rings. NPC colours by state, first match wins:
              task's station or with no task open; a refusal can't be seen from here)
     amber    holds a post whose shift is on (it may be away from the post). Posts are handed
              out to adults (Config.adult_age, 300 ticks, one day by default)
-    green to blue  foraging, by health (blue = hurt)
+    green to blue  off shift: no post, or a post whose shift is off, wherever it stands; by health
+             (blue = hurt). A state, not a net: the panel names the net in charge.
 A grey rim marks an elder. In 4D projection, NPCs off the followed NPC's plane are smaller, and a
 number counts NPCs drawn on the same cell. The panel names the net in charge (forager or worker).
 """
@@ -99,10 +100,10 @@ WORLDS = ("zero-food", "sandbox", "plain")
 POOLS = {2: "snapshots/z3-best-2d", 4: "snapshots/z5-best-4d"}   # default --pool by dims
 
 COLOURS = {"collapsed": (235, 60, 60), "tried sandbox": (230, 80, 230), "on shift": (255, 180, 40),
-           "foraging": (60, 220, 255)}
+           "off shift": (40, 240, 135)}     # off shift: the healthy end of off_shift_colour, as on the map
 # What each state means, for the legend; tests/test_view.py checks it names every COLOURS state.
 STATE_LEGEND = {"collapsed": f"collapsed (last {COLLAPSE_SHOW} ticks)", "tried sandbox": "tried sandbox",
-                "on shift": "on shift (may be away)", "foraging": None}   # foraging: green to blue, rows of its own
+                "on shift": "on shift (may be away)", "off shift": None}   # off shift: green to blue, rows of its own
 
 
 # ------------------------------------------------------------------ worlds
@@ -189,7 +190,7 @@ class Recorder:
             return "tried sandbox"
         if on_shift(self.sim, npc):
             return "on shift"
-        return "foraging"
+        return "off shift"
 
 
 def shift_on(sim: Simulation, post: int, lead: int = 0):
@@ -424,13 +425,13 @@ def draw_secrets(screen, sim, view: Slice, cell: int) -> None:
 
 
 def colour(rec: Recorder, npc, state: str) -> tuple:
-    if state != "foraging":
+    if state != "off shift":
         return COLOURS[state]
-    return forage_colour(npc.health)
+    return off_shift_colour(npc.health)
 
 
-def forage_colour(health: float) -> tuple:
-    """A foraging NPC's colour: green when healthy, blue when hurt."""
+def off_shift_colour(health: float) -> tuple:
+    """An off-shift NPC's colour: green when healthy, blue when hurt."""
     h = max(0.0, min(1.0, health))
     return 40, int(120 + 120 * h), int(255 - 120 * h)
 
@@ -557,12 +558,13 @@ def legend_sections(sim) -> list[tuple[str, list]]:
     shown = {"tried sandbox": bool(cfg.sandbox), "on shift": bool(sim.posts)}   # states this world can have
     npcs = [(at_centre(mark_npc, 5, COLOURS[state]), label) for state, label in STATE_LEGEND.items()
             if label is not None and shown.get(state, True)]
-    npcs += [(at_centre(mark_npc, 5, forage_colour(1.0)), "foraging, healthy"),
-             (at_centre(mark_npc, 5, forage_colour(0.0)), "foraging, hurt"),
-             (at_centre(mark_npc, 5, forage_colour(1.0), True), "elder (grey rim)"),
-             (lambda s, r: mark_npc(s, r.center, 4, forage_colour(1.0), False, 7), "selected (click)")]
+    free = "off shift or no post, " if sim.posts else ""      # a world without posts has no shifts
+    npcs += [(at_centre(mark_npc, 5, off_shift_colour(1.0)), f"{free}healthy"),
+             (at_centre(mark_npc, 5, off_shift_colour(0.0)), f"{free}hurt"),
+             (at_centre(mark_npc, 5, off_shift_colour(1.0), True), "elder (grey rim)"),
+             (lambda s, r: mark_npc(s, r.center, 4, off_shift_colour(1.0), False, 7), "selected (click)")]
     if cfg.dims > 2:
-        npcs.append((at_centre(mark_npc, 3, forage_colour(1.0)), "smaller: off the followed plane"))
+        npcs.append((at_centre(mark_npc, 3, off_shift_colour(1.0)), "smaller: off the followed plane"))
     return [("map tiles: brighter = more   (L hides)", tiles), ("marks", marks), ("NPCs (first match wins)", npcs)]
 
 
