@@ -3452,6 +3452,45 @@ Still open:
       by Z2's thresholds, barely (clonal 9.94 >= 5, sandboxers 1.68 <= 1.7). f 0.5: easy end x0.45, no hard end.
     - **Next (5zorro, 2026-11-30):** not the rounds yet. Card O5r (relay Shelf) rescopes O5: a memory gym first (relay
       item G1, the chime), then per-NPC tasks, three task kinds, a discrimination test, and only then the rounds.
+  - **O5s: card O5r's steps 1-3 (relay item O5s, approved through 5zorro's comment on card G2-a, 2026-12-05).**
+    Design written 2026-12-06 by relay leg-20261206-040418, before any code; the AI-LLM's choices, each with its
+    reason. They keep 5zorro's design above (stations by their smells, a script picks the task, three kinds, partial
+    success counts), so none needs a card; a choice that would change it goes to the Shelf instead.
+    - **Facts it rests on (checked in the code, 2026-12-06):** several NPCs can stand on one cell (the crowd sense
+      counts others in the same cell, `sim/simulation.py`; only eating is one NPC per cell), so per-NPC tasks can
+      share the station cells. The clock senses today are the work senses "on shift" and "time until the next
+      shift starts" (/ day; `sim/work.py` `work_inputs`). Step 2's shown count is the task's own "time left"
+      sense, so no new clock sense is needed until the count is hidden (that version is a memory test: after G3).
+    - **Step 1, per-NPC tasks** (rule `sandbox_per_npc`, off by default): each post holder on shift gets its own
+      task record (station, opened, next, count, as `sim.tasks` has per post), kept per NPC id, on its own
+      schedule (the first shift tick it holds the post, then `sandbox_gap` after its last task ended); only its
+      owner can work it, at the shared stations. The senses read the owner's own task. Why: card O5r measured
+      ~15 clonal workers sharing one task (~0.3 tasks a shift each), so crowding hid what one brain can do. State
+      per world in both engines through the shared helpers in `sim/sandbox.py`, as today; saved in snapshots.
+    - **Step 2, the task kinds, one at a time, each with its own "needs work" smell.** The smell is the senses
+      the countdown already has (open, time left, direction to its station), one set per kind, shown only to
+      the task's owner. Why: those senses already act as a smell (strength and a gradient's direction) and
+      5zorro asked for scripted senses that "act like smells" (card G2-a); a diffusing field per station would be
+      a bigger rule for no new information at this rung. In order:
+      (a) the countdown (built); (b) **the filler** (the accounting books): a third station at the area's middle
+      cell, always open on shift, paying `sandbox_filler_wage` per press done (lower than `sandbox_wage`, a
+      starting value of 0.1 to 0.4's countdown) at most once every `sandbox_filler_ticks` (a starting 10), so
+      pressing it on every tick is no money pump; pay from the soil as the wage is (rule 1); (c) **the count-up**:
+      opens at a station with a target `sandbox_countup_ticks` ahead (a starting 6); a press on the target tick
+      pays `sandbox_wage`, a press on the station before it spoils the task (counted as spoiled), and it expires
+      on the tick after the target. Its "time left" counts down to the target, shown (the hidden version waits on
+      the memory results). Starting values are tuned in step 3 so the script can earn them.
+    - **Step 3, the test before training:** a hand-built script (the best case: `scripts/o5b_calibrate.py`'s
+      sandboxer, extended to walk to the most urgent open task by its smell, press on the right tick, and fall
+      back to the filler) and untrained brains (the floor: the effort-0.5 pool, `snapshots/g2a-effort05-best-2d`,
+      whose new kinds' senses seed at zero weight) in clonal 2D worlds at hunger x0.3. Measured, per kind: the
+      share of its own tasks done; with two open, how often the more urgent is done first; the count-up's
+      on-target share; the filler's share of shift ticks with nothing else open. A measure that the script can't
+      pass is fixed before any training (it would be a broken stick).
+    - **Transition points:** O5s1 per-NPC tasks built in both engines, off by default, tests (both engines,
+      `tests/test_engines.py`) and fingerprints passing, committed; O5s2b the filler, same bar; O5s2c the
+      count-up, same bar; O5s3 the test script and its measurement recorded here. Step 4 (training) is a later
+      relay item.
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
