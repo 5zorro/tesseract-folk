@@ -48,6 +48,11 @@ Controls:
     P       4D: projection (everyone, squashed onto the shown axes; the default) or slice (the
             followed NPC's plane, as 4D Miner shows it, plus faint dots one step off it; ~1 NPC
             in 30 is on the plane)
+    right-drag  pan the map (item V3): its content follows the mouse in whole cells, and the world's
+            wrap shows as the map continuing past the edge (with Config.walls, a border wall shows
+            where the world ends). In 4D the pan is kept per world axis, so TAB keeps it. Clicks and
+            the hover follow the pan. The pan row above the time block shows it
+    C, HOME recenter: back to the unpanned map (also the "recenter" button)
     ESC     drop the selection, or quit if nothing is selected
 
 Drawn (the legend at the bottom of the right-hand panel draws each one, with only what this
@@ -209,7 +214,13 @@ def net_in_charge(sim: Simulation, npc) -> str:
 # ------------------------------------------------------------------ the slice
 class Slice:
     """Which two axes are on screen (x, y) and where the others are held (4D: at the
-    followed NPC's cell). In 2D it is the whole world."""
+    followed NPC's cell). In 2D it is the whole world.
+
+    The pan (item V3, 5zorro 2026-12-05): `pan[d]` cells along world axis d are scrolled off the
+    left/top edge, and come back in at the right/bottom, so the wrap shows as the map continuing
+    (and a border wall shows where the world ends). It is kept per world axis, not per shown
+    pair, so it is N-dimensional and TAB keeps each axis's pan. Whole cells only: every mark and
+    the hover go through `plane`/`world_cell`, and a whole-cell shift keeps them on the grid."""
 
     def __init__(self, dims: int, size: int):
         if dims < 2:
@@ -218,7 +229,28 @@ class Slice:
         self.k = 0
         self.size = size
         self.fixed = [0] * dims
+        self.pan = [0] * dims
         self.project = dims > 2     # projection: draw everything; off-plane NPCs smaller
+
+    def pan_by(self, dx: int, dy: int) -> None:
+        """Move the map's content dx cells right and dy down on screen (the shown axes)."""
+        ax, ay = self.axes
+        self.pan[ax] = (self.pan[ax] - dx) % self.size
+        self.pan[ay] = (self.pan[ay] - dy) % self.size
+
+    def recenter(self) -> None:
+        """Back to the unpanned map, on every axis (also the ones not shown now)."""
+        self.pan = [0] * len(self.pan)
+
+    def onscreen(self, field: np.ndarray) -> np.ndarray:
+        """`flat(field)` as drawn: rolled by the pan, so [x, y] is screen cell (x, y)."""
+        ax, ay = self.axes
+        return np.roll(self.flat(field), (-self.pan[ax], -self.pan[ay]), axis=(0, 1))
+
+    def world_cell(self, x: int, y: int) -> tuple[int, int]:
+        """The shown axes' world coordinates of screen cell (x, y): `plane`'s inverse."""
+        ax, ay = self.axes
+        return (x + self.pan[ax]) % self.size, (y + self.pan[ay]) % self.size
 
     @property
     def axes(self) -> tuple[int, int]:
@@ -244,7 +276,9 @@ class Slice:
                        for d, (p, f) in enumerate(zip(pos, self.fixed)) if d not in self.axes))
 
     def plane(self, pos) -> tuple[int, int]:
-        return int(pos[self.axes[0]]), int(pos[self.axes[1]])
+        """The screen cell (x, y) where world cell `pos` is drawn, after the pan."""
+        ax, ay = self.axes
+        return (int(pos[ax]) - self.pan[ax]) % self.size, (int(pos[ay]) - self.pan[ay]) % self.size
 
 
 # ------------------------------------------------------------------ drawing
@@ -268,10 +302,10 @@ def ground_rgb(food, poop, stink, wall=None) -> np.ndarray:
 
 def draw_ground(screen, sim, view: Slice, cell: int) -> None:
     cfg, w = sim.cfg, sim.world
-    food = [view.flat(w.food[t]) / cfg.food_capacity for t in range(min(3, cfg.n_food_types))]
-    img = ground_rgb(food, view.flat(w.poop) / max(cfg.food_capacity, 1e-9),
-                     view.flat(w.stink) / (2 * cfg.stink_threshold),
-                     None if w.wall is None else view.flat(w.wall.astype(float)))
+    food = [view.onscreen(w.food[t]) / cfg.food_capacity for t in range(min(3, cfg.n_food_types))]
+    img = ground_rgb(food, view.onscreen(w.poop) / max(cfg.food_capacity, 1e-9),
+                     view.onscreen(w.stink) / (2 * cfg.stink_threshold),
+                     None if w.wall is None else view.onscreen(w.wall.astype(float)))
     surf = pygame.surfarray.make_surface(img)
     screen.blit(pygame.transform.scale(surf, (cfg.size * cell, cfg.size * cell)), (0, 0))
 
@@ -566,11 +600,12 @@ def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, 
     draw_npcs(screen, font, sim, rec, view, cell, selected, npcs, states)
     x = panel_x(sim.cfg, cell)
     lines = panel_lines(sim, rec, view, selected, npcs, states)
-    rows = (screen.get_height() - TIME_H - 8) // 18          # the time block keeps the panel's bottom
+    rows = (screen.get_height() - TIME_H - PAN_H - 8) // 18   # the pan row and time block keep the bottom
     if len(lines) > rows:
         lines = lines[:rows - 1] + [(f"... {len(lines) - rows + 1} more rows", (150, 150, 160))]
     for i, (text, c) in enumerate(lines):
         screen.blit(font.render(text, True, c), (x, 8 + 18 * i))
+    draw_pan(screen, small or font, view, pan_widgets(x, screen.get_height()))
     draw_time(screen, small or font, tc, time_widgets(x, screen.get_height()))
     if small is not None:
         if hover is not None:
@@ -696,6 +731,14 @@ def time_click(tc: TimeControl, widgets, pos) -> bool:
     return False
 
 
+def panel_click(tc: TimeControl, view: Slice, x: int, height: int, pos) -> bool:
+    """A left click on the side panel: the recenter button (pan_widgets) or a time control."""
+    if pan_widgets(x, height)[0][0].collidepoint(pos):
+        view.recenter()
+        return True
+    return time_click(tc, time_widgets(x, height), pos)
+
+
 def time_lines(tc: TimeControl) -> list[tuple]:
     """The time block's text: what is asked, what was measured, and the controls."""
     white, dim = (230, 230, 230), (150, 150, 160)
@@ -722,6 +765,53 @@ def draw_time(screen, font, tc: TimeControl, widgets) -> None:
         pygame.draw.rect(screen, (120, 120, 140), rect, 1)
         text = font.render(label, True, (240, 240, 240))
         screen.blit(text, text.get_rect(center=rect.center))
+
+
+# ------------------------------------------------------------------ pan (item V3)
+PAN_H = 28            # pixels the pan row takes, just above the time block
+
+
+def pan_widgets(x: int, height: int) -> list[tuple]:
+    """The pan row's clickable part, as time_widgets gives them: the recenter button."""
+    return [(pygame.Rect(x, height - TIME_H - PAN_H + 2, 80, 22), ("recenter",), "recenter")]
+
+
+def pan_label(view: Slice) -> str:
+    """The pan on the shown axes, in cells (how far the content was dragged right, down)."""
+    ax, ay = view.axes
+    dx, dy = (-view.pan[ax]) % view.size, (-view.pan[ay]) % view.size
+    return f"pan {dx},{dy} cells (right-drag; C/Home)" if any(view.pan) else "pan: none (right-drag to pan)"
+
+
+def draw_pan(screen, font, view: Slice, widgets) -> None:
+    rect, _action, label = widgets[0]
+    lit = any(view.pan)
+    pygame.draw.rect(screen, (90, 140, 220) if lit else (45, 45, 58), rect)
+    pygame.draw.rect(screen, (120, 120, 140), rect, 1)
+    text = font.render(label, True, (240, 240, 240))
+    screen.blit(text, text.get_rect(center=rect.center))
+    screen.blit(font.render(pan_label(view), True, (150, 150, 160)), (rect.right + 8, rect.top + 5))
+
+
+class Drag:
+    """A right-button drag on the map: the pan follows the mouse in whole cells, measured from
+    where the drag began (so rounding never drifts)."""
+
+    def __init__(self):
+        self.start = None
+
+    def begin(self, pos) -> None:
+        self.start, self.moved = pos, (0, 0)
+
+    def move(self, view: Slice, pos, cell: int) -> None:
+        if self.start is None:
+            return
+        dx, dy = round((pos[0] - self.start[0]) / cell), round((pos[1] - self.start[1]) / cell)
+        view.pan_by(dx - self.moved[0], dy - self.moved[1])
+        self.moved = (dx, dy)
+
+    def end(self) -> None:
+        self.start = None
 
 
 # ------------------------------------------------------------------ hover (item V2)
@@ -754,14 +844,14 @@ SOURCE_COLOURS = {"tile": (150, 220, 150), "npc": (150, 180, 255), "both": (220,
 
 
 def hover_cell(sim, view: Slice, cell: int, mouse) -> tuple | None:
-    """The world cell under the mouse: the shown axes from the pixel, the hidden ones from
-    the followed plane (view.fixed). None off the map."""
+    """The world cell under the mouse: the shown axes from the pixel (after the pan), the
+    hidden ones from the followed plane (view.fixed). None off the map."""
     size = sim.cfg.size
     x, y = int(mouse[0] // cell), int(mouse[1] // cell)
     if not (0 <= x < size and 0 <= y < size):
         return None
     pos = list(view.fixed)
-    pos[view.axes[0]], pos[view.axes[1]] = x, y
+    pos[view.axes[0]], pos[view.axes[1]] = view.world_cell(x, y)
     return tuple(pos)
 
 
@@ -870,8 +960,10 @@ def parse(argv=None) -> argparse.Namespace:
     ap.add_argument("--frames", type=int, default=0, help="quit after N frames (0 = run until closed)")
     ap.add_argument("--select", type=int, default=None, help="NPC id selected at the start")
     ap.add_argument("--shot", default=None, help="save the last frame to this PNG")
-    ap.add_argument("--hover", default=None, help="pin the hover to this map cell, 'x,y' on the shown axes "
-                    "(for --shot; the mouse is ignored then)")
+    ap.add_argument("--hover", default=None, help="pin the hover to this screen cell of the map, 'x,y' "
+                    "(after --pan; for --shot; the mouse is ignored then)")
+    ap.add_argument("--pan", default=None, help="start panned: the map's content moved 'dx,dy' cells right and "
+                    "down (as a right-drag would; for --shot)")
     return ap.parse_args(argv)
 
 
@@ -895,6 +987,12 @@ def main(argv=None) -> tuple:
         except ValueError:
             sys.exit(f"--hover must be 'x,y' (two whole numbers), got {a.hover!r}")
         pinned = (hx * cell + cell // 2, hy * cell + cell // 2)
+    if a.pan:
+        try:
+            dx, dy = (int(v) for v in a.pan.split(","))
+        except ValueError:
+            sys.exit(f"--pan must be 'dx,dy' (two whole numbers), got {a.pan!r}")
+        view.pan_by(dx, dy)
 
     pygame.init()
     try:
@@ -904,6 +1002,7 @@ def main(argv=None) -> tuple:
         small = pygame.font.Font(None, 17)
         clock = pygame.time.Clock()
         tc, frames, secrets, legend = TimeControl(a.speed), 0, False, True
+        drag = Drag()
         running = True
         while running:
             for event in pygame.event.get():
@@ -913,7 +1012,13 @@ def main(argv=None) -> tuple:
                     if event.pos[0] < cfg.size * cell:
                         selected = pick(sim, view, cell, event.pos)
                     else:
-                        time_click(tc, time_widgets(panel_x(cfg, cell), screen.get_height()), event.pos)
+                        panel_click(tc, view, panel_x(cfg, cell), screen.get_height(), event.pos)
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3 and event.pos[0] < cfg.size * cell:
+                    drag.begin(event.pos)
+                elif event.type == pygame.MOUSEMOTION:
+                    drag.move(view, event.pos, cell)
+                elif event.type == pygame.MOUSEBUTTONUP and event.button == 3:
+                    drag.end()
                 elif event.type == pygame.MOUSEWHEEL and event.y > 0:
                     tc.faster()
                 elif event.type == pygame.MOUSEWHEEL and event.y < 0:     # y == 0: a sideways scroll
@@ -935,6 +1040,8 @@ def main(argv=None) -> tuple:
                         secrets = not secrets
                     elif event.key == pygame.K_l:
                         legend = not legend
+                    elif event.key in (pygame.K_c, pygame.K_HOME):
+                        view.recenter()
                     elif event.key == pygame.K_TAB:
                         view.next_pair()
                     elif event.key == pygame.K_p and cfg.dims > 2:

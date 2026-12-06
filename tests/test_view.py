@@ -283,3 +283,93 @@ def test_ground_colours_match_the_legend():
     assert red.argmax() == 0 and green.argmax() == 1 and blue.argmax() == 2
     empty = view.ground_rgb([np.array(0.0)] * 3, np.array(0.0), np.array(0.0))
     assert tuple(empty) == (12, 12, 12)
+
+
+# ------------------------------------------------------------------ pan (item V3)
+PANS = [(0, 0), (1, 0), (0, 3), (5, 7), (-2, -9), (13, 1)]
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_pan_is_only_a_display_shift(dims):
+    """Under every pan, the hover finds the very cell drawn at that spot, and the ground
+    drawn there has that cell's own colour (the unpanned view's)."""
+    import pygame
+    pygame.init()
+    sim = Simulation(Config(dims=dims, seed=2, walls="border"))
+    sim.run(20)
+    size, cell = sim.cfg.size, 6
+    s = view.Slice(dims, size)
+    s.fixed = [int(v) for v in sim.npcs[0].pos]
+    s.project = False
+
+    def ground():
+        surf = pygame.Surface((size * cell, size * cell))
+        view.draw_ground(surf, sim, s, cell)
+        return pygame.surfarray.array3d(surf)
+
+    plain = ground()
+    grid = [(x, y) for x in range(size) for y in range(size)]
+    for pan in PANS:
+        s.recenter()
+        s.pan_by(*pan)
+        img = ground()
+        for wx, wy in grid:
+            pos = list(s.fixed)
+            pos[s.axes[0]], pos[s.axes[1]] = wx, wy
+            sx, sy = s.plane(pos)
+            assert view.hover_cell(sim, s, cell, (sx * cell + cell // 2, sy * cell + cell // 2)) == tuple(pos)
+            assert (img[sx * cell + 1, sy * cell + 1] == plain[wx * cell + 1, wy * cell + 1]).all()
+        assert s.plane(s.fixed) == ((s.fixed[s.axes[0]] + pan[0]) % size, (s.fixed[s.axes[1]] + pan[1]) % size)
+    s.next_pair()
+    s.recenter()
+    assert not any(s.pan)
+    assert all(s.plane(p) == (p[s.axes[0]], p[s.axes[1]]) for p in [tuple(range(dims)), tuple([size - 1] * dims)])
+    assert (ground() == plain).all() if dims == 2 else True
+
+
+def test_pan_is_kept_per_axis_through_tab():
+    s = view.Slice(4, 10)
+    s.pan_by(2, 3)                      # axes 0, 1
+    s.next_pair()                       # axes 0, 2
+    assert s.axes == (0, 2) and s.pan == [8, 7, 0, 0]
+    s.pan_by(0, 4)
+    assert s.pan == [8, 7, 6, 0]
+    s.recenter()
+    assert s.pan == [0, 0, 0, 0]
+
+
+def test_drag_pans_in_whole_cells_without_drift():
+    s, cell, drag = view.Slice(2, 10), 8, view.Drag()
+    drag.move(s, (50, 50), cell)        # no drag begun: nothing
+    assert s.pan == [0, 0]
+    drag.begin((100, 100))
+    for x in range(100, 100 + 3 * cell + 1):     # 3 cells right, a pixel at a time
+        drag.move(s, (x, 100 - (x - 100) // 2), cell)
+    assert s.plane((0, 0)) == (3, (-round(3 * cell / 2 / cell)) % 10)
+    drag.move(s, (100, 100), cell)      # back to the start: back to no pan
+    assert s.pan == [0, 0]
+    drag.end()
+    drag.move(s, (300, 300), cell)
+    assert s.pan == [0, 0]
+
+
+def test_recenter_button_is_in_the_panel_above_the_time_block():
+    x, height = 730, 720
+    (rect, action, _label), = view.pan_widgets(x, height)
+    assert action == ("recenter",) and x <= rect.left and rect.right <= x - 10 + view.PANEL
+    assert height - view.TIME_H - view.PAN_H <= rect.top and rect.bottom <= height - view.TIME_H
+    s, tc = view.Slice(2, 10), view.TimeControl(30)
+    s.pan_by(4, 1)
+    assert view.panel_click(tc, s, x, height, rect.center) and s.pan == [0, 0]
+    buttons = {a[0]: r for r, a, _ in view.time_widgets(x, height) if a[0] != "rate"}
+    assert view.panel_click(tc, s, x, height, buttons["faster"].center) and tc.rate == 60
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_viewer_runs_panned(tmp_path, dims):
+    shot = tmp_path / "pan.png"
+    sim, _rec = view.main(["--world", "plain", "--dims", str(dims), "--set", "walls=border", "--frames", "2",
+                           "--pan", "4,-3", "--hover", "1,1", "--shot", str(shot)])
+    assert shot.stat().st_size > 0
+    with pytest.raises(SystemExit, match="--pan"):
+        view.main(["--world", "plain", "--frames", "1", "--pan", "left"])
