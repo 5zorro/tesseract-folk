@@ -86,6 +86,33 @@ not before (except the sight card, which rung 1 needs now).
   T1-a):** the directions keep wrapping; brains are to learn the border, using sight (SC1-a) and
   memory to tell when a sense points wrong. The oracle route (smells that follow walkable paths) is
   kept as an idea. The cheap check of the cause (card T1-a's option 0) was not run.
+- **E1, an edge-trained hall (relay item E1, 2026-12-06; 5zorro's question from card H1-b: are
+  brains trained with an edge better at random walls?).** Design (the AI-LLM's): Z3's 2D loop
+  (6 rounds, hunger x0.2 -> x0.35, mutations 120 -> 30) started from Z3's hall, in two arms on the
+  same seeds: `walls=border`, and no walls (the control for 6 more rounds of training). Each arm's
+  kept pool (`snapshots/e1-{border,none}-best-2d`) measured as T1c (x0.6, 8 entries x 5 seeds, 3,000
+  ticks), plus the founders' own collapses (`t1_walls.py` now counts them, since the pools breed
+  differently). Commands: `runs/relay-E1/commands.txt`. Per 1,000 NPC-ticks (founders per 1,000
+  founder-ticks), standard errors in brackets:
+
+  | pool | rooms: blocked | rooms: collapses | rooms: founders | no walls: founders | rooms: population |
+  |---|---|---|---|---|---|
+  | Z3's hall | 114.3 | 11.29 (0.36) | 11.57 (0.45) | 0.99 (0.05) | 30.8 |
+  | none arm | 114.0 | 10.88 (0.31) | 10.56 (0.41) | 1.48 (0.12) | 32.4 |
+  | border arm | 105.4 | 12.37 (0.19) | 12.83 (0.38) | 2.57 (0.12) | 68.3 |
+
+  - **Not yet.** Border training cut blocked moves a little (rooms -7.5%, on the border itself
+    -12.6%), but its brains collapse more, founders included, with walls and without. They also
+    breed 2-3x more (population 68 vs 32 on rooms, 157 vs 52 with no walls). Six more rounds
+    without walls changed nothing on walls (none arm vs Z3's hall).
+  - In the loop the border cost a lot even at the easy end: the start hall's race collapses
+    were 3.58 per 1,000 ticks with the border at x0.2, vs 0.02 without, and 3.66 after 6 rounds
+    at x0.35 (`o2_race_loop.py --report-only --csv runs/relay-E1/e1-{border,none}-2d.json`).
+  - Predictions: blocked moves -25% MISS, collapses -25% MISS, the control HIT; crowding alone and
+    "the excess is newborns" both measured false (the private predictions log, "item E1"). Untested
+    candidates: selection under the border favoured breeding, or a hall fitted at x0.2-0.35 with a
+    border doesn't carry to x0.6. Brains still have no sense of a wall ahead, only `moved` = 0
+    after a bump (card H1-c).
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),
