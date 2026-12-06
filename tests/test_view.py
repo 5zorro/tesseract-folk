@@ -382,3 +382,12 @@ def test_viewer_runs_panned(tmp_path, dims):
     assert shot.stat().st_size > 0
     with pytest.raises(SystemExit, match="--pan"):
         view.main(["--world", "plain", "--frames", "1", "--pan", "left"])
+
+
+def test_nets_in_charge_count_every_npc():
+    sim = Simulation(Config(dims=2, seed=1, n_posts=2, worker_net=True, adult_age=0))
+    for _ in range(120):
+        sim.step()
+    counts = view.net_counts(sim, sim.npcs)
+    assert set(counts) == set(view.NETS) and sum(counts.values()) == len(sim.npcs)
+    assert counts["worker"] == sum(view.on_shift(sim, n) for n in sim.npcs)

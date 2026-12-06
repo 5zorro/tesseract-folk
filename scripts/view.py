@@ -207,9 +207,22 @@ def on_shift(sim: Simulation, npc) -> bool:
     return npc.post >= 0 and shift_on(sim, npc.post, sim.cfg.worker_lead_ticks if sim.cfg.worker_net else 0)
 
 
+# Every net the sim can put in charge today. A manager choosing among more nets (occupation, forager,
+# hunter, resting, bartering: 5zorro, 2026-12-06) adds its names here and its rule to net_in_charge; the
+# panel's "nets in charge" rows follow.
+NETS = ("forager", "worker")
+
+
 def net_in_charge(sim: Simulation, npc) -> str:
     """Which net picks this NPC's next action (Config.worker_net)."""
     return "worker" if sim.cfg.worker_net and on_shift(sim, npc) else "forager"
+
+
+def net_counts(sim: Simulation, npcs) -> Counter:
+    """How many NPCs each net is in charge of now (every name in NETS, zeros included)."""
+    counts = Counter({name: 0 for name in NETS})
+    counts.update(net_in_charge(sim, n) for n in npcs)
+    return counts
 
 
 # ------------------------------------------------------------------ the slice
@@ -473,6 +486,12 @@ def panel_lines(sim, rec: Recorder, view: Slice, selected, npcs, states) -> list
     lines.append(("", white))
     for k, c in COLOURS.items():
         lines.append((f"  {k:<13} {counts[k]:>4}", c))
+    if cfg.worker_net:                    # the nets in charge (one row per net in NETS)
+        lines.append(("  nets in charge:", dim))
+        for name, c in net_counts(sim, npcs).items():
+            lines.append((f"    {name:<11} {c:>4}", white))
+    else:
+        lines.append(("  nets in charge: one net per NPC (no switching)", dim))
     lines.append((f"collapses since tick {sim.tick - sim.tick % sim.stats.log_every}: "
                   f"{sim.stats.window.get('collapses', 0)}", dim))
     for k, (_post, start) in enumerate(sim.posts):
