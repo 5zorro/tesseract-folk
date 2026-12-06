@@ -68,7 +68,7 @@ class ReferenceSimulation:
         check_memory_settings(self.cfg)
         work.check_work_settings(self.cfg)
         self.posts = work.place_posts(self.cfg, self.world, self.keys) if self.cfg.n_posts else []
-        self.world.quiet = work.quiet_mask(self.cfg, self.posts)
+        self.world.quiet = work.quiet_mask(self.cfg, self.posts, self.world.wall)
         compost.check_settings(self.cfg)
         self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
         sandbox.check_settings(self.cfg)

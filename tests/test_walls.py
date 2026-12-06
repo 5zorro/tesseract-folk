@@ -5,7 +5,8 @@ import pytest
 
 from sim import Config, Simulation
 from sim.reference import ReferenceSimulation
-from sim.world import wall_mask
+from sim import work
+from sim.world import wall_mask, wrapped_delta
 
 BUSY = dict(size=12, initial_npcs=30, min_population=24, max_population=60, seed=11, adult_age=60,
             old_age=250, reproduce_min_mass=1.0, mate_cooldown=30, hidden_units=6)
@@ -26,6 +27,15 @@ def test_patterns():
         Simulation(Config(walls="maze"))
     with pytest.raises(ValueError, match="whole world"):
         wall_mask(Config(dims=1, size=2, walls="rooms"))     # the border and the cross take both cells
+
+
+def test_a_wider_door():
+    wide = wall_mask(Config(size=12, walls="rooms", wall_door_width=3))    # centred on size // 4 = 3
+    assert [bool(v) for v in wide[6, :7]] == [True, True, False, False, False, True, True]
+    assert (wall_mask(Config(size=12, walls="rooms", wall_door_width=1)) ==
+            wall_mask(Config(size=12, walls="rooms"))).all()              # 1 = T1's pattern
+    with pytest.raises(ValueError, match="wall_door_width"):
+        wall_mask(Config(size=12, walls="rooms", wall_door_width=0))
 
 
 @pytest.mark.parametrize("engine", [Simulation, ReferenceSimulation])
@@ -90,3 +100,19 @@ def test_posts_and_shrines_land_off_walls(engine):
         sim = engine(Config(**{**BUSY, "seed": seed, "walls": "rooms", "n_posts": 4, "n_shrines": 6}))
         wall = sim.world.wall
         assert all(not wall[tuple(c)] for c, _ in sim.posts) and all(not wall[s] for s in sim.world.shrines)
+
+
+@pytest.mark.parametrize("engine", [Simulation, ReferenceSimulation])
+def test_outhouses_land_off_walls(engine):
+    """A post whose next cell on axis 0 is a wall gets its outhouse on another open neighbour."""
+    moved = 0
+    for seed in range(20):
+        sim = engine(Config(**{**BUSY, "seed": seed, "walls": "rooms", "n_posts": 4, "outhouses": True}))
+        wall = sim.world.wall
+        for c, _ in sim.posts:
+            toilet = work.outhouse_cell(c, sim.cfg.size, wall)
+            assert not wall[toilet] and sim.world.quiet[toilet]
+            assert int(np.abs(wrapped_delta(np.array(toilet), np.array(c), sim.cfg.size)).sum()) == 1
+            moved += toilet != work.outhouse_cell(c, sim.cfg.size)
+        assert not (sim.world.quiet & wall).any()
+    assert moved                                    # some seed put a post against a wall on +axis 0

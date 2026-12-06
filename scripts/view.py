@@ -331,6 +331,16 @@ def mark_post(screen, rect, on: bool) -> None:
     pygame.draw.rect(screen, (255, 255, 255), rect, 0 if on else 2)
 
 
+OUTHOUSE = (120, 200, 255)
+
+
+def mark_outhouse(screen, c, r) -> None:
+    """An outhouse: a small light-blue hut (a roof over a box), beside its post."""
+    cx, cy = c
+    pygame.draw.polygon(screen, OUTHOUSE, [(cx - r, cy - r // 3), (cx, cy - r), (cx + r, cy - r // 3)])
+    pygame.draw.rect(screen, OUTHOUSE, (cx - r + 1, cy - r // 3, 2 * r - 1, r + r // 3), 1)
+
+
 def mark_tint(screen, rect) -> None:
     """The sandbox area's tint over one cell."""
     tint = pygame.Surface(rect.size, pygame.SRCALPHA)
@@ -385,6 +395,10 @@ def draw_work(screen, font, sim, view: Slice, cell: int) -> None:
             x, y = view.plane(post)
             mark_post(screen, (x * cell + 2, y * cell + 2, cell - 4, cell - 4), on)
             screen.blit(font.render(f"P{k}", True, (255, 255, 255)), (x * cell + cell, y * cell - 4))
+        if cfg.outhouses:
+            toilet = work.outhouse_cell(post, cfg.size, sim.world.wall)
+            if view.shown(toilet):
+                mark_outhouse(screen, centre(view, toilet, cell), max(cell // 3, 3))
         if not cfg.sandbox:
             continue
         task = sim.tasks[k]
@@ -530,6 +544,8 @@ def legend_sections(sim) -> list[tuple[str, list]]:
     if sim.posts:
         marks.append((lambda s, r: mark_post(s, r.inflate(-2, -2), False), "post, shift off"))
         marks.append((lambda s, r: mark_post(s, r.inflate(-2, -2), True), "post, shift on"))
+        if cfg.outhouses:
+            marks.append((at_centre(mark_outhouse, 5), "outhouse (its post's)"))
     if cfg.sandbox:
         marks.append((at_centre(mark_station, 6, False), "station, no task"))
         marks.append((lambda s, r: mark_station(s, (r.centerx, r.centery - 2), 5, True, 0.6),
@@ -888,7 +904,7 @@ def tile_lines(sim, pos) -> list[tuple]:
         post = tuple(int(c) for c in post)
         if pos == post:
             things.append(f"post {k}")
-        if cfg.outhouses and pos == tuple(work.outhouse_cell(post, cfg.size)):
+        if cfg.outhouses and pos == work.outhouse_cell(post, cfg.size, w.wall):
             things.append(f"outhouse of post {k}")
         if cfg.sandbox:
             if sandbox.in_area(cfg, np.array([pos]), post)[0]:

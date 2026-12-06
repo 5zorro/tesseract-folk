@@ -139,6 +139,15 @@ not before (except the sight card, which rung 1 needs now).
     - Measuring stick from here on: wall skill is blocked moves per move the brains chose. The
       probes are kept beside their results (`runs/relay-E1/proxy/`). What next (the walk, breeding
       taken out of training, a wall sense) is 5zorro's call (Shelf cards E1-a, E1-b).
+- **The rooms ladder (5zorro, attended 2026-12-06):** a one-cell door is "really harsh"; "start the
+  rooms pattern gentle and make it more harsh as the brains adapt. If they can't adapt to gentle, why
+  are we hoping that harsh would work?" Built the same day: `Config.wall_door_width` (the doorway's
+  width, centred on size // 4; 1 = T1's pattern, so T1c and E1 stand) and outhouses moved to an open
+  neighbour of the post (`sim/work.py` `outhouse_cell`: in seed 0's rooms world post 1's outhouse was
+  inside the border, so its workers could never reach it; openitems "Problem case 7"). Checked by
+  `tests/test_walls.py` (a wider door, outhouses off walls) and a `tests/test_engines.py` case; worlds
+  without walls keep their fingerprints. Training up the ladder (narrow the door one step each time the
+  kept pool copes) is relay item WL.
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),

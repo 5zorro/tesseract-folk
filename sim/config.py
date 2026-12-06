@@ -394,14 +394,18 @@ class Config:
     #   ""       none (the default)
     #   "border" every cell with a coordinate 0 on any axis: ends the wrap-around
     #   "rooms"  the border, plus a wall across axis 0 at size // 2 with a doorway where the axis-1
-    #            coordinate is size // 4
+    #            coordinate is size // 4 (wall_door_width cells wide, centred there)
     # A random placement (spawns, collapse respawns, shrines, posts, secrets) that lands on a wall moves
     # to the next open cell in flat order (so the cells just after a run of wall are a little likelier).
     # Not wall-aware yet: every direction sense and the fallback walk still point the wrap-around way
-    # (Shelf card T1-a), and the approach statistic's need_distance measures straight through walls. Sandbox stations and outhouses sit at fixed offsets from their
-    # post and may land in a wall (not handled yet). Fields reflect at walls: a cell next to a wall
+    # (Shelf card T1-a), and the approach statistic's need_distance measures straight through walls. Sandbox stations sit at fixed offsets from their
+    # post and may land in a wall (not handled yet); outhouses move to an open neighbour of the post
+    # (sim/work.py outhouse_cell). Fields reflect at walls: a cell next to a wall
     # spreads as if the wall held the cell's own value, so nothing crosses.
     walls: str = ""
+    # The rooms doorway's width in cells (5zorro, 2026-12-06: "start the rooms pattern gentle and make it more
+    # harsh as the brains adapt"; a one-cell door was "really harsh"). 1 = T1's pattern, as measured in T1c.
+    wall_door_width: int = 1
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

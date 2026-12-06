@@ -125,19 +125,28 @@ def meal_offsets(cfg) -> set[int]:
     return {k * cfg.shift_length // n for k in range(1, n)}
 
 
-def outhouse_cell(post_cell, size: int) -> tuple:
-    """A post's outhouse: the next cell along axis 0 (within reach of the post)."""
-    return ((int(post_cell[0]) + 1) % size,) + tuple(int(v) for v in post_cell[1:])
+def outhouse_cell(post_cell, size: int, wall: np.ndarray | None = None) -> tuple:
+    """A post's outhouse: the next cell along axis 0 (within reach of the post). With walls
+    (World.wall), the first open cell of the post's neighbours in the order +axis 0, -axis 0,
+    +axis 1, -axis 1, ... (5zorro, 2026-12-06: post 1 of the rooms world had its outhouse inside
+    the border, so its workers could never reach it); the post's own cell if all are walls."""
+    post = tuple(int(v) for v in post_cell)
+    for axis in range(len(post)):
+        for step in (1, -1):
+            cell = post[:axis] + ((post[axis] + step) % size,) + post[axis + 1:]
+            if wall is None or not wall[cell]:
+                return cell
+    return post
 
 
-def quiet_mask(cfg, posts) -> np.ndarray | None:
+def quiet_mask(cfg, posts, wall: np.ndarray | None = None) -> np.ndarray | None:
     """World cells whose poop emits no stink (stink there still hurts, except
     the NPC that pooped there this tick: Simulation.relieved)."""
     if not (cfg.n_posts and cfg.outhouses):
         return None
     mask = np.zeros((cfg.size,) * cfg.dims, bool)
     for cell, _ in posts:
-        mask[outhouse_cell(cell, cfg.size)] = True
+        mask[outhouse_cell(cell, cfg.size, wall)] = True
     return mask
 
 
@@ -156,7 +165,7 @@ def toilet_visit(sim, npc, posts) -> None:
     """Outhouses: start the walk when it's time, and poop on arrival (the whole
     bowel, into the outhouse cell: mass as an accident moves it)."""
     cfg = sim.cfg
-    toilet = outhouse_cell(posts[npc.post][0], cfg.size)
+    toilet = outhouse_cell(posts[npc.post][0], cfg.size, sim.world.wall)
     if npc.to_outhouse and float(npc.bowel) <= 1e-12:    # an accident on the way emptied it
         npc.to_outhouse = False
     if not npc.to_outhouse and float(npc.bowel) > 1e-12 and urgent(cfg, npc, toilet):
@@ -172,7 +181,7 @@ def toilet_visit(sim, npc, posts) -> None:
 def walk_target(sim, npc, posts):
     """Where the fallback walk takes this NPC now, or None: the outhouse first."""
     if npc.to_outhouse:
-        return outhouse_cell(posts[npc.post][0], sim.cfg.size)
+        return outhouse_cell(posts[npc.post][0], sim.cfg.size, sim.world.wall)
     if npc.walking:
         return posts[npc.post][0]
     return None

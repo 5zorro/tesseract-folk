@@ -263,7 +263,8 @@ def test_legend_names_only_what_the_world_has_and_draws(tmp_path):
     assert "food type 0" in labels(plain) and "station" not in labels(plain) and "post" not in labels(plain)
     assert "wall" not in labels(plain)
     walled = Simulation(Config(dims=2, seed=1, walls="rooms"))
-    assert "wall" in labels(walled)
+    assert "wall" in labels(walled) and "outhouse" not in labels(walled)
+    assert "outhouse" in labels(Simulation(Config(dims=2, seed=1, n_posts=2, outhouses=True)))
     sim, _rec = view.main(["--world", "sandbox", "--pool", str(pool(tmp_path, 2)), "--founders", "6", "--frames", "1"])
     for word in ("station", "task open", "post, shift on", "tried sandbox", "on shift", "sandbox area"):
         assert word in labels(sim)

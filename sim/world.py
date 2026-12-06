@@ -38,7 +38,10 @@ def wall_mask(cfg: Config) -> np.ndarray | None:
     if cfg.walls == "rooms":
         cross = idx[0] == cfg.size // 2
         if cfg.dims > 1:
-            cross &= idx[1] != cfg.size // 4
+            if cfg.wall_door_width < 1:
+                raise ValueError(f"wall_door_width must be 1 or more, got {cfg.wall_door_width}")
+            first = cfg.size // 4 - (cfg.wall_door_width - 1) // 2      # centred on size // 4
+            cross &= ~((idx[1] >= first) & (idx[1] < first + cfg.wall_door_width))
         wall |= cross
     if wall.all():
         raise ValueError("walls fill the whole world")

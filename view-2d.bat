@@ -68,14 +68,25 @@ rem numbers come from. The numbers are copies (as of 2026-12-05): the named sour
 echo.
 echo  Problem cases: brains and maps that failed or surprised, opened with the rules they were measured
 echo  under. The numbers are means over many worlds; one world (entry 0, seed 0) may differ: try others.
+echo  Under each case: what its brains were being taught, or what the case tests.
 echo    1  spam pressers      g2a-best-2d: do jobs, but press sandbox almost everywhere
+echo                         taught: on shift, go to the station with an open task and press there
 echo    2  deaf to the chime  g2b-learned-best-2d: learned memory, ignores the chime
+echo                         taught: hear which station the chime names, remember it, go there before its task opens
 echo    3  deaf to the chime  g2b-buffer-best-2d: a scripted memory buffer, still ignores it
+echo                         taught: the same, but a script does the remembering; the brain only has to use it
 echo    4  effort 1.0         g2a-effort-best-2d: past the threshold, jobs fall
+echo                         taught: press only where it pays, when every press costs hunger (full cost)
 echo    5  effort 0.5         g2a-effort05-best-2d: the safe side of the threshold
+echo                         taught: the same at half the cost per press
 echo    6  border wall        z3-best-2d at hunger x0.6: collapses rise 8x
+echo                         tests, no training: workers raised in an open wrap-around world meet an edge;
+echo                         can they still get to work and stay fed without bumping it?
 echo    7  rooms              z3-best-2d at hunger x0.6: collapses rise 11x
+echo                         tests, no training: the same workers in two rooms joined by a one-cell door;
+echo                         can they cross through the door? (wider doors: extra rules wall_door_width=5)
 echo    8  lopsided food      (solved) plain world, seed 0: food type 2 has 0.61 of type 0's
+echo                         a map check, no brains taught: is each food type's share fair?
 echo  (solved) = decided, kept to compare against: openitems.md has the decision.
 set "C=1"
 set /p "C=  Choose [1]: "
