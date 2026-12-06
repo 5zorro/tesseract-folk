@@ -102,6 +102,14 @@ Traps that already bit us, by area. Add to this when something surprises you.
   so a done/opened share from a per-NPC world isn't comparable with a shared-task world's. Status: guarded
   for the two helpers; the scripts are open items. Found in: the fresh review of O5s1, 2026-12-06 (relay
   `relay/review-leg-20261206-040418.md`).
+- **Every eat action but eat_pack eats the pack when the ground is bare (found 2026-12-06).** `eat`, `eat_need`
+  and `eat_most` take "a bite from the ground, else from the inventory" (`sim/reference.py` `_eat`). In the
+  zero-food worlds that is how brains eat their pay (eat_pack is almost never chosen: 0-2 a world), so a
+  controller that overrides those actions starves its NPCs (`scripts/o5s_test.py`'s first script: 8.4
+  collapses per 1,000, nearly all body_starve, vs the brains' 1.0). `scripts/o5b_calibrate.py`'s `KEEP`
+  comment says the brains pick them "as a way to stand still": wrong; its scripted founders lost those bites
+  only while a task was open. Status: guarded in `o5s_test.py` (the script eats for itself); o5b_calibrate is
+  an open item. Found in: the private predictions log, "item O5s step 3", S0-S2.
 
 ## Time and aging
 - **Collapses add `collapse_age_penalty` of age** (300 since 2026-11-02, 600 in

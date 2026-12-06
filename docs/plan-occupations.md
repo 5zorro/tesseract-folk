@@ -3536,6 +3536,45 @@ Still open:
       cases "sandbox count-up ..." in 2D (with the filler and effort) and 4D. Random brains in those cases do
       0-2 count-ups and spoil 0-1 a run, so the done and spoiled paths rest on the unit tests. Fingerprints
       unchanged (predictions.md "item O5s step 2c": C1, C2 HIT; C2's first run found a filler sense bug, fixed).
+    - **O5s3, the test before training (2026-12-06, relay leg-20261206-080428; `scripts/o5s_test.py`, results
+      `runs/relay-O5s/test-2d.json`, report `--report-only`).** G2a's effort-0.5 world (zero food, two posts, wage
+      1.0, `sandbox_wage` 0.4, `sandbox_effort` 0.5) at hunger x0.3 with all three kinds on at their starting
+      settings (countdown 20 ticks, gap 5; filler 0.1 every 10 ticks; count-up 6 ticks); clonal 2D worlds, the 20
+      brains of `snapshots/g2a-effort05-best-2d` x 8 scenarios x 1,200 ticks, two arms: `script` (a hand-built
+      controller steers every worker on shift: the countdown if it still leaves time for an open count-up, else
+      waits on the count-up's station for its tick, else the filler; it eats for itself) and `brains` (the floor,
+      as they are; their filler and count-up senses at zero weight). Summed over 160 worlds an arm:
+
+      | measure (card O5r's test) | script | brains |
+      |---|---|---|
+      | countdowns done / opened ("go to the station with the open task") | 0.945 | 0.121 |
+      | count-ups done on target / opened ("hit the exact tick") | 0.730 | 0.006 |
+      | count-ups spoiled (pressed early) / opened | 0.000 | 0.069 |
+      | "pick the most urgent of two": of task presses with both open, the one with fewer ticks left | 0.683 | 0.124 |
+      | pairs open at once with both done (the AI-LLM's addition, see below) | 0.789 | 0.003 |
+      | idle shift ticks spent on the filler ("fall back to the filler") | 0.219 | 0.120 |
+      | paid filler presses per world | 92.8 | 83.6 |
+      | refused presses per world | 383 | 2,775 |
+      | collapses per 1,000 founder ticks | 0.26 | 0.56 |
+
+      - **Every measure but the filler's separates the best case from the floor by 5x or more**, so the sticks
+        work. The script's ceiling is below 1 for the count-up: on its missed target ticks the engine was walking
+        the worker (late to its shift, or to the outhouse) or it was still on its way (a 1-brain check: 134 and
+        53 of 187).
+      - **"Most urgent first" scores the best plan as wrong:** with a countdown (20 ticks) and a count-up (6) open,
+        the best plan often does the countdown first while the count-up can still be made. So beside card O5r's
+        measure the script reports "pairs both done"; which one is the stick for training is 5zorro's call
+        (Shelf). A test of urgency between two tasks of one kind needs two countdowns open at once, which this
+        world doesn't make (one countdown per worker).
+      - **The filler is a weak stick here:** idle stretches are short (the count-up is open most of a shift) and
+        partly spent walking, so even the script spends only 0.22 of idle ticks on the filler; and the brains earn
+        it nearly as often as the script (presses anywhere pay when they land on its cell, 2,775 presses a world).
+        A first version, paid presses x wait / idle ticks, went above 1 (tasks split idle stretches) and was
+        dropped.
+      - **The script had to eat for itself:** the first version kept only the brain's eat_pack and starved its
+        workers (8.4 collapses per 1,000): the other eat actions eat the pack in a zero-food world (`gotchas.md`).
+        Predictions S0-S4 and R1-R4 in the private log ("item O5s step 3"; R1-R4 all HIT).
+      - **Next:** step 4 (training) is a later relay item; Shelf card O5s-a asks for it and for the urgency stick.
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
