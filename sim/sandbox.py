@@ -76,7 +76,8 @@ FILLER_STATION, at the area's middle cell (offsets (width - 1) // 2 and (depth -
 cell, so the area must be bigger than 2 x 2), open to every post holder whenever its shift is on. A press
 there pays `sandbox_filler_wage` (added to the next wage payment, as a task's pay is) at most once every
 `sandbox_filler_ticks` ticks per NPC; a press during that wait is refused, so pressing on every tick is no
-money pump. Its "needs work" smell is its own group of 2 + dims senses, the last group: ready now (1 or 0),
+money pump. Its "needs work" smell is its own group of 2 + dims senses, after the chime's (the count-up's
+comes after it): ready now (1 or 0),
 the wait left (/ sandbox_filler_ticks; 0 when ready), and the direction to the filler station; all zero off
 shift or without a post. State: `sim.filler` ({NPC id: [the first tick it pays again, presses owed pay]}),
 per NPC in either task mode; dead NPCs' entries are dropped once a day.
@@ -94,6 +95,10 @@ its target, the filler, the countdown, then a count-up spoiled early (so working
 station never spoils the count-up). Its smell is its own sense group (2 + dims, the last): open, the ticks to
 the target (/ sandbox_countup_ticks; 0 on the target tick), the direction to its station. Dead owners' records
 are dropped once a day, an open one counted unfinished.
+
+With the chime on (the AI-LLM's choice, recorded after the fresh review of 2026-12-06): the filler's and the
+count-up's senses stay lit, and the count-up's station alternates rather than being drawn: the chime makes only
+the countdown a memory test. No world has run them together yet.
 """
 from __future__ import annotations
 
@@ -171,16 +176,28 @@ def check_settings(cfg) -> None:
 def input_groups(cfg) -> tuple:
     """The sandbox senses' groups, in sense order (see the module docstring): the open task's
     2 + dims, the chime's N_STATIONS with sandbox_chime, the chime buffer's N_STATIONS with
-    sandbox_chime_memory. Each is a trailing group a pool's brains may lack (sim/nursery.py
+    sandbox_chime_memory, the filler's 2 + dims, the count-up's 2 + dims (`_layout`). Each is a trailing group a pool's brains may lack (sim/nursery.py
     seed_brains widens them with zero weights), so a sandbox pool seeds a chime world."""
+    return tuple(size for _, _, size in _layout(cfg))
+
+
+def _layout(cfg) -> list[tuple]:
+    """The sandbox sense groups in order, as (name, first index, size), present groups only: the one place
+    their order lives (input_groups and sense read it)."""
     if not cfg.sandbox:
-        return ()
+        return []
     # The chime is tested again with the buffer: this may run before check_settings refuses a buffer
     # without the chime (a Simulation sizes its senses first).
-    return tuple(g for g in (2 + cfg.dims, N_STATIONS if cfg.sandbox_chime else 0,
-                             N_STATIONS if cfg.sandbox_chime and cfg.sandbox_chime_memory else 0,
-                             2 + cfg.dims if cfg.sandbox_filler else 0,
-                             2 + cfg.dims if cfg.sandbox_countup else 0) if g)
+    sizes = (("task", 2 + cfg.dims), ("chime", N_STATIONS if cfg.sandbox_chime else 0),
+             ("buffer", N_STATIONS if cfg.sandbox_chime and cfg.sandbox_chime_memory else 0),
+             ("filler", 2 + cfg.dims if cfg.sandbox_filler else 0),
+             ("countup", 2 + cfg.dims if cfg.sandbox_countup else 0))
+    out, start = [], 0
+    for name, size in sizes:
+        if size:
+            out.append((name, start, size))
+            start += size
+    return out
 
 
 def inputs(cfg) -> int:
@@ -321,7 +338,8 @@ def _chiming(sim, t: list) -> bool:
     return bool(sim.cfg.sandbox_chime) and t[STATION] >= 0 and sim.tick == t[OPENED] - sim.cfg.sandbox_chime_delay
 
 
-def _workable(sim, t: list) -> bool:
+def record_workable(sim, t: list) -> bool:
+    """Whether a task record has a task that can be worked now (open, and past the chime's delay)."""
     return t[STATION] >= 0 and sim.tick >= t[OPENED]
 
 
@@ -338,18 +356,29 @@ def chiming(sim, post: int) -> bool:
 
 def workable(sim, post: int) -> bool:
     """Whether post has a task that can be worked now (open, and past the chime's delay)."""
-    return _workable(sim, _post_task(sim, post))
+    return record_workable(sim, _post_task(sim, post))
 
 
-def _on_shift(sim, npc) -> bool:
+def on_shift(sim, npc) -> bool:
     """Whether the NPC's post's shift is on this tick (the NPC holds a post)."""
     return (sim.tick - sim.posts[int(npc.post)][1]) % sim.cfg.day_length < sim.cfg.shift_length
 
 
-def _filler_ready(sim, npc) -> bool:
+def filler_ready(sim, npc) -> bool:
     """Whether a filler press by this post holder would pay now (on shift, its wait over)."""
     rec = sim.filler.get(int(npc.id))
-    return _on_shift(sim, npc) and (rec is None or sim.tick >= rec[FILLER_NEXT])
+    return on_shift(sim, npc) and (rec is None or sim.tick >= rec[FILLER_NEXT])
+
+
+def _close(sim, t: list) -> None:
+    """Close a record by a press this tick (done or spoiled): the next opens sandbox_gap ticks after this one."""
+    t[STATION], t[NEXT] = -1, sim.tick + 1 + sim.cfg.sandbox_gap
+
+
+def _close_done(sim, npc, t: list) -> None:
+    """Close a record whose task the press did, and owe its owner sandbox_wage (bonus pays it)."""
+    _close(sim, t)
+    sim.sandbox_done[int(npc.id)] = sim.sandbox_done.get(int(npc.id), 0) + 1
 
 
 def act(sim, npc) -> bool:
@@ -359,30 +388,28 @@ def act(sim, npc) -> bool:
     if cfg.sandbox_effort:          # effort: every press costs, done or refused
         npc.nutrients[:] = np.maximum(npc.nutrients - cfg.sandbox_effort * cfg.nutrient_decay, 0.0)
     pos = tuple(int(v) for v in npc.pos)
-    c = sim.countup.get(int(npc.id)) if cfg.sandbox_countup else None
+    c = sim.countup.get(int(npc.id)) if cfg.sandbox_countup and npc.post >= 0 else None
     on_countup = c is not None and c[STATION] >= 0 and pos == station_cell(cfg, sim.posts[int(npc.post)][0], c[STATION])
     if on_countup and sim.tick == c[TARGET]:
-        c[STATION], c[NEXT] = -1, sim.tick + 1 + cfg.sandbox_gap
-        sim.sandbox_done[int(npc.id)] = sim.sandbox_done.get(int(npc.id), 0) + 1
+        _close_done(sim, npc, c)
         sim.stats.count("sandbox_countup_done")
         return True
     if (cfg.sandbox_filler and npc.post >= 0 and pos == station_cell(cfg, sim.posts[int(npc.post)][0], FILLER_STATION)
-            and _filler_ready(sim, npc)):
+            and filler_ready(sim, npc)):
         rec = sim.filler.setdefault(int(npc.id), [0, 0])
         rec[FILLER_NEXT] = sim.tick + int(cfg.sandbox_filler_ticks)
         rec[FILLER_OWED] += 1
         sim.stats.count("sandbox_filler_done")
         return True
     t = task_of(sim, npc)
-    if t is None or not _workable(sim, t) or pos != station_cell(cfg, sim.posts[int(npc.post)][0], t[STATION]):
+    if t is None or not record_workable(sim, t) or pos != station_cell(cfg, sim.posts[int(npc.post)][0], t[STATION]):
         if on_countup:                  # pressed before its target: spoiled
-            c[STATION], c[NEXT] = -1, sim.tick + 1 + cfg.sandbox_gap
+            _close(sim, c)
             sim.stats.count("sandbox_countup_spoiled")
             return False
         sim.stats.count("sandbox_refused")
         return False
-    t[STATION], t[NEXT] = -1, sim.tick + 1 + sim.cfg.sandbox_gap
-    sim.sandbox_done[int(npc.id)] = sim.sandbox_done.get(int(npc.id), 0) + 1
+    _close_done(sim, npc, t)
     sim.stats.count("sandbox_done")
     return True
 
@@ -407,16 +434,17 @@ def sense(sim, npc) -> np.ndarray:
     task = 2 + cfg.dims
     if npc.post < 0:                   # no post, no sandbox senses (as the array engine; module docstring)
         return out
-    if cfg.sandbox_countup:            # the count-up's group, the last one
+    starts = {name: start for name, start, _ in _layout(cfg)}
+    if cfg.sandbox_countup:            # the count-up's group
         c = sim.countup.get(int(npc.id))
         if c is not None and c[STATION] >= 0:
-            u = out.size - task
+            u = starts["countup"]
             out[u] = 1.0
             out[u + 1] = (c[TARGET] - sim.tick) / cfg.sandbox_countup_ticks
             cell = station_cell(cfg, sim.posts[int(npc.post)][0], c[STATION])
             out[u + 2:] = wrapped_delta(np.asarray(npc.pos), np.asarray(cell), cfg.size) / (cfg.size / 2)
-    if cfg.sandbox_filler and _on_shift(sim, npc):   # the filler's group, after the chime's and the buffer's
-        f = out.size - task * (2 if cfg.sandbox_countup else 1)
+    if cfg.sandbox_filler and on_shift(sim, npc):   # the filler's group, after the chime's and the buffer's
+        f = starts["filler"]
         rec = sim.filler.get(int(npc.id))
         wait = max(rec[FILLER_NEXT] - sim.tick, 0) if rec is not None else 0
         out[f] = 0.0 if wait else 1.0
@@ -490,6 +518,13 @@ def from_state(sim, state: dict | None) -> None:
         raise ValueError("sandbox count-up records don't fit this world's stations")
     if countup and not sim.cfg.sandbox_countup:
         raise ValueError("sandbox count-up records in a world without sandbox_countup")
+    # an open count-up's target lies within its window from now (fresh review 2026-12-06, F2: a far target
+    # gave a huge "ticks to target" sense); a filler's wait is at most sandbox_filler_ticks
+    if any(c[STATION] >= 0 and not sim.tick <= c[TARGET] <= sim.tick + sim.cfg.sandbox_countup_ticks
+           for c in countup.values()):
+        raise ValueError("sandbox count-up records have a target outside their window")
+    if any(r[FILLER_NEXT] > sim.tick + sim.cfg.sandbox_filler_ticks for r in filler.values()):
+        raise ValueError("sandbox filler records wait longer than sandbox_filler_ticks")
     if filler and not sim.cfg.sandbox_filler:
         raise ValueError("sandbox filler records in a world without sandbox_filler")
     if any(not 0 <= v <= MAX_TALLY for v in done.values()):

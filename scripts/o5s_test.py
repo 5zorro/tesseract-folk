@@ -26,7 +26,8 @@ Measured per world (the plan's step 3 list), summed over workers:
   as wrong, so beside it: pairs both done, of the countdown / count-up pairs open at once, the share where
   both were done (the AI-LLM's addition; which one is the stick is 5zorro's call, Shelf);
 - filler (card O5r's "fall back to the filler when nothing else is open"): of the idle shift ticks (a worker
-  on shift with no countdown workable and no count-up open), the share spent on the filler station; and the
+  on shift with no countdown workable and no count-up open; they include ticks the engine walks the worker
+  and ticks the script eats, so even a perfect worker stays below 1), the share spent on the filler station; and the
   paid filler presses (paid presses x `sandbox_filler_ticks` / idle ticks was tried first and dropped: tasks
   split idle stretches, so it went above 1 and was no share).
 - on each count-up's target tick, what its owner did (`target_*`: walked by the engine, away, pressed, other).
@@ -93,12 +94,13 @@ def situation(sim, npc):
     """What a post holder faces this tick: on shift, the countdown (cell, last workable tick) if workable,
     the count-up (cell, target) if open."""
     cfg = sim.cfg
-    if (sim.tick - sim.posts[int(npc.post)][1]) % cfg.day_length >= cfg.shift_length:
+    if not sandbox.on_shift(sim, npc):
         return False, None, None
     post_cell = sim.posts[int(npc.post)][0]
     t = sandbox.task_of(sim, npc)
     cd = None
-    if t is not None and t[sandbox.STATION] >= 0 and sim.tick >= t[sandbox.OPENED]:
+    if t is not None and sandbox.record_workable(sim, t):
+        # its last workable tick: sandbox._advance expires it once tick >= OPENED + sandbox_task_ticks
         cd = (sandbox.station_cell(cfg, post_cell, t[sandbox.STATION]), t[sandbox.OPENED] + cfg.sandbox_task_ticks - 1)
     c = sim.countup.get(int(npc.id))
     cu = None
@@ -131,9 +133,8 @@ def plan(sim, npc, cd, cu, idx: dict) -> int:
             return go(cd[0], True)
     if cu is not None:
         return go(cu[0], tick == cu[1])
-    rec = sim.filler.get(int(npc.id))
-    ready = rec is None or tick >= rec[sandbox.FILLER_NEXT]
-    return go(sandbox.station_cell(sim.cfg, sim.posts[int(npc.post)][0], sandbox.FILLER_STATION), ready)
+    return go(sandbox.station_cell(sim.cfg, sim.posts[int(npc.post)][0], sandbox.FILLER_STATION),
+              sandbox.filler_ready(sim, npc))
 
 
 def why(P, slot: int, npc, cu, choice, actions) -> str:

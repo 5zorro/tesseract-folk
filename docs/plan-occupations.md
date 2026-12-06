@@ -3574,6 +3574,9 @@ Still open:
       - **The script had to eat for itself:** the first version kept only the brain's eat_pack and starved its
         workers (8.4 collapses per 1,000): the other eat actions eat the pack in a zero-food world (`gotchas.md`).
         Predictions S0-S4 and R1-R4 in the private log ("item O5s step 3"; R1-R4 all HIT).
+      - **Not tuned:** the design above says the starting values are "tuned in step 3"; step 3 ran at them
+        unchanged, since the script earns every kind at those values. The filler's weak separation is the one
+        open tuning question (card O5s-a, option c).
       - **Next:** step 4 (training) is a later relay item; Shelf card O5s-a asks for it and for the urgency stick.
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,

@@ -747,3 +747,13 @@ def test_countup_survives_a_snapshot(tmp_path):
     assert back.countup == sim.countup
     with pytest.raises(ValueError, match="without sandbox_countup"):
         sandbox.from_state(Simulation(Config(**{**BASE, "sandbox_per_npc": True})), sandbox.to_state(sim))
+
+
+def test_loaded_countup_and_filler_records_must_fit_their_windows():
+    """Fresh review 2026-12-06, F2: an open count-up's target far ahead loaded and gave a huge sense."""
+    sim = Simulation(Config(**{**BASE, "sandbox_per_npc": True, "sandbox_countup": True, "sandbox_filler": True}))
+    base = {"tasks": [[-1, 0, 0, 0]], "done": []}
+    for state in ({**base, "countup": [[1, 1, 10 ** 15, 0, 1]]}, {**base, "filler": [[1, 10 ** 6, 0]]}):
+        with pytest.raises(ValueError, match="window|longer than"):
+            sandbox.from_state(sim, state)
+    sandbox.from_state(sim, {**base, "countup": [[1, 1, sim.tick + 3, 0, 1]], "filler": [[1, sim.tick + 5, 0]]})

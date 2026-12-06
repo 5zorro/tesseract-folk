@@ -375,14 +375,14 @@ class Config:
     # station at the area's middle cell, open whenever the shift is on, paying sandbox_filler_wage per press at
     # most once every sandbox_filler_ticks per NPC (a press during the wait is refused), out of the soil with
     # the wage. Lower pay than a task's, so a task is worth leaving the books for. Off by default; the wage and
-    # wait are starting values (the AI-LLM's, plan-occupations "O5s"), tuned in step 3.
+    # wait are starting values (the AI-LLM's, plan-occupations "O5s"); step 3 ran at them untuned (Shelf O5s-a, c).
     sandbox_filler: bool = False
     sandbox_filler_wage: float = 0.1
     sandbox_filler_ticks: int = 10
     # The count-up (relay item O5s step 2c, card O5r's "count-up exact tick"; sim/sandbox.py "The count-up"):
     # each post holder's own second task, at a task station with a target sandbox_countup_ticks ahead; a press
     # on the target tick pays sandbox_wage, a press there earlier spoils it, and it expires the tick after the
-    # target. Needs sandbox_per_npc. Off by default; 6 is a starting value (the AI-LLM's), tuned in step 3.
+    # target. Needs sandbox_per_npc. Off by default; 6 is a starting value (the AI-LLM's); step 3 ran at it.
     sandbox_countup: bool = False
     sandbox_countup_ticks: int = 6
 
