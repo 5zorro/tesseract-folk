@@ -82,7 +82,10 @@ not before (except the sight card, which rung 1 needs now).
   Rooms cost as predicted; the border alone costing 8x was not predicted (predictions.md, item T1c).
   Likely cause (model, untested): every direction the sim gives (post, shrine, secret, memory slots)
   and the scripted walk to a late worker's post (`work.walk_action`) point the shortest way around
-  the wrapped world, so with a border about half point through it. Decision on the Shelf (card T1-a).
+  the wrapped world, so with a border about half point through it. **Decided (5zorro, 2026-12-05, card
+  T1-a):** the directions keep wrapping; brains are to learn the border, using sight (SC1-a) and
+  memory to tell when a sense points wrong. The oracle route (smells that follow walkable paths) is
+  kept as an idea. The cheap check of the cause (card T1-a's option 0) was not run.
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),
@@ -157,14 +160,16 @@ not before (except the sight card, which rung 1 needs now).
 
 ## Open choices
 
-- **SC1-a (Shelf card, now): the sight model.** Directional sight (rays or a view cone), or
-  keep the smell-like fields with walls cutting them? Rung 1 needs no answer (walls block
-  movement and the existing smells either way); rung 7 needs one.
+- **SC1-a, decided (5zorro, 2026-12-05): axis rays under the hood** (option a: N-dimensional,
+  rule 2), **drawn in the viewer as a view cone.** Cone width by role: a forager almost 360 degrees, a
+  hunter narrow, a hunter-gatherer mostly narrow. A narrow cone needs a facing direction, so
+  looking and moving become separate outputs (an NPC can walk south while looking west); that has
+  to be trained, and matters most for hunters. Not built; rung 7 and the hunter world need it.
 - The rest are marked **5zorro's** in their rung and become cards when the rung starts.
 
 ## Status
 
 | Rung | State |
 |---|---|
-| 1 walls | done (relay item T1: rule and viewer 0be7d7a, measurement 2fe58ff; next waits on Shelf card T1-a) |
+| 1 walls | done (relay item T1: rule and viewer 0be7d7a, measurement 2fe58ff); card T1-a decided 2026-12-05 (above); an edge-trained hall is relay item E1 |
 | 2-7 | not started; not on the relay's item list |

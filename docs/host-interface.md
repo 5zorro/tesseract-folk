@@ -4,8 +4,8 @@ What a game (the **host**) must give the simulation core, what the core gives ba
 owns each piece of data. DESIGN section 13 decided that this interface comes first, before
 any native code, and that every game gets a thin **adapter** behind it: the Godot viewer
 first, then 4D Miner. This is a draft by the AI-LLM for 5zorro (relay item H1, 2026-12-05).
-It decides nothing that is 5zorro's: each open choice is listed at the end, with the Shelf
-card that asks it.
+Its open choices were decided by 5zorro on 2026-12-05; section 9 holds each decision (the one
+home for them), and the Shelf card under "Decided" keeps the options and 5zorro's own words.
 
 Sources. Labels follow the project's evidence ranks: **code** = what `sim/` does today (read
 2026-12-05; file and function named), **primary** = a framework's or licence's own text,
@@ -70,9 +70,9 @@ card (relay item SC1).
 **Mapping the grid onto a game's continuous world** (model, the expert's proposal):
 - cells aligned with the game's axes, anchored at a fixed world point (for example the
   settlement's origin, rounded to the game's chunk);
-- a bounded region, not wrapped (card H1-b);
-- a cell about the distance a body walks in one sim tick, so one move a tick stays one cell,
-  and at least one body wide (card H1-e);
+- a bounded region, not wrapped (section 9, H1-b);
+- movement scaled to each body's own game speed, with the reflex queue absorbing the mismatch
+  (decided, section 9, H1-e; the method is open);
 - hysteresis: a body keeps its old cell until it is clearly past the border (for example 0.6
   of a cell), or NPCs standing on a border flicker between cells;
 - walkers: the brain has one axis fewer than the game (DESIGN 13, "a brain's count is one less
@@ -110,9 +110,9 @@ A blocked move pairs a move action with `moved` = 0, which no brain has seen. Wa
 sim itself (relay item T1) give that outcome a source in Python first, and count it, so it
 can be measured before any game exists.
 
-Births the game can't place (no room): the child exists in the sim at its parent's cell, its
-mass counted, and the game retries placing its body. It is never deleted, because deleting it
-would destroy mass (rule 1; card H1-h).
+Births in a crowded spot: the game always places the body, and NPCs pushed against become
+passable for a moment (decided, section 9, H1-h). The child is never deleted, because deleting
+it would destroy mass (rule 1).
 
 ## 4. Who owns what
 
@@ -146,7 +146,7 @@ converts:
 - **Game paused:** no game time passes, so no ticks run.
 - **Lag:** the cap keeps it from spiralling; the sim falls behind game time while bodies keep
   moving.
-- **Away (AFK):** the adapter decides when the player is away (an idle timer, card H1-n) and
+- **Away (AFK):** the adapter decides when the player is away (a per-game setting, by default the render distance: section 9, H1-n) and
   sets `SimClock.player_active`; the sim already pauses aging then and keeps NPCs living
   (code: `sim/clock.py`; `freeze_all_when_afk` freezes everything). Whether hunger and poop
   also pause is open (DESIGN 14).
@@ -169,21 +169,21 @@ When the two disagree (model unless cited):
 | Case | What happens |
 |---|---|
 | an NPC in the sim with no body | the game respawns its body at its cell, or the nearest open one: the sim decides who exists |
-| a body with an unknown sim id | despawned: its mass was never in the sim (card H1-g) |
+| a body with an unknown sim id | adopted: its mass comes in through the outside ledger, and goes back out when it despawns (section 9, H1-g) |
 | no sim file (mod added to an old save) | a first-load setup (primary: Factorio's `on_init`) |
 | tokens don't match | the sim stays off; the files are left alone |
 | an older sim file | the recorded upgrade steps run (primary: Mojang's DataFixerUpper, Factorio's migrations) |
 | a newer sim file | the sim stays off; the file is left alone |
-| after any load | total mass must equal the stored total, or the load is refused (rule 1) |
+| after any load | total mass must equal the stored total plus the ledger's net intake, or the load is refused (rule 1) |
 | the mod removed | unknown for 4D Miner (a gap in the expert's sources) |
 
 ## 7. Version checks, the loader's updater, and the licence
 
 - **Version check.** At start the adapter compares the game's version (4D Miner:
   `getGameVersion()`, primary: `4dm.h`) with the versions the build was tested on. On an
-  unknown version: the sim stays off, the player sees a message, and nothing is saved over the
-  sim file (card H1-j). SKSE works the same way, one game version per build (primary: SKSE's
-  home page). The loader's version is recorded too, because it can re-map the functions a mod
+  unknown version a compatibility pass runs first and the sim still starts, writing what failed,
+  where and why into the game's log and chat (decided, section 9, H1-j). SKSE instead stays off,
+  one game version per build (primary: SKSE's home page). The loader's version is recorded too, because it can re-map the functions a mod
   hooks (primary: `4dm.h` `getFuncAddr`). Every struct passed across the C interface carries an
   interface version number (model).
 - **4DModLoader's auto-updater.** The loader calls itself "the DLL Injector and the
@@ -217,27 +217,28 @@ tick order is `Batch._step`):
 | `snapshot.save` / `load` | core; the adapter calls them from the game's save hooks |
 | `Simulation.sense_at` (the viewer's hover) | core; a debug read for adapters |
 
-## 9. Open choices (each one a Shelf card)
+## 9. Choices and 5zorro's decisions (2026-12-05)
 
-Each line is a decision for 5zorro; the card in `relay/shelf.md` gives the options, costs and
-the AI-LLM's pick. Model throughout: none is measured yet.
+The one home for these decisions; the sections above link here. The cards (now under
+"Decided" in the relay's Shelf) keep the options, costs and 5zorro's own words. Model
+throughout: none is measured yet.
 
-| Card | Decide |
-|---|---|
-| H1-a | Commit timing: does the core commit a move's target cell at decision time and correct it from next tick's report, or wait for the report? |
-| H1-b | World edges: a bounded region with impassable edge cells, or a grid that follows the game's loaded chunks? |
-| H1-c | Passability as a sense: only the `moved` outcome, or a new input saying which neighbours are open? |
-| H1-d | Fields and walls: do fields (stink, scent) spread through walls, or respect passability? |
-| H1-e | Cell size: one body stride per sim tick, or a fixed number of game units per game? |
-| H1-f | Save pairing: one sim file per save slot, or one per world plus a token? |
-| H1-g | A body with an unknown sim id on load: despawn it, or adopt it with mass taken from the soil? |
-| H1-h | A birth the game can't place: alive but unplaced until there's room, or must the game always place it? |
-| H1-i | Game time the player skips: run every tick, a "good enough" bulk update, or freeze the sim? |
-| H1-j | An unknown game version: the sim off with a message, or run with a warning? |
-| H1-k | 4DModLoader's auto-updater: document it and record the loader version, or require a pinned loader? |
-| H1-l | The GPLv3 section 7 exception for closed games: add it now, or later? |
-| H1-m | How the Godot viewer talks to the Python sim: a pipe (Godot launches Python), or local TCP? |
-| H1-n | Away detection: an idle timer in the adapter, or the game's own away state where it has one? |
+| Card | Question | Decided (5zorro) |
+|---|---|---|
+| H1-a | Commit timing: does the core commit a move's target cell at decision time and correct it from next tick's report, or wait for the report? | A per-game setting; default a (commit now, correct next tick). 5zorro: reflex delays barely changed survival when measured, so either is fine. |
+| H1-b | World edges: a bounded region with impassable edge cells, or a grid that follows the game's loaded chunks? | a, but for training only: a hall trained with an edge, to see whether it handles random walls better (relay item E1). Not a default or a code requirement. |
+| H1-c | Passability as a sense: only the `moved` outcome, or a new input saying which neighbours are open? | a now. 5zorro's direction: brains discover blocked cells and the sim records them, so the game's space gets mapped into the sim over time and can later feed a sense (b). Brainstorm open. |
+| H1-d | Fields and walls: do fields (stink, scent) spread through walls, or respect passability? | b: stink (and the other fields) do not pass impassable cells. The Python sim already does this (relay item T1). |
+| H1-e | Cell size: one body stride per sim tick, or a fixed number of game units per game? | Neither as written: scale movement to each body's own game speed, and let the reflex queue absorb the mismatch. How to scale and blur: open. |
+| H1-f | Save pairing: one sim file per save slot, or one per world plus a token? | a: one sim file per save slot, following the game's save rotation (deleted or overwritten with its slot). |
+| H1-g | A body with an unknown sim id on load: despawn it, or adopt it with mass taken from the soil? | b, through a ledger: a body spawned from outside (console, mods) brings its mass from outside, and its mass goes back out when it despawns. Mass conservation counts the ledger. Play worlds don't feed halls of fame. |
+| H1-h | A birth the game can't place: alive but unplaced until there's room, or must the game always place it? | The game always places the body. NPCs block movement, but one pushed against for about 2 seconds becomes passable for a moment, with a bark ("excuse me") or a duck animation. This is the default for every blocked NPC, player included. |
+| H1-i | Game time the player skips: run every tick, a "good enough" bulk update, or freeze the sim? | Prepare b (a rough bulk update) as the default, as most games do. Exact catch-up (a) is affordable for short skips: about 4 ticks per game second, and 1,000 ticks take ~1.1-1.4 s per 4D world. |
+| H1-j | An unknown game version: the sim off with a message, or run with a warning? | b: a compatibility pass runs before the sim starts; on an unknown version the sim still runs, and the warning (what failed, where, why) goes to the game's log and chat. |
+| H1-k | 4DModLoader's auto-updater: document it and record the loader version, or require a pinned loader? | a: document the loader's updater and record its version. |
+| H1-l | The GPLv3 section 7 exception for closed games: add it now, or later? | a: add the exception (the core runs inside a closed game as a separate mod, never as part of its closed source), after an expert consult and a review list the cases where it applies and where not (relay item L1). |
+| H1-m | How the Godot viewer talks to the Python sim: a pipe (Godot launches Python), or local TCP? | a (a pipe) if Godot 4 can pipe to a child program; to be checked when the viewer adapter starts. |
+| H1-n | Away detection: an idle timer in the adapter, or the game's own away state where it has one? | A per-game setting with a default: the player is away when outside the game's render distance (from the engine if it can tell; else a distance from the player's speed, e.g. 5 minutes of sprinting). Beyond it NPCs pause aging, switch to rough updates, or pause, per game. Joins DESIGN 13's level-of-detail study. |
 
 ## 10. The first check (proposed, not run)
 
@@ -248,4 +249,5 @@ them under wait-for-report, because `resolve` runs gives, shares, matings and se
 the cells after the moves within the same tick (code). Wrong if commit-then-correct changes
 any hash (the interface drops something the rules read), or wait-for-report changes none. It
 needs no Godot and takes minutes; if it holds, the stub becomes the conformance test every
-later adapter must pass. It is not on the relay's item list, so it waits on card H1-a.
+later adapter must pass. It is not on the relay's item list. H1-a made commit timing a per-game setting (section 9), so the
+check measures both settings.
