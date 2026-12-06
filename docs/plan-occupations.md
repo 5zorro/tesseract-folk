@@ -3578,6 +3578,38 @@ Still open:
         unchanged, since the script earns every kind at those values. The filler's weak separation is the one
         open tuning question (card O5s-a, option c).
       - **Next:** step 4 (training) is a later relay item; Shelf card O5s-a asks for it and for the urgency stick.
+  - **O5L: the loiter world (relay item LW; 5zorro, attended 2026-12-06: bred workers "always press down" off
+    shift and should loiter near their next shift; the spam pressers walk down too).** Facts and 5zorro's words:
+    `openitems.md` (private) "Off-shift wandering in the sandbox world" and "Spam pressers walk down too; moving
+    shifts". Design written 2026-12-06 by relay leg-20261206-110526, before any code; the AI-LLM's choices, each
+    with its reason. All three rules are off by default, in both engines, with fingerprints unchanged.
+    - **LW1, the ring (`sandbox_margin`, cells; 0 = off).** The occupation area grows by that many cells on every
+      side along axes 0 and 1; the ring counts as at the post (wages, the walk, post pain, the within-reach sense,
+      all through `sandbox.in_area`) but holds no station: the stations keep their cells, so they are now inside
+      the ring. Why: a down-walker held in the 2 x 3 area ended on station 1's row (5zorro's problem case 1); with
+      a ring it ends on a row with no station. Run value 1 (5zorro: "at least one cell"): the area is then 4 x 5.
+    - **LW2, moving shift places (`post_moves`, on or off).** At a post's first tick off shift, before its workers
+      are tended, its cell is drawn again: `World.random_cell` on the keyed stream (tick, post, purpose
+      `keyed.POST_MOVE`), so off walls, and from the seed alone. Its outhouse, area and stations follow (they are
+      computed from the cell); the quiet cells (outhouse poop emits no stink) are recomputed, so poop left in the
+      old outhouse starts to stink. From that tick the direction-to-post sense, the walk and post pain use the new
+      place: a worker knows its next shift's place for the whole time off shift (5zorro: "shift planned to be in
+      x,y", then z,w). The cells are saved in snapshots when the rule is on. Why at the shift's end and not its
+      start: the sense then points at the next place all the time off shift, which loitering needs.
+    - **LW3, the too-far pain (`post_far_pain` per tick, `post_far_distance` steps; 0 pain = off).** Off shift, a
+      post holder more than `post_far_distance` steps (wrapped, summed over axes, as the walk counts them) from its
+      post's cell takes `post_far_pain` damage a tick, cause "far" (its own cause, so a collapse says which pain);
+      not while on its way to the outhouse, as post pain. With `post_pain` inside the area this leaves a band to
+      loiter in. Run values: distance 8 and pain 0.005. Why: with the 4 x 5 area the farthest area cell is 5 steps
+      from the post's cell, so the band holds 125 cells (145 within 8 steps, less the area's 20); the measured
+      off-shift mean is 9.5 steps from the post (openitems), so today's habits sit just outside it. Half
+      `post_pain` (0.01) is the gentle start (5zorro on WL: "start gentle"): a worker who walks straight to its next
+      place after the shift's end (a new place is ~16 steps away on a 32-cell map) loses ~0.04 health a day, while
+      one far for all 200 ticks off shift loses 1.0, a collapse, so the pressure is real. Rule 6: this is a
+      consequence 5zorro chose, like post pain, so a result says brains can learn loitering under pressure, not
+      that it emerged.
+    - **Transition points:** LW1, LW2 and LW3 each built, tested (unit tests and a `tests/test_engines.py` case)
+      and committed on its own; LW4 the four arms' loops run; LW5 measured and recorded here.
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.

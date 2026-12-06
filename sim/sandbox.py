@@ -6,9 +6,10 @@ goes away if nobody works it within `sandbox_task_ticks`.
 
 The rules (the AI-LLM's choices, recorded in the plan's O5 section):
 - **Area:** `sandbox_width` x `sandbox_depth` cells along axes 0 and 1, from the post's
-  cell upward (other axes: the post's own coordinate). With sandbox on, "at the post"
-  (wages, the walk, post pain, the within-reach sense) means within reach of the post's
-  cell or anywhere in the area (`at_post`).
+  cell upward (other axes: the post's own coordinate), plus a ring of `sandbox_margin` cells
+  on every side along axes 0 and 1 (relay item LW1; 0 = no ring) that holds no station. With
+  sandbox on, "at the post" (wages, the walk, post pain, the within-reach sense) means within
+  reach of the post's cell or anywhere in the area, ring included (`at_post`).
 - **Stations:** two, at the area's opposite corners: the post's cell (station 0, "bottom
   left") and the far corner (station 1, "top right").
 - **Tasks (a script picks them):** one at a time per post, only on shift. A task opens at
@@ -130,9 +131,9 @@ MAX_TALLY = 10_000   # tasks one NPC may be owed pay for in a loaded snapshot (f
 
 def check_settings(cfg) -> None:
     for name in ("sandbox_width", "sandbox_depth", "sandbox_task_ticks", "sandbox_gap", "sandbox_chime_delay",
-                 "sandbox_chime_memory", "sandbox_filler_ticks", "sandbox_countup_ticks"):
+                 "sandbox_chime_memory", "sandbox_filler_ticks", "sandbox_countup_ticks", "sandbox_margin"):
         v = getattr(cfg, name)
-        low = 0 if name in ("sandbox_gap", "sandbox_chime_delay", "sandbox_chime_memory") else 1
+        low = 0 if name in ("sandbox_gap", "sandbox_chime_delay", "sandbox_chime_memory", "sandbox_margin") else 1
         if int(v) != v or v < low:
             raise ValueError(f"{name} must be a whole number >= {low}, got {v!r}")
     if cfg.sandbox_chime and not cfg.sandbox:
@@ -167,8 +168,8 @@ def check_settings(cfg) -> None:
         raise ValueError("sandbox needs an area of at least 2 cells (two stations)")
     if cfg.sandbox_filler and cfg.sandbox_width <= 2 and cfg.sandbox_depth <= 2:
         raise ValueError("sandbox_filler needs an area bigger than 2 x 2 (its middle cell would be a task station)")
-    if max(cfg.sandbox_width, cfg.sandbox_depth) > cfg.size // 2:
-        raise ValueError("sandbox area is wider than half the world")
+    if max(cfg.sandbox_width, cfg.sandbox_depth) + 2 * cfg.sandbox_margin > cfg.size // 2:
+        raise ValueError("sandbox area (with its ring, sandbox_margin) is wider than half the world")
     if cfg.wage_rule not in ("meal", "pack"):
         raise ValueError("sandbox pays with the graded wage: wage_rule must be meal or pack")
 
@@ -225,9 +226,11 @@ def station_cell(cfg, post_cell, k: int) -> tuple:
 
 def in_area(cfg, pos, post_cell) -> np.ndarray:
     """Whether pos (one cell, or rows of cells) lies in the area of the post at post_cell
-    (rows too). Works on one cell or on arrays (both engines use it)."""
+    (rows too), its ring (sandbox_margin) included. Works on one cell or on arrays (both engines use it)."""
     d = wrapped_delta(np.asarray(post_cell), np.asarray(pos), cfg.size)   # pos minus the post, wrapped
-    inside = (d[..., 0] >= 0) & (d[..., 0] < cfg.sandbox_width) & (d[..., 1] >= 0) & (d[..., 1] < cfg.sandbox_depth)
+    m = int(cfg.sandbox_margin)
+    inside = ((d[..., 0] >= -m) & (d[..., 0] < cfg.sandbox_width + m)
+              & (d[..., 1] >= -m) & (d[..., 1] < cfg.sandbox_depth + m))
     if d.shape[-1] > 2:
         inside &= np.all(d[..., 2:] == 0, axis=-1)
     return inside

@@ -292,6 +292,15 @@ class Config:
     # its own post while its shift is off takes this damage per tick (cause
     # "pain"), except on its way to or in the outhouse. 0 = off.
     post_pain: float = 0.0
+    # The loiter world (relay item LW, 5zorro 2026-12-06; plan-occupations slice O5 "O5L"), off by default:
+    # post_moves: at a post's first tick off shift its cell is drawn again (keyed, off walls), and its
+    # outhouse, area and stations move with it, so the direction-to-post sense points at the next shift's
+    # place all the time off shift. post_far_pain: off shift, a post holder more than post_far_distance steps
+    # (wrapped, summed over axes) from its post's cell takes this damage per tick (cause "far"), except on its
+    # way to the outhouse; with post_pain inside the area it leaves a band to loiter in. 0 = off.
+    post_moves: bool = False
+    post_far_pain: float = 0.0
+    post_far_distance: int = 8
     # Two nets (plan-occupations O3; relay item O3, 2026-11-28: "freeze the forager,
     # train only the worker net, switch by the shift"): every genome carries a
     # worker net (the forager's shape, sim/brain.py) that picks an adult's actions
@@ -385,6 +394,10 @@ class Config:
     # target. Needs sandbox_per_npc. Off by default; 6 is a starting value (the AI-LLM's); step 3 ran at it.
     sandbox_countup: bool = False
     sandbox_countup_ticks: int = 6
+    # The ring (relay item LW1, 5zorro 2026-12-06: "a ring of at least one cell around the area that counts as
+    # on shift but has no station"; sim/sandbox.py "Area"): the area grows by this many cells on every side
+    # along axes 0 and 1; the stations keep their cells. 0 = off.
+    sandbox_margin: int = 0
 
     # --- terrain (docs/plan-sidescroller.md) --------------------------------
     # Walls (relay item T1, 5zorro 2026-12-05; rung 1): a wall cell can't be entered (a move into one
