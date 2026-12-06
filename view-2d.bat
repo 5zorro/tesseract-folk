@@ -75,7 +75,8 @@ echo    4  effort 1.0         g2a-effort-best-2d: past the threshold, jobs fall
 echo    5  effort 0.5         g2a-effort05-best-2d: the safe side of the threshold
 echo    6  border wall        z3-best-2d at hunger x0.6: collapses rise 8x
 echo    7  rooms              z3-best-2d at hunger x0.6: collapses rise 11x
-echo    8  lopsided food      plain world, seed 0: food type 2 has 0.61 of type 0's
+echo    8  lopsided food      (solved) plain world, seed 0: food type 2 has 0.61 of type 0's
+echo  (solved) = decided, kept to compare against: openitems.md has the decision.
 set "C=1"
 set /p "C=  Choose [1]: "
 set "WORLD=sandbox"
@@ -85,9 +86,9 @@ if "%C%"=="2" (set "P=3" & set "WATCH=the chime names a station for one tick; it
 if "%C%"=="3" (set "P=4" & set "WATCH=the chime is held in a 12-tick scripted buffer the brain reads. Measured: still no brain uses it. Source: MR3, G2b")
 if "%C%"=="4" (set "P=5" & set "WATCH=every press costs hunger. Measured: jobs score 0.33, mean of rounds 1-5; about 1,100 refused presses per race world. Source: MR3, Smaller effort")
 if "%C%"=="5" (set "P=6" & set "WATCH=effort 0.5. Measured: jobs score 0.45, mean of rounds 1-5; about 2,430 refused presses per race world. Source: MR3, Smaller effort")
-if "%C%"=="6" (set "WATCH=red = collapsed. The border ends the wrap-around, but directions still point the wrap way. Measured: 8.0 vs 1.0 collapses per 1,000 NPC-ticks. Source: plan-sidescroller rung 1, card T1-a" & goto :walls)
-if "%C%"=="7" (set "WATCH=red = collapsed. Measured: 11.3 vs 1.0 collapses per 1,000 NPC-ticks. Source: plan-sidescroller rung 1, card T1-a" & goto :walls)
-if "%C%"=="8" (set "WATCH=blue, food type 2, holds 0.61 of type 0's food: its patches overlap. Type another seed to compare. Measured 2026-12-05 for seed 0; over 400 seeds the types even out; the cause: sim/world.py divides each type's patches by their own peak" & goto :plain)
+if "%C%"=="6" (set "WATCH=red = collapsed. The border ends the wrap-around, but directions still point the wrap way. Measured: 8.0 vs 1.0 collapses per 1,000 NPC-ticks, partly the posts' walk script, which can't see walls. Source: plan-sidescroller rung 1, cards T1-a and E1-b" & goto :walls)
+if "%C%"=="7" (set "WATCH=red = collapsed. Measured: 11.3 vs 1.0 collapses per 1,000 NPC-ticks, partly the posts' walk script, which can't see walls. Source: plan-sidescroller rung 1, cards T1-a and E1-b" & goto :walls)
+if "%C%"=="8" (set "WATCH=blue, food type 2, holds 0.61 of type 0's food: its patches overlap. Type another seed to compare. Measured 2026-12-05 for seed 0; over 400 seeds the types even out; the cause: sim/world.py divides each type's patches by their own peak. Solved (5zorro, 2026-12-05): left as is, since every trainer races many seeds" & goto :plain)
 if defined P goto :preset
 echo  Not a choice: %C%
 goto :end
