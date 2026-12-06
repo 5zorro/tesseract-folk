@@ -11,7 +11,7 @@ BASE_ACTIONS = ["stay", "eat", "pick_up", "give", "poop", "mate", "pray", "worsh
 
 # Everything that can lower health. A collapse or death is blamed on whichever
 # cause did the most damage since the NPC was last at full health.
-DAMAGE_CAUSES = ["nutrient_starve", "body_starve", "stink", "smite", "elder", "pain", "potty"]
+DAMAGE_CAUSES = ["nutrient_starve", "body_starve", "stink", "smite", "elder", "pain", "potty", "far"]   # far: LW3
 
 
 # Actions Config.actions_off may switch off (moves, eating and poop stay).

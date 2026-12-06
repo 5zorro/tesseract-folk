@@ -1756,6 +1756,7 @@ class Batch:
                     relieved |= (wn == i) & np.isin(P.id[s], list(sim.relieved))
             stinky &= ~(relieved & self._quiet.reshape(-1)[g])
         pain = self._pain(s, wn)
+        far = self._far(s, wn)
         old = p("old_age")
         elder = P.age[s] > old
         starve = p("starvation_damage")
@@ -1773,7 +1774,10 @@ class Batch:
             P.potty[s[potty]] -= 1
         P.add_damage(s[elder], "elder",
                      p("elder_decline")[elder] * (P.age[s[elder]] - old[elder]) / old[elder], self.tick)
-        heal = ~(starving | thin | stinky | pain | potty | elder) & (lowest > 0.4)
+        if far.any():                           # LW3, after elder, as in the reference
+            P.add_damage(s[far], "far", p("post_far_pain")[far], self.tick)
+            self._count("work_far_ticks", wn[far])
+        heal = ~(starving | thin | stinky | pain | potty | elder | far) & (lowest > 0.4)
         h = s[heal]
         P.health[h] = np.minimum(1.0, P.health[h] + p("heal_rate")[heal])
         whole = h[P.health[h] >= 1.0]
@@ -1791,6 +1795,22 @@ class Batch:
         if self._quiet is not None:
             on &= ~self._quiet.reshape(-1)[wn * self.cells + self._flat(P.pos[slots])]
         P.potty[slots[on]] = self._p("potty_pain_ticks", wn[on]).astype(np.int64)
+
+    def _far(self, s: np.ndarray, wn: np.ndarray) -> np.ndarray:
+        """work.too_far for many: off shift, more than post_far_distance steps from its post's cell,
+        not on its way to the outhouse."""
+        P = self.pop
+        far = np.zeros(s.size, bool)
+        if not self.n_posts:
+            return far
+        k = np.flatnonzero((self._p("post_far_pain", wn) > 0) & (P.post[s] >= 0) & ~P.to_outhouse[s])
+        if not k.size:
+            return far
+        w, post = wn[k], P.post[s[k]]
+        off = (self.tick - self._post_start[w, post]) % self._p("day_length", w) >= self._p("shift_length", w)
+        steps = np.abs(wrapped_delta(P.pos[s[k]], self._post_cell[w, post], self.size)).sum(axis=1)
+        far[k] = off & (steps > self._p("post_far_distance", w))
+        return far
 
     def _pain(self, s: np.ndarray, wn: np.ndarray) -> np.ndarray:
         """work.in_pain for many: within reach of its own post while its shift

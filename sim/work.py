@@ -38,6 +38,7 @@ from .world import wrapped_delta
 WORK_COUNTERS = ("work_assigned", "work_on_time", "work_late", "work_left", "work_walk_ticks",
                  "work_paid", "work_shift_ticks", "work_post_ticks", "work_outhouse_poops",
                  "work_outhouse_walk_ticks", "work_unpaid", "work_pain_ticks", "work_dole",
+                 "work_far_ticks",               # NPC-ticks of the too-far pain (LW3)
                  "worker_ticks")                 # NPC-ticks in the worker net's hours (O3; see
                                                  # Batch._worker_out for what it doesn't mean)
 WAGE_RULES = ("clean", "meal", "pack")
@@ -70,10 +71,21 @@ def in_pain(cfg, tick: int, npc, posts, relieved) -> bool:
     return (tick - start) % cfg.day_length >= cfg.shift_length and at_post(cfg, npc.pos, cell)
 
 
+def too_far(cfg, tick: int, npc, posts) -> bool:
+    """The too-far pain (Config.post_far_pain, relay item LW3): a post holder off shift more than
+    post_far_distance steps (wrapped, summed over axes) from its post's cell, not on its way to the outhouse."""
+    if cfg.post_far_pain <= 0 or npc.post < 0 or npc.to_outhouse:
+        return False
+    cell, start = posts[npc.post]
+    if (tick - start) % cfg.day_length < cfg.shift_length:
+        return False
+    return int(np.abs(wrapped_delta(npc.pos, cell, cfg.size)).sum()) > cfg.post_far_distance
+
+
 def check_work_settings(cfg) -> None:
     if not (np.isfinite(cfg.carry_body_ratio) and cfg.carry_body_ratio >= 0):
         raise ValueError(f"carry_body_ratio must be a number >= 0, got {cfg.carry_body_ratio!r}")
-    for name in ("post_pain", "dole_margin", "dole_satiation"):
+    for name in ("post_pain", "dole_margin", "dole_satiation", "post_far_pain"):
         value = getattr(cfg, name)
         if not (np.isfinite(value) and value >= 0):
             raise ValueError(f"{name} must be a number >= 0, got {value!r}")
@@ -85,6 +97,10 @@ def check_work_settings(cfg) -> None:
         raise ValueError("worker_net needs n_posts (the worker net acts around a post's shift)")
     if cfg.post_moves and not cfg.n_posts:
         raise ValueError("post_moves needs n_posts")
+    if not (isinstance(cfg.post_far_distance, (int, np.integer)) and cfg.post_far_distance >= 0):
+        raise ValueError(f"post_far_distance must be a whole number >= 0, got {cfg.post_far_distance!r}")
+    if cfg.post_far_pain and not cfg.n_posts:
+        raise ValueError("post_far_pain needs n_posts")
     if cfg.freeze_forager and not cfg.worker_net:
         raise ValueError("freeze_forager needs worker_net (otherwise nothing would mutate)")
     if not cfg.n_posts:

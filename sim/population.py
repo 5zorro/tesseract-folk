@@ -44,7 +44,8 @@ CAUSE = {c: i for i, c in enumerate(DAMAGE_CAUSES)}
 # Within one tick, damage is taken in this order (smiting comes from praying,
 # before metabolism; then metabolism's causes in its order). Used to rebuild a
 # damage dict's insertion order, which picks the main cause when two tie.
-_CAUSE_RANK = {"smite": 0, "nutrient_starve": 1, "body_starve": 2, "stink": 3, "pain": 4, "potty": 5, "elder": 6}
+_CAUSE_RANK = {"smite": 0, "nutrient_starve": 1, "body_starve": 2, "stink": 3, "pain": 4, "potty": 5, "elder": 6,
+               "far": 7}      # far (LW3) after elder, so the older causes keep their numbers
 
 
 class Population:

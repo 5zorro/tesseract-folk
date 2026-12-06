@@ -184,6 +184,11 @@ CASES = {
                                                     walls="rooms", n_posts=2, workers_per_post=0, wage_rule="meal",
                                                     wage=1.5, day_length=30, shift_length=12, outhouses=True,
                                                     post_moves=True, post_pain=0.02),
+    "too-far pain (LW3), moving posts, ring": dict(
+        n_posts=2, workers_per_post=0, wage_rule="pack", wage=1.5, eat_pack_action=True, meal_breaks=3,
+        day_length=40, shift_length=15, walk_to_shift=False, sandbox=True, sandbox_task_ticks=6, sandbox_gap=1,
+        sandbox_wage=0.5, post_pain=0.02, sandbox_margin=1, post_moves=True, post_far_pain=0.01,
+        post_far_distance=3),
     "walls, border (T1)": dict(walls="border"),
     "walls, rooms, 4d, diffusion, mate sense": dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms",
                                                      poop_diffusion=0.4, soil_diffusion=0.2, mate_sense=True),

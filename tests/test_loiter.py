@@ -169,3 +169,57 @@ def test_saved_posts_are_checked(tmp_path):
         (path / "state.json").write_text(json.dumps(state))
         with pytest.raises(ValueError, match="post cells"):
             load_snapshot(path)
+
+
+# ------------------------------------------------------------------ LW3: the too-far pain
+@pytest.mark.parametrize("bad, match", [(dict(post_far_pain=-0.1), "post_far_pain"),
+                                        (dict(post_far_pain=float("nan")), "post_far_pain"),
+                                        (dict(post_far_distance=-1), "post_far_distance"),
+                                        (dict(post_far_distance=2.5), "post_far_distance")])
+def test_far_settings_are_checked(bad, match):
+    with pytest.raises(ValueError, match=match):
+        Simulation(Config(**{**BASE, **bad}))
+
+
+def test_far_pain_needs_posts():
+    with pytest.raises(ValueError, match="post_far_pain needs n_posts"):
+        Simulation(Config(size=8, initial_npcs=1, post_far_pain=0.01))
+
+
+def far_world(engine, steps, **extra):
+    """A worker `steps` cells from its post along axis 0, standing still, the far rule at distance 3."""
+    sim = engine(Config(**{**BASE, "post_far_pain": 0.05, "post_far_distance": 3, "sandbox": False,
+                           "wage_rule": "meal", **extra}))
+    npc = sim.npcs[0]
+    npc.pos = offset_cell(sim, steps, 0)
+    return sim, npc
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_far_hurts_only_off_shift_and_past_the_distance(engine):
+    sim, npc = far_world(engine, 4)
+    stay(sim, npc, 15)                                          # ticks 1-14 on shift, 15 off
+    assert counted(sim, "work_far_ticks") == 1
+    assert sim.npcs[0].damage == {"far": pytest.approx(0.05)}
+    near, npc = far_world(engine, 3)                            # at the distance: not too far
+    stay(near, npc, 20)
+    assert counted(near, "work_far_ticks") == 0
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_far_spares_the_way_to_the_outhouse(engine):
+    sim, npc = far_world(engine, 6, outhouses=True)
+    stay(sim, npc, 14)
+    npc = sim.npcs[0]
+    npc.to_outhouse = True                                      # as if its bowel were urgent
+    npc.bowel = 0.5 * sim.cfg.bowel_capacity
+    sim.overrides = {}
+    sim.step()                                                  # tick 15: off shift, walking to the outhouse
+    assert counted(sim, "work_far_ticks") == 0
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_far_is_a_cause_of_collapse(engine):
+    sim, npc = far_world(engine, 5, post_far_pain=0.6)
+    stay(sim, npc, 16)                                          # two far ticks: 1.2 damage
+    assert counted(sim, "collapse_far") == 1

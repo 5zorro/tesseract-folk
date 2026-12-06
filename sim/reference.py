@@ -699,6 +699,9 @@ class ReferenceSimulation:
             npc.potty -= 1
         if npc.age > cfg.old_age:
             damage["elder"] = cfg.elder_decline * (npc.age - cfg.old_age) / cfg.old_age
+        if work.too_far(cfg, self.tick, npc, self.posts):     # LW3, after elder (population._CAUSE_RANK)
+            damage["far"] = cfg.post_far_pain
+            self.stats.count("work_far_ticks")
 
         if damage:
             for cause, amount in damage.items():
