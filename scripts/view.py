@@ -25,9 +25,15 @@ rounds (plain wage x0.25, whose easy end is hunger x0.3: runs/relay-O5/calib-2d-
 Controls:
     click   select an NPC (its details in the panel; in 4D the view follows it). If it dies,
             the selection is dropped and a 4D view stays where it was
+    time    the speed of sim time, in ticks per second, from 0.5/s to 1920/s (the start is --speed,
+            30/s by default: one tick a frame). The block at the bottom of the side panel shows the
+            asked rate, the rate really measured (lower when the machine can't keep up), and:
+              buttons  pause/play, step 1 tick, slower, faster
+              bar      click a rate to jump to it (the lit one is the current rate)
+            Keys and mouse do the same:
     SPACE   pause / resume
     .       one tick while paused
-    + / -   more / fewer ticks per frame
+    + / -   faster / slower (also UP / DOWN arrows, and the mouse wheel anywhere in the window)
     A       toggle player AFK (aging pauses while AFK)
     F       turn the clock: fast-forward 500 ticks with aging on
     S       reveal / hide the deity's secrets (gold rings)
@@ -61,6 +67,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import sys
+import time
 from collections import Counter, deque
 from pathlib import Path
 
@@ -80,6 +87,7 @@ PANEL = 330           # pixels for the side panel
 HOVER = 400           # pixels for the hover panel (item V2), right of the side panel
 HISTORY = 8           # last actions kept per NPC
 COLLAPSE_SHOW = 40    # ticks an NPC stays red after a collapse
+FPS = 30              # frames drawn per second, at most (the clock's cap)
 WORLDS = ("zero-food", "sandbox", "plain")
 POOLS = {2: "snapshots/z3-best-2d", 4: "snapshots/z5-best-4d"}   # default --pool by dims
 
@@ -341,12 +349,12 @@ def draw_npcs(screen, font, sim, rec: Recorder, view: Slice, cell: int, selected
             screen.blit(font.render(str(count), True, (255, 255, 255)), (x * cell + 2, y * cell + 1))
 
 
-def panel_lines(sim, rec: Recorder, view: Slice, selected, paused: bool, speed: int, npcs, states) -> list[tuple]:
-    """The panel's text, as (text, colour) rows."""
+def panel_lines(sim, rec: Recorder, view: Slice, selected, npcs, states) -> list[tuple]:
+    """The panel's text, as (text, colour) rows. The speed of time has its own block (draw_time)."""
     cfg = sim.cfg
     white, dim = (230, 230, 230), (150, 150, 160)
     afk = "" if sim.clock.player_active else "   AFK (aging paused)"
-    lines = [(f"tick {sim.tick}   pop {len(npcs)}   {'PAUSED' if paused else f'x{speed}'}{afk}", white)]
+    lines = [(f"tick {sim.tick}   pop {len(npcs)}{afk}", white)]
     if sim.stats.history:
         h = sim.stats.history[-1]
         lines.append((f"gen {h['max_generation']}   births {h['births']}   gives {h['gives']} (last window)", dim))
@@ -399,7 +407,7 @@ def lender(npcs, selected):
     return next((n for n in npcs if n.id == selected), npcs[0] if npcs else None)
 
 
-def draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets, hover=None, small=None) -> None:
+def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, small=None) -> None:
     npcs = sim.npcs                                # one read per frame (each read builds views)
     states = [rec.state(n) for n in npcs]
     screen.fill((10, 10, 14))
@@ -411,8 +419,13 @@ def draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets, h
         draw_secrets(screen, sim, view, cell)
     draw_npcs(screen, font, sim, rec, view, cell, selected, npcs, states)
     x = sim.cfg.size * cell + 10
-    for i, (text, c) in enumerate(panel_lines(sim, rec, view, selected, paused, speed, npcs, states)):
+    lines = panel_lines(sim, rec, view, selected, npcs, states)
+    rows = (screen.get_height() - TIME_H - 8) // 18          # the time block keeps the panel's bottom
+    if len(lines) > rows:
+        lines = lines[:rows - 1] + [(f"... {len(lines) - rows + 1} more rows", (150, 150, 160))]
+    for i, (text, c) in enumerate(lines):
         screen.blit(font.render(text, True, c), (x, 8 + 18 * i))
+    draw_time(screen, small or font, tc, time_widgets(x, screen.get_height()))
     if small is not None:
         if hover is not None:
             hx, hy = view.plane(hover)
@@ -438,6 +451,127 @@ def pick(sim, view: Slice, cell: int, mouse) -> int | None:
         if d < best_d:
             best, best_d = n.id, d
     return best
+
+
+# ------------------------------------------------------------------ the speed of time
+# The rates the controls step through, in ticks per second. 30/s is one tick a frame (the old
+# "x1", the slowest the viewer had); 1920/s is 64 ticks a frame, the old top speed.
+RATES = (0.5, 1, 2, 5, 10, 30, 60, 120, 240, 480, 960, 1920)
+TIME_H = 112          # pixels the time block takes at the bottom of the side panel
+
+
+class TimeControl:
+    """How fast sim time runs: a rate in ticks per second, paused or not. Each frame adds
+    rate / FPS to a budget and runs its whole ticks, so 2 ticks/s runs one tick every 15th frame.
+    The budget counts frames, not wall time, so what runs in N frames is the same on every
+    machine; a slow machine just draws fewer frames a second, and `measured` (ticks run per
+    second of wall time, updated each second) shows the rate it really got."""
+
+    def __init__(self, rate: float):
+        if not rate > 0:
+            raise ValueError(f"the rate must be above 0 ticks per second, got {rate}")
+        self.rate, self.paused, self.step_pending, self.budget = float(rate), False, False, 0.0
+        self.ran, self.measured, self._mark = 0, None, None
+
+    def slower(self) -> None:
+        self.rate = max((r for r in RATES if r < self.rate), default=RATES[0])
+
+    def faster(self) -> None:
+        self.rate = min((r for r in RATES if r > self.rate), default=RATES[-1])
+
+    def due(self) -> int:
+        """Ticks to run this frame (call once a frame)."""
+        if self.paused:
+            n, self.budget = int(self.step_pending), 0.0
+        else:
+            self.budget += self.rate / FPS
+            n = int(self.budget + 1e-9)            # 1e-9: so 15 x (2/30) counts as the 1 tick it is
+            self.budget -= n
+        self.step_pending = False                  # "." only steps while paused, as before
+        self.ran += n
+        return n
+
+    def measure(self, now: float) -> None:
+        """Update `measured` once a second of wall time has passed (`now` in seconds)."""
+        if self._mark is None or self.paused:
+            self._mark = (now, self.ran)
+            self.measured = None if self.paused else self.measured
+            return
+        t0, r0 = self._mark
+        if now - t0 >= 1.0:
+            self.measured, self._mark = (self.ran - r0) / (now - t0), (now, self.ran)
+
+    def apply(self, action: tuple) -> None:
+        """Do one control's action (see time_widgets)."""
+        kind = action[0]
+        if kind == "pause":
+            self.paused = not self.paused
+        elif kind == "step":
+            self.paused, self.step_pending = True, True
+        elif kind == "slower":
+            self.slower()
+        elif kind == "faster":
+            self.faster()
+        elif kind == "rate":
+            self.rate = float(action[1])
+
+
+def rate_label(r: float) -> str:
+    """A rate in a few characters: .5, 30, 1.9k."""
+    if r >= 1000:
+        return f"{r / 1000:.1f}k"
+    return f"{r:g}".lstrip("0") if r < 1 else f"{r:g}"
+
+
+def time_widgets(x: int, height: int) -> list[tuple]:
+    """The time block's clickable parts, as (rect, action, label): a row of buttons, then the
+    bar of RATES. Placed at the bottom of the side panel, `x` its left edge."""
+    top = height - TIME_H + 56
+    widgets = []
+    for i, (action, label) in enumerate([(("pause",), "pause"), (("step",), "step 1"),
+                                         (("slower",), "slower"), (("faster",), "faster")]):
+        widgets.append((pygame.Rect(x + i * 77, top, 72, 22), action, label))
+    width = (PANEL - 20) // len(RATES)
+    for i, r in enumerate(RATES):
+        widgets.append((pygame.Rect(x + i * width, top + 28, width - 2, 22), ("rate", r), rate_label(r)))
+    return widgets
+
+
+def time_click(tc: TimeControl, widgets, pos) -> bool:
+    """Apply the control under `pos`, if any; True when one was hit."""
+    for rect, action, _label in widgets:
+        if rect.collidepoint(pos):
+            tc.apply(action)
+            return True
+    return False
+
+
+def time_lines(tc: TimeControl) -> list[tuple]:
+    """The time block's text: what is asked, what was measured, and the controls."""
+    white, dim = (230, 230, 230), (150, 150, 160)
+    per = tc.rate / FPS
+    frame = (f"{per:g} tick{'s' if per != 1 else ''} a frame" if per >= 1
+             else f"1 tick every {1 / per:g} frames")
+    state = "PAUSED  (. or step 1 = one tick)" if tc.paused else (
+        f"measured {tc.measured:.1f} ticks/s" if tc.measured is not None else "measuring...")
+    return [(f"time: {rate_label(tc.rate)} ticks/s asked ({frame})", white),
+            (f"  {state}", (255, 180, 40) if tc.paused else white),
+            ("  + / - , UP / DOWN, mouse wheel, or click below", dim)]
+
+
+def draw_time(screen, font, tc: TimeControl, widgets) -> None:
+    """The time block: its text, the buttons, and the rate bar with the current rate lit."""
+    x, top = widgets[0][0].x, screen.get_height() - TIME_H
+    for i, (text, c) in enumerate(time_lines(tc)):
+        screen.blit(font.render(text, True, c), (x, top + 4 + 16 * i))
+    for rect, action, label in widgets:
+        lit = (action[0] == "rate" and action[1] == tc.rate) or (action[0] == "pause" and tc.paused)
+        if action[0] == "pause":
+            label = "play" if tc.paused else "pause"
+        pygame.draw.rect(screen, (90, 140, 220) if lit else (45, 45, 58), rect)
+        pygame.draw.rect(screen, (120, 120, 140), rect, 1)
+        text = font.render(label, True, (240, 240, 240))
+        screen.blit(text, text.get_rect(center=rect.center))
 
 
 # ------------------------------------------------------------------ hover (item V2)
@@ -581,7 +715,8 @@ def parse(argv=None) -> argparse.Namespace:
                     "(or --set's), e.g. sandbox_chime=true,sandbox_effort=0.5")
     ap.add_argument("--founders", type=int, default=None, help="founders (o5b_calibrate's default)")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--speed", type=int, default=1, help="ticks per frame at the start")
+    ap.add_argument("--speed", type=float, default=30, help="ticks per second at the start (30 = one tick a "
+                    f"frame; the controls step through {', '.join(rate_label(r) for r in RATES)})")
     ap.add_argument("--frames", type=int, default=0, help="quit after N frames (0 = run until closed)")
     ap.add_argument("--select", type=int, default=None, help="NPC id selected at the start")
     ap.add_argument("--shot", default=None, help="save the last frame to this PNG")
@@ -596,6 +731,8 @@ def main(argv=None) -> tuple:
     cfg = sim.cfg
     if cfg.dims < 2:
         sys.exit("The viewer draws worlds of 2 or more dimensions. Use run_headless.py for 1D.")
+    if not a.speed > 0:
+        sys.exit(f"--speed must be above 0 ticks per second, got {a.speed:g}")
     cell = max(VIEW // cfg.size, 4)
     rec = Recorder(sim)
     rec.after_tick()
@@ -616,7 +753,7 @@ def main(argv=None) -> tuple:
         font = pygame.font.Font(None, 20)
         small = pygame.font.Font(None, 17)
         clock = pygame.time.Clock()
-        paused, speed, frames, step_once, secrets = False, a.speed, 0, False, False
+        tc, frames, secrets = TimeControl(a.speed), 0, False
         running = True
         while running:
             for event in pygame.event.get():
@@ -625,14 +762,18 @@ def main(argv=None) -> tuple:
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     if event.pos[0] < cfg.size * cell:
                         selected = pick(sim, view, cell, event.pos)
+                    else:
+                        time_click(tc, time_widgets(cfg.size * cell + 10, screen.get_height()), event.pos)
+                elif event.type == pygame.MOUSEWHEEL:
+                    tc.faster() if event.y > 0 else tc.slower()
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         running = selected is not None
                         selected = None
                     elif event.key == pygame.K_SPACE:
-                        paused = not paused
+                        tc.apply(("pause",))
                     elif event.key == pygame.K_PERIOD:
-                        step_once = True
+                        tc.step_pending = tc.paused
                     elif event.key == pygame.K_a:
                         sim.clock.player_active = not sim.clock.player_active
                     elif event.key == pygame.K_f:
@@ -644,15 +785,14 @@ def main(argv=None) -> tuple:
                         view.next_pair()
                     elif event.key == pygame.K_p and cfg.dims > 2:
                         view.project = not view.project
-                    elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
-                        speed = min(64, speed * 2)
-                    elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
-                        speed = max(1, speed // 2)
-            if not paused or step_once:
-                for _ in range(1 if paused else speed):
-                    sim.step()
-                    rec.after_tick()
-                step_once = False
+                    elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS, pygame.K_UP):
+                        tc.faster()
+                    elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS, pygame.K_DOWN):
+                        tc.slower()
+            for _ in range(tc.due()):
+                sim.step()
+                rec.after_tick()
+            tc.measure(time.perf_counter())
             if selected is not None:
                 followed = next((n for n in sim.npcs if n.id == selected), None)
                 if followed is None:
@@ -660,10 +800,10 @@ def main(argv=None) -> tuple:
                 else:
                     view.fixed = [int(v) for v in followed.pos]
             mouse = pinned if pinned is not None else pygame.mouse.get_pos()
-            draw(screen, font, sim, rec, view, cell, selected, paused, speed, secrets,
+            draw(screen, font, sim, rec, view, cell, selected, tc, secrets,
                  hover_cell(sim, view, cell, mouse), small)
             pygame.display.flip()
-            clock.tick(30)
+            clock.tick(FPS)
             frames += 1
             if a.frames and frames >= a.frames:
                 running = False

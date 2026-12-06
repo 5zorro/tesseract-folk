@@ -48,7 +48,7 @@ def test_clonal_world_every_founder_runs_the_brain(tmp_path):
 def test_viewer_runs_headless(tmp_path, world, dims):
     shot = tmp_path / "frame.png"
     sim, rec = view.main(["--world", world, "--dims", str(dims), "--pool", str(pool(tmp_path, dims)),
-                          "--founders", "6", "--frames", "3", "--speed", "4", "--shot", str(shot)])
+                          "--founders", "6", "--frames", "3", "--speed", "120", "--shot", str(shot)])
     assert shot.stat().st_size > 0
     assert sim.tick == 12
     for n in sim.npcs:
@@ -182,3 +182,69 @@ def test_walls_are_drawn_and_named(tmp_path):
     assert sim.world.wall is not None and shot.stat().st_size > 0
     assert "wall" in view.tile_lines(sim, (0, 3))[-1][0]
     assert "wall" not in view.tile_lines(sim, (2, 3))[-1][0]
+
+
+def test_time_runs_at_the_asked_rate_and_steps_through_the_rates():
+    """Slower than one tick a frame works (the old floor), and the budget counts frames."""
+    tc = view.TimeControl(2)
+    assert sum(tc.due() for _ in range(view.FPS * 3)) == 6          # 2 ticks/s for 3 seconds of frames
+    tc.rate = 120
+    assert [tc.due() for _ in range(3)] == [4, 4, 4]
+    tc = view.TimeControl(30)
+    for _ in range(20):
+        tc.slower()
+    assert tc.rate == view.RATES[0] == 0.5
+    for _ in range(20):
+        tc.faster()
+    assert tc.rate == view.RATES[-1]
+    tc = view.TimeControl(7)                                         # off the ladder (--speed 7)
+    tc.slower()
+    assert tc.rate == 5
+    with pytest.raises(ValueError):
+        view.TimeControl(0)
+
+
+def test_pause_and_step():
+    tc = view.TimeControl(60)
+    tc.apply(("pause",))
+    assert [tc.due() for _ in range(5)] == [0] * 5
+    tc.apply(("step",))
+    assert tc.due() == 1 and tc.due() == 0 and tc.paused
+    tc.step_pending = True
+    tc.apply(("pause",))                                             # resumed: "." does nothing extra
+    assert tc.due() == 2
+
+
+def test_time_controls_are_clickable_and_inside_the_panel():
+    x, height = 730, 720
+    widgets = view.time_widgets(x, height)
+    for rect, _action, _label in widgets:
+        assert x <= rect.left and rect.right <= x - 10 + view.PANEL and rect.bottom <= height
+        assert rect.top >= height - view.TIME_H
+    tc = view.TimeControl(30)
+    bar = {action[1]: rect for rect, action, _ in widgets if action[0] == "rate"}
+    assert set(bar) == set(view.RATES)
+    assert view.time_click(tc, widgets, bar[2].center) and tc.rate == 2
+    buttons = {action[0]: rect for rect, action, _ in widgets if action[0] != "rate"}
+    view.time_click(tc, widgets, buttons["faster"].center)
+    assert tc.rate == 5
+    view.time_click(tc, widgets, buttons["pause"].center)
+    assert tc.paused
+    assert not view.time_click(tc, widgets, (x + 5, 10))            # the text area is not a control
+
+
+def test_measured_rate_comes_from_wall_time():
+    tc = view.TimeControl(30)
+    tc.measure(0.0)
+    for _ in range(30):
+        tc.due()
+    tc.measure(0.5)
+    assert tc.measured is None                                       # under a second: not yet
+    tc.measure(2.0)
+    assert tc.measured == 15.0                                       # 30 ticks in 2 s: a slow machine
+    assert "measured 15.0" in view.time_lines(tc)[1][0]
+
+
+def test_bad_speed_is_refused():
+    with pytest.raises(SystemExit, match="--speed"):
+        view.main(["--world", "plain", "--frames", "1", "--speed", "0"])

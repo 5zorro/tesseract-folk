@@ -88,7 +88,7 @@ set /p "FOUNDERS=  Founders [view.py's default]: "
 set "SEED=0"
 set /p "SEED=  Seed [0]: "
 set "SPEED="
-set /p "SPEED=  Ticks per frame at the start [view.py's default]: "
+set /p "SPEED=  Ticks per second at the start, e.g. 2 to watch closely [30]: "
 set "MORE="
 set /p "MORE=  Extra rules, e.g. outhouses=true [none]: "
 
@@ -120,7 +120,7 @@ goto :run
 :run
 echo.
 echo  Running: %PY% scripts\view.py %OPTS%
-echo  (in the window: SPACE pause, + / - speed, click an NPC, ESC quit)
+echo  (in the window: SPACE pause, + / - or the wheel or the buttons for speed, click an NPC, ESC quit)
 echo.
 "%PY%" scripts\view.py %OPTS%
 
