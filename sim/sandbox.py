@@ -30,7 +30,8 @@ The rules (the AI-LLM's choices, recorded in the plan's O5 section):
   world, like the post's direction). All zero without a post or an open task.
 
 State per world, shared by both engines through these helpers: `sim.tasks` (per post:
-open station or -1, last open tick, next opening tick, tasks opened so far) and
+open station or -1, last open tick, next opening tick, tasks opened so far), with
+`sandbox_per_npc` `sim.npc_tasks` instead (the same record per NPC id; "Per-NPC tasks" below), and
 `sim.sandbox_done` ({NPC id: tasks done since its last payment}).
 
 **The chime** (`sandbox_chime`, relay item G1, 5zorro 2026-11-30: a memory gym, "chime
@@ -65,7 +66,9 @@ and advanced by the same rules as a post's (opens at its first shift tick, then 
 ended; with the chime, its station is drawn keyed on the NPC's id and only the owner hears it). Only the owner
 can work its task, at the post's shared stations (several NPCs may stand on one cell), and its senses read
 its own task. The per-post records (`sim.tasks`) stay idle in this mode, so scripts that read them (the
-viewer, the gym) see no task. Dead NPCs' records are dropped once a day, as the tallies are.
+viewer, the gym) see no task. Dead NPCs' records are dropped once a day, as the tallies are. A record is
+not reset if its owner's post changes: posts are never released or swapped today; a rule that moves posts
+must reset it.
 """
 from __future__ import annotations
 
@@ -78,11 +81,11 @@ from .world import wrapped_delta
 
 # With the chime, "opened" counts chimes: a task chimed but not yet workable when the shift ends
 # counts as unfinished.
-# sandbox_unfinished: still open when the shift ended (so opened = done + expired + unfinished,
-# plus one if a task is open now)
+# sandbox_unfinished: still open when the shift ended, or (per-NPC tasks) when its dead owner's record was
+# dropped (so opened = done + expired + unfinished, plus one for each task open now)
 SANDBOX_COUNTERS = ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_unfinished", "sandbox_refused")
 N_STATIONS = 2
-# A post's task record (sim.tasks[post]) is a list of four whole numbers, indexed by:
+# A task record (a post's, sim.tasks[post], or an NPC's, sim.npc_tasks[id]) is a list of four whole numbers:
 STATION, OPENED, NEXT, COUNT = range(4)   # open station (-1: none), tick it opened, next opening tick, opened so far
 MAX_TALLY = 10_000   # tasks one NPC may be owed pay for in a loaded snapshot (far above any real shift)
 
@@ -159,9 +162,14 @@ def in_area(cfg, pos, post_cell) -> np.ndarray:
     return inside
 
 
+def fresh_task() -> list[int]:
+    """A task record with no task open (STATION, OPENED, NEXT, COUNT)."""
+    return [-1, 0, 0, 0]
+
+
 def fresh_tasks(n_posts: int) -> list[list[int]]:
-    """Per post: a task record (STATION, OPENED, NEXT, COUNT)."""
-    return [[-1, 0, 0, 0] for _ in range(n_posts)]
+    """Per post: a task record."""
+    return [fresh_task() for _ in range(n_posts)]
 
 
 def step(sim) -> None:
@@ -169,23 +177,23 @@ def step(sim) -> None:
     time is up, then open one if the shift is on and its gap has passed. Off shift no
     task is open, and the next one opens at the shift's first tick."""
     cfg = sim.cfg
-    if sim.tick % cfg.day_length == 0 and sim.sandbox_done:
-        # once a day: drop the tallies of NPCs that died before being paid (they'd pile up)
+    if sim.tick % cfg.day_length == 0 and (sim.sandbox_done or sim.chime_heard or sim.npc_tasks):
+        # once a day: drop what the dead left (tallies of NPCs that died before being paid, buffers,
+        # per-NPC records), so it doesn't pile up; a dead owner's open task counts as unfinished
         alive = {int(n.id) for n in sim.npcs if n.alive}
         sim.sandbox_done = {k: v for k, v in sim.sandbox_done.items() if k in alive}
-    if sim.tick % cfg.day_length == 0 and sim.chime_heard:   # the dead and the faded, once a day
-        alive = {int(n.id) for n in sim.npcs if n.alive}
         sim.chime_heard = {k: v for k, v in sim.chime_heard.items()
                            if k in alive and sim.tick - v[0] < cfg.sandbox_chime_memory}
-    if sim.tick % cfg.day_length == 0 and sim.npc_tasks:     # per-NPC tasks: drop the dead's, once a day
-        alive = {int(n.id) for n in sim.npcs if n.alive}
+        for k, t in sim.npc_tasks.items():
+            if k not in alive and t[STATION] >= 0:
+                sim.stats.count("sandbox_unfinished")
         sim.npc_tasks = {k: v for k, v in sim.npc_tasks.items() if k in alive}
     if cfg.sandbox_per_npc:            # each holder's own record, on its post's shift
         for npc in sim.npcs:
             if npc.alive and npc.post >= 0:
                 i = int(npc.id)
                 start = sim.posts[int(npc.post)][1]
-                _advance(sim, sim.npc_tasks.setdefault(i, [-1, 0, 0, 0]), i, start, lambda i=i: (i,))
+                _advance(sim, sim.npc_tasks.setdefault(i, fresh_task()), i, start, lambda i=i: (i,))
         return
     for k, (cell, start) in enumerate(sim.posts):
         _advance(sim, sim.tasks[k], k, start,
@@ -237,18 +245,24 @@ def _workable(sim, t: list) -> bool:
     return t[STATION] >= 0 and sim.tick >= t[OPENED]
 
 
+def _post_task(sim, post: int) -> list:
+    if sim.cfg.sandbox_per_npc:      # scripts that read per-post tasks would silently see none (gotchas.md)
+        raise ValueError("per-post tasks are idle with sandbox_per_npc: read sandbox.task_of(sim, npc)")
+    return sim.tasks[post]
+
+
 def chiming(sim, post: int) -> bool:
     """Whether post's chime sounds this tick (its task was drawn this tick)."""
-    return _chiming(sim, sim.tasks[post])
+    return _chiming(sim, _post_task(sim, post))
 
 
 def workable(sim, post: int) -> bool:
     """Whether post has a task that can be worked now (open, and past the chime's delay)."""
-    return _workable(sim, sim.tasks[post])
+    return _workable(sim, _post_task(sim, post))
 
 
 def act(sim, npc) -> bool:
-    """The sandbox action: work the open task of the NPC's post from its station."""
+    """The sandbox action: work the NPC's open task (its post's, or its own with sandbox_per_npc) from its station."""
     if sim.cfg.sandbox_effort:          # effort: every press costs, done or refused
         npc.nutrients[:] = np.maximum(npc.nutrients - sim.cfg.sandbox_effort * sim.cfg.nutrient_decay, 0.0)
     t = task_of(sim, npc)
@@ -320,7 +334,7 @@ def from_state(sim, state: dict | None) -> None:
         done = {int(k): int(v) for k, v in state.get("done", [])}
         heard = {int(k): (int(when), int(station)) for k, when, station in state.get("heard", [])}
         own = {int(row[0]): [int(v) for v in row[1:]] for row in state.get("npc_tasks", [])}
-    except (TypeError, ValueError, IndexError) as e:
+    except (TypeError, ValueError, IndexError, KeyError) as e:
         raise ValueError(f"sandbox state is malformed: {e}") from e
     def fits(t):
         return len(t) == 4 and -1 <= t[STATION] < N_STATIONS and min(t[OPENED], t[NEXT], t[COUNT]) >= 0

@@ -3473,8 +3473,8 @@ Still open:
       5zorro asked for scripted senses that "act like smells" (card G2-a); a diffusing field per station would be
       a bigger rule for no new information at this rung. In order:
       (a) the countdown (built); (b) **the filler** (the accounting books): a third station at the area's middle
-      cell, always open on shift, paying `sandbox_filler_wage` per press done (lower than `sandbox_wage`, a
-      starting value of 0.1 to 0.4's countdown) at most once every `sandbox_filler_ticks` (a starting 10), so
+      cell, always open on shift, paying `sandbox_filler_wage` per press done (lower than `sandbox_wage`: a
+      starting 0.1, against the countdown's 0.4) at most once every `sandbox_filler_ticks` (a starting 10), so
       pressing it on every tick is no money pump; pay from the soil as the wage is (rule 1); (c) **the count-up**:
       opens at a station with a target `sandbox_countup_ticks` ahead (a starting 6); a press on the target tick
       pays `sandbox_wage`, a press on the station before it spoils the task (counted as spoiled), and it expires
@@ -3500,6 +3500,11 @@ Still open:
       snapshot resumes), `tests/test_engines.py` cases "sandbox per-NPC tasks ... (O5s)" in 2D (with the chime
       buffer and effort) and 4D, the engines compare the per-NPC records. Fingerprints unchanged (six hashes equal
       to the previous commit's on this machine).
+      After the fresh review (2026-12-06): `sandbox_per_npc` can't change mid-run (it is in `STRUCTURAL`); the
+      per-post helpers `chiming` and `workable` refuse a per-NPC world; a dead owner's open task counts as
+      unfinished when its record is dropped, so opened = done + expired + unfinished + open still holds; direct
+      tests for the per-NPC chime, a record made mid-shift and the dead owner. The scripts that read `sim.tasks`
+      are open items (`gotchas.md`).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.

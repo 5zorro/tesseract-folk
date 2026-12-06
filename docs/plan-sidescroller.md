@@ -111,23 +111,34 @@ not before (except the sight card, which rung 1 needs now).
     at x0.35 (`o2_race_loop.py --report-only --csv runs/relay-E1/e1-{border,none}-2d.json`).
   - Predictions: blocked moves -25% MISS, collapses -25% MISS, the control HIT; crowding alone and
     "the excess is newborns" both measured false (the private predictions log, "item E1").
-  - **Why (measured 2026-12-06, relay leg-20261206-040418): the border bred breeders, not
-    wall-avoiders.** In the same no-walls x0.6 world, the border run's founders choose "mate" on
-    282 of every 1,000 ticks (se 21), against 24 (3) for the no-walls run and 14 (1) for Z3's
-    hall, and have 3.75 children per 1,000 ticks against 1.13 and 0.57
-    (`runs/relay-E1/proxy/effort-x06.json`). Per 1,000 moves acted on, they walk into a wall as
-    often as untrained brains: rooms 405 (10) vs 385 (5) vs 394 (6); border 309 vs 318 vs 314
-    (`runs/relay-E1/proxy/moves-x06.json`). So the "fewer blocked moves" above is fewer moves,
-    and the extra collapses are the mating time's cost. The border arm's training worlds made
-    1.3x the NPCs of the no-walls arm's at round 1 and 2.0-2.9x at rounds 2-5 (its nursery
-    snapshots): selected, not only the world. The AI-LLM's reading (model, from a proxy search:
-    life-history theory, where deaths an animal can't avoid select for earlier, more breeding):
-    a wall adds collapses the brains can't see coming (no passability sense, only `moved` = 0
-    after a bump: card H1-c), births decide which lineages fill a nursery, and the hall's merit
-    ignores births, so breeding is the cheapest way to win. Measuring stick from here on: wall
-    skill is blocked moves per move acted on, not per NPC-tick. The probes are kept beside their
-    results (`runs/relay-E1/proxy/`). What next (breeding taken out of training, a wall sense
-    first, or a pause until sight and memory exist) is 5zorro's call.
+  - **Why (measured 2026-12-06, relay leg-20261206-040418): the border bred breeders, and their
+    own moves bump walls less.** Standard errors below are by brain entry (8 entries x 5 seeds).
+    - In the same no-walls x0.6 world, the border run's founders choose "mate" on 282 of every
+      1,000 ticks (se 50), against 24 (7) for the no-walls run and 14 (1) for Z3's hall, and have
+      3.75 (0.12) children per 1,000 ticks against 1.12 (0.31) and 0.57 (0.06)
+      (`runs/relay-E1/proxy/effort-x06.json`). The mating time is a likely cost behind their
+      extra collapses (model).
+    - Blocked moves per 1,000 moves the **brains chose** (not the posts' scripted walk): rooms
+      103 (7) for the border run vs 186 (6) no-walls vs 180 (12) Z3's hall, 44% fewer; on the
+      border world 110 (8) vs 130 (6) vs 126 (11), 16% fewer
+      (`runs/relay-E1/proxy/brainmoves-x06.json`). Whether that is turning after a bump or
+      another way of moving (e.g. staying near mates) is untested.
+    - **The posts' walk can't see walls.** With `walk_to_shift` on (this world), workers off their
+      post are walked by a script (`sim/work.py` `walk_action`: straight along the wrapped
+      difference) that makes 51-65% of all moves here and, on one world per pool, 70-95% of the
+      blocked moves (the fresh review of 2026-12-06). An earlier count per move acted on
+      (`moves-x06.json`: no difference between pools) mostly scored that script, not the brains.
+      The walk is a likely part of T1c's 8x collapses on the border (untested).
+    - The border arm's training worlds made 1.3x the NPCs of the no-walls arm's at round 1 and
+      2.0-2.9x at rounds 2-5 (`next_id` of each nursery snapshot
+      `snapshots/e1-{border,none}-2d/brains/r*-n*/state.json`, mean of 6): selected, not only
+      the world. The AI-LLM's reading (model, from a proxy search: life-history theory, where
+      deaths an animal can't avoid select for earlier, more breeding): a wall adds collapses the
+      brains can't see coming (no passability sense, only `moved` = 0 after a bump: card H1-c),
+      births decide which lineages fill a nursery, and the hall's merit ignores births.
+    - Measuring stick from here on: wall skill is blocked moves per move the brains chose. The
+      probes are kept beside their results (`runs/relay-E1/proxy/`). What next (the walk, breeding
+      taken out of training, a wall sense) is 5zorro's call (Shelf cards E1-a, E1-b).
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),

@@ -493,3 +493,52 @@ def test_per_npc_tasks_survive_a_snapshot(tmp_path):
     assert back.npc_tasks == sim.npc_tasks and back.sandbox_done == sim.sandbox_done
     with pytest.raises(ValueError, match="without sandbox_per_npc"):
         sandbox.from_state(Simulation(Config(**BASE)), sandbox.to_state(sim))
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_per_npc_chime_is_drawn_per_npc_and_heard_by_its_owner_only(engine):
+    sim, a, b = two_workers(engine, sandbox_chime=True, sandbox_chime_delay=2, sandbox_chime_memory=6)
+    sim.overrides = {a.id: Do("stay"), b.id: Do("stay")}
+    sim.step()                                     # tick 1: each owner's own chime
+    for n in (a, b):
+        t = sim.npc_tasks[n.id]
+        assert sim.chime_heard[n.id] == (1, t[sandbox.STATION])   # it heard its own task's station
+        expected = int(sim.keys.uniform(1, n.id, sandbox.keyed.CHIME)[0] * sandbox.N_STATIONS)
+        assert t[sandbox.STATION] == expected                      # drawn on its own id
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_per_npc_a_holder_without_a_record_gets_one_that_opens_at_once(engine):
+    sim, a, b = two_workers(engine)
+    sim.overrides = {a.id: Do("stay"), b.id: Do("stay")}
+    for _ in range(9):
+        sim.step()
+    del sim.npc_tasks[b.id]                        # as for a holder new to its post, mid-shift (the engines
+    sim.step()                                     # hand posts out themselves, so a test can't time that)
+    assert sim.npc_tasks[b.id][:2] == [0, sim.tick]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_per_npc_a_dead_owners_open_task_counts_as_unfinished_when_dropped(engine):
+    sim, a, b = two_workers(engine)
+    sim.overrides = {a.id: Do("stay"), b.id: Do("stay")}
+    sim.step()                                     # both tasks open
+    b.health = 0.0
+    b.alive = False
+    while sim.tick % sim.cfg.day_length:           # the step of tick 40 (day_length) drops it
+        sim.step()
+    assert b.id not in sim.npc_tasks and a.id in sim.npc_tasks
+    opened, done, expired, unfinished = (counted(sim, k) for k in
+                                         ("sandbox_opened", "sandbox_done", "sandbox_expired", "sandbox_unfinished"))
+    open_now = sum(1 for t in sim.npc_tasks.values() if t[sandbox.STATION] >= 0)
+    assert opened == done + expired + unfinished + open_now
+
+
+def test_per_npc_per_post_readers_refuse_and_set_rule_refuses():
+    sim = Simulation(Config(**{**BASE, "sandbox_per_npc": True}))
+    with pytest.raises(ValueError, match="idle with sandbox_per_npc"):
+        sandbox.workable(sim, 0)
+    with pytest.raises(ValueError, match="idle with sandbox_per_npc"):
+        sandbox.chiming(sim, 0)
+    with pytest.raises(ValueError, match="can't change mid-run"):
+        sim.set_rule("sandbox_per_npc", False)

@@ -81,6 +81,27 @@ Traps that already bit us, by area. Add to this when something surprises you.
   cost hunger, off by default; effects in `docs/plan-memory-reaction.md` MR3 "Option a: effort" and after. Guarded by: the
   race loop's jobs table prints refused presses beside tasks done (`scripts/o2_race_loop.py` `jobs`).
   Found in: `predictions.md`, 2026-12-01, "item G2a".
+- **A brain's chosen action isn't the action taken (found 2026-12-06).** `Batch.decide_all` returns what
+  the brains picked; `Batch.queued` then runs the reaction queue and, with posts, the fallback walk that
+  overrides choices (`sim/simulation.py`, the tick's `self.queued(order, self.decide_all(order))`). A
+  probe that counted moves from `decide_all` reported more blocked moves than moves (1,080 per 1,000 for
+  one pool on walls). Count what was done after `queued`; count what a brain wants (e.g. "mate" choices)
+  from `decide_all`, and say which. Also: blocked moves per NPC-tick compare pools that move at
+  different rates. And the posts' fallback walk (`sim/work.py` `walk_action`, with `walk_to_shift`) can't see
+  walls: it steps straight along the wrapped difference toward the post, so in walled worlds it makes most
+  blocked moves (70-95% on one world per pool, the fresh review of 2026-12-06). Wall skill is blocked moves per
+  move the brains chose, with the walk's moves left out (`runs/relay-E1/proxy/probe_brainmoves.py`).
+  Status: noted, no guard in code; the walk itself is Shelf card E1-b.
+  Found in: the private predictions log, 2026-12-06, "item E1 proxy search", checks C and D (probes in
+  `runs/relay-E1/proxy/`).
+- **With `sandbox_per_npc`, the per-post task records stay idle (found 2026-12-06).** Each worker's task lives
+  in `sim.npc_tasks`; `sim.tasks` never opens one. Readers of the per-post records would silently see no task:
+  `sandbox.chiming` and `sandbox.workable` now refuse such a world, but `scripts/g1_gym.py`,
+  `scripts/g2_jobs_source.py`, `scripts/o5b_calibrate.py` and the viewer read `sim.tasks` directly. Read
+  `sandbox.task_of(sim, npc)` instead. Also, `sandbox_opened` counts one task per worker (~15x a shared post's),
+  so a done/opened share from a per-NPC world isn't comparable with a shared-task world's. Status: guarded
+  for the two helpers; the scripts are open items. Found in: the fresh review of O5s1, 2026-12-06 (relay
+  `relay/review-leg-20261206-040418.md`).
 
 ## Time and aging
 - **Collapses add `collapse_age_penalty` of age** (300 since 2026-11-02, 600 in
