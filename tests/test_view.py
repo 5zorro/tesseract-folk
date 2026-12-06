@@ -246,8 +246,13 @@ def test_measured_rate_comes_from_wall_time():
 
 
 def test_bad_speed_is_refused():
-    with pytest.raises(SystemExit, match="--speed"):
-        view.main(["--world", "plain", "--frames", "1", "--speed", "0"])
+    for bad in ("0", "1e6"):
+        with pytest.raises(SystemExit, match="--speed"):
+            view.main(["--world", "plain", "--frames", "1", "--speed", bad])
+
+
+def test_every_npc_state_is_in_the_legend():
+    assert set(view.STATE_LEGEND) == set(view.COLOURS)
 
 
 def test_legend_names_only_what_the_world_has_and_draws(tmp_path):

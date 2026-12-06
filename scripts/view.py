@@ -95,6 +95,9 @@ POOLS = {2: "snapshots/z3-best-2d", 4: "snapshots/z5-best-4d"}   # default --poo
 
 COLOURS = {"collapsed": (235, 60, 60), "tried sandbox": (230, 80, 230), "on shift": (255, 180, 40),
            "foraging": (60, 220, 255)}
+# What each state means, for the legend; tests/test_view.py checks it names every COLOURS state.
+STATE_LEGEND = {"collapsed": f"collapsed (last {COLLAPSE_SHOW} ticks)", "tried sandbox": "tried sandbox",
+                "on shift": "on shift (may be away)", "foraging": None}   # foraging: green to blue, rows of its own
 
 
 # ------------------------------------------------------------------ worlds
@@ -480,8 +483,8 @@ def legend_sections(sim) -> list[tuple[str, list]]:
              for t in range(n_food)]
     if n_food >= 2:
         tiles.append((tile((1, 1, 0)), "food types 0 + 1 (mixes blend)"))
-    tiles.append((tile((0.3, 0, 0)), "dim = little food (1 = full)"))
-    tiles.append((tile(), "no food"))
+    tiles.append((tile((0.3, 0, 0)), "dim: 30% of food capacity"))
+    tiles.append((tile(), "no food" + (f" (types 3-{cfg.n_food_types - 1} not drawn)" if cfg.n_food_types > 3 else "")))
     tiles.append((tile(poop=1.0), "poop"))
     tiles.append((tile(stink=1.0), "stink (brown haze)"))
     if w.wall is not None:
@@ -501,18 +504,16 @@ def legend_sections(sim) -> list[tuple[str, list]]:
         marks.append((lambda s, r: (s.fill((60, 40, 20), r), mark_hole(s, r.center, 5)), "compost hole"))
     marks.append((at_centre(mark_secret, 5), "secret (S shows)"))
 
-    npcs = [(at_centre(mark_npc, 5, COLOURS["collapsed"]), f"collapsed (last {COLLAPSE_SHOW} ticks)")]
-    if cfg.sandbox:
-        npcs.append((at_centre(mark_npc, 5, COLOURS["tried sandbox"]), "tried sandbox"))
-    if sim.posts:
-        npcs.append((at_centre(mark_npc, 5, COLOURS["on shift"]), "on shift (may be away)"))
+    shown = {"tried sandbox": bool(cfg.sandbox), "on shift": bool(sim.posts)}   # states this world can have
+    npcs = [(at_centre(mark_npc, 5, COLOURS[state]), label) for state, label in STATE_LEGEND.items()
+            if label is not None and shown.get(state, True)]
     npcs += [(at_centre(mark_npc, 5, forage_colour(1.0)), "foraging, healthy"),
              (at_centre(mark_npc, 5, forage_colour(0.0)), "foraging, hurt"),
              (at_centre(mark_npc, 5, forage_colour(1.0), True), "elder (grey rim)"),
              (lambda s, r: mark_npc(s, r.center, 4, forage_colour(1.0), False, 7), "selected (click)")]
     if cfg.dims > 2:
         npcs.append((at_centre(mark_npc, 3, forage_colour(1.0)), "smaller: off the followed plane"))
-    return [("map tiles   (L hides this legend)", tiles), ("marks", marks), ("NPCs (first match wins)", npcs)]
+    return [("map tiles: brighter = more   (L hides)", tiles), ("marks", marks), ("NPCs (first match wins)", npcs)]
 
 
 def legend_rows(sections) -> list[tuple]:
@@ -547,6 +548,11 @@ def lender(npcs, selected):
     return next((n for n in npcs if n.id == selected), npcs[0] if npcs else None)
 
 
+def panel_x(cfg, cell: int) -> int:
+    """The side panel's left edge (its text and the time controls); clicks use it too."""
+    return cfg.size * cell + 10
+
+
 def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, small=None, legend=True) -> None:
     npcs = sim.npcs                                # one read per frame (each read builds views)
     states = [rec.state(n) for n in npcs]
@@ -558,7 +564,7 @@ def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, 
     if secrets:
         draw_secrets(screen, sim, view, cell)
     draw_npcs(screen, font, sim, rec, view, cell, selected, npcs, states)
-    x = sim.cfg.size * cell + 10
+    x = panel_x(sim.cfg, cell)
     lines = panel_lines(sim, rec, view, selected, npcs, states)
     rows = (screen.get_height() - TIME_H - 8) // 18          # the time block keeps the panel's bottom
     if len(lines) > rows:
@@ -875,8 +881,8 @@ def main(argv=None) -> tuple:
     cfg = sim.cfg
     if cfg.dims < 2:
         sys.exit("The viewer draws worlds of 2 or more dimensions. Use run_headless.py for 1D.")
-    if not a.speed > 0:
-        sys.exit(f"--speed must be above 0 ticks per second, got {a.speed:g}")
+    if not RATES[0] <= a.speed <= RATES[-1]:
+        sys.exit(f"--speed must be {rate_label(RATES[0])} to {RATES[-1]} ticks per second, got {a.speed:g}")
     cell = max(VIEW // cfg.size, 4)
     rec = Recorder(sim)
     rec.after_tick()
@@ -907,9 +913,11 @@ def main(argv=None) -> tuple:
                     if event.pos[0] < cfg.size * cell:
                         selected = pick(sim, view, cell, event.pos)
                     else:
-                        time_click(tc, time_widgets(cfg.size * cell + 10, screen.get_height()), event.pos)
-                elif event.type == pygame.MOUSEWHEEL:
-                    tc.faster() if event.y > 0 else tc.slower()
+                        time_click(tc, time_widgets(panel_x(cfg, cell), screen.get_height()), event.pos)
+                elif event.type == pygame.MOUSEWHEEL and event.y > 0:
+                    tc.faster()
+                elif event.type == pygame.MOUSEWHEEL and event.y < 0:     # y == 0: a sideways scroll
+                    tc.slower()
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         running = selected is not None

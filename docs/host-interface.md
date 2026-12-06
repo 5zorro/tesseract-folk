@@ -34,7 +34,7 @@ Terms used here:
 2. **Moves happen first, then the social actions, in the same tick.** `resolve` moves
    everyone, then gives, shares, matings and secret claims use the cells after the moves
    (code: `Batch.resolve`, `reference._act`). So when the core learns where a body really
-   went is a rule question, not just plumbing (card H1-a).
+   went is a rule question, not just plumbing (section 9, H1-a).
 
 ## 2. What the game provides
 
@@ -70,7 +70,8 @@ card (relay item SC1).
 **Mapping the grid onto a game's continuous world** (model, the expert's proposal):
 - cells aligned with the game's axes, anchored at a fixed world point (for example the
   settlement's origin, rounded to the game's chunk);
-- a bounded region, not wrapped (section 9, H1-b);
+- the grid's edges: open (section 9, H1-b decided a bounded region for training only, not as the
+  adapter's default);
 - movement scaled to each body's own game speed, with the reflex queue absorbing the mismatch
   (decided, section 9, H1-e; the method is open);
 - hysteresis: a body keeps its old cell until it is clearly past the border (for example 0.6
@@ -212,7 +213,7 @@ tick order is `Batch._step`):
 | `resolve`: eat, pick up, give, poop, mate, pray, share, dig, sandbox | core (the game animates them) |
 | `_metabolize`, `_fall`, births, `_top_up`, `plug_mass` | core; births and deaths are events |
 | `clock.consume_tick` | core; the adapter sets `player_active` |
-| `world.neighbor`, `adjacent`, `wrapped_delta` | core, with the wrap replaced by bounds plus passability (card H1-b; the direction senses still wrap, Shelf card T1-a) |
+| `world.neighbor`, `adjacent`, `wrapped_delta` | core, with the wrap replaced by bounds plus passability (edges: section 9, H1-b; the direction senses still wrap, decided in card T1-a: brains learn the border) |
 | `World.wall`, `World.blocked`, `blocked_moves` | core; filled from the game's passability instead of a pattern |
 | `snapshot.save` / `load` | core; the adapter calls them from the game's save hooks |
 | `Simulation.sense_at` (the viewer's hover) | core; a debug read for adapters |
@@ -220,12 +221,13 @@ tick order is `Batch._step`):
 ## 9. Choices and 5zorro's decisions (2026-12-05)
 
 The one home for these decisions; the sections above link here. The cards (now under
-"Decided" in the relay's Shelf) keep the options, costs and 5zorro's own words. Model
-throughout: none is measured yet.
+"Decided" in the relay's Shelf) keep the options, costs and 5zorro's own words. The decisions
+are 5zorro's; a figure in them is labelled with its source. The sections above that say
+"card H1-x" link here.
 
 | Card | Question | Decided (5zorro) |
 |---|---|---|
-| H1-a | Commit timing: does the core commit a move's target cell at decision time and correct it from next tick's report, or wait for the report? | A per-game setting; default a (commit now, correct next tick). 5zorro: reflex delays barely changed survival when measured, so either is fine. |
+| H1-a | Commit timing: does the core commit a move's target cell at decision time and correct it from next tick's report, or wait for the report? | A per-game setting; default a (commit now, correct next tick). 5zorro recalls that reflex delays barely changed survival when measured (source not linked here), so either is fine. |
 | H1-b | World edges: a bounded region with impassable edge cells, or a grid that follows the game's loaded chunks? | a, but for training only: a hall trained with an edge, to see whether it handles random walls better (relay item E1). Not a default or a code requirement. |
 | H1-c | Passability as a sense: only the `moved` outcome, or a new input saying which neighbours are open? | a now. 5zorro's direction: brains discover blocked cells and the sim records them, so the game's space gets mapped into the sim over time and can later feed a sense (b). Brainstorm open. |
 | H1-d | Fields and walls: do fields (stink, scent) spread through walls, or respect passability? | b: stink (and the other fields) do not pass impassable cells. The Python sim already does this (relay item T1). |
@@ -233,7 +235,7 @@ throughout: none is measured yet.
 | H1-f | Save pairing: one sim file per save slot, or one per world plus a token? | a: one sim file per save slot, following the game's save rotation (deleted or overwritten with its slot). |
 | H1-g | A body with an unknown sim id on load: despawn it, or adopt it with mass taken from the soil? | b, through a ledger: a body spawned from outside (console, mods) brings its mass from outside, and its mass goes back out when it despawns. Mass conservation counts the ledger. Play worlds don't feed halls of fame. |
 | H1-h | A birth the game can't place: alive but unplaced until there's room, or must the game always place it? | The game always places the body. NPCs block movement, but one pushed against for about 2 seconds becomes passable for a moment, with a bark ("excuse me") or a duck animation. This is the default for every blocked NPC, player included. |
-| H1-i | Game time the player skips: run every tick, a "good enough" bulk update, or freeze the sim? | Prepare b (a rough bulk update) as the default, as most games do. Exact catch-up (a) is affordable for short skips: about 4 ticks per game second, and 1,000 ticks take ~1.1-1.4 s per 4D world. |
+| H1-i | Game time the player skips: run every tick, a "good enough" bulk update, or freeze the sim? | Prepare b (a rough bulk update) as the default, as most games do. Exact catch-up (a) is affordable for short skips: about 4 ticks per game second (5zorro's figure; no tick rate is fixed yet), and 1,000 ticks take ~1.1-1.4 s per 4D world (measured: the 4D world step, handoff 2026-11-05). |
 | H1-j | An unknown game version: the sim off with a message, or run with a warning? | b: a compatibility pass runs before the sim starts; on an unknown version the sim still runs, and the warning (what failed, where, why) goes to the game's log and chat. |
 | H1-k | 4DModLoader's auto-updater: document it and record the loader version, or require a pinned loader? | a: document the loader's updater and record its version. |
 | H1-l | The GPLv3 section 7 exception for closed games: add it now, or later? | a: add the exception (the core runs inside a closed game as a separate mod, never as part of its closed source), after an expert consult and a review list the cases where it applies and where not (relay item L1). |

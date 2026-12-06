@@ -63,9 +63,11 @@ if not defined POOL (echo  Not a choice: %P% & goto :end)
 goto :common
 
 :problems
-rem Each case opens as it was measured; WATCH says what to look for and where the numbers come from.
+rem Each case opens with the rules it was measured under; WATCH says what to look for and where the
+rem numbers come from. The numbers are copies (as of 2026-12-05): the named source is the one to trust.
 echo.
-echo  Problem cases: brains and maps that failed or surprised. Each opens as measured.
+echo  Problem cases: brains and maps that failed or surprised, opened with the rules they were measured
+echo  under. The numbers are means over many worlds; one world (entry 0, seed 0) may differ: try others.
 echo    1  spam pressers      g2a-best-2d: do jobs, but press sandbox almost everywhere
 echo    2  deaf to the chime  g2b-learned-best-2d: learned memory, ignores the chime
 echo    3  deaf to the chime  g2b-buffer-best-2d: a scripted memory buffer, still ignores it
@@ -85,7 +87,7 @@ if "%C%"=="4" (set "P=5" & set "WATCH=every press costs hunger. Measured: jobs s
 if "%C%"=="5" (set "P=6" & set "WATCH=effort 0.5. Measured: jobs score 0.45, mean of rounds 1-5; about 2,430 refused presses per race world. Source: MR3, Smaller effort")
 if "%C%"=="6" (set "WATCH=red = collapsed. The border ends the wrap-around, but directions still point the wrap way. Measured: 8.0 vs 1.0 collapses per 1,000 NPC-ticks. Source: plan-sidescroller rung 1, card T1-a" & goto :walls)
 if "%C%"=="7" (set "WATCH=red = collapsed. Measured: 11.3 vs 1.0 collapses per 1,000 NPC-ticks. Source: plan-sidescroller rung 1, card T1-a" & goto :walls)
-if "%C%"=="8" (set "WATCH=blue, food type 2, holds 0.61 of type 0's food: its patches overlap. Type another seed to compare. Source: sim/world.py, each type's patches are divided by their own peak" & goto :plain)
+if "%C%"=="8" (set "WATCH=blue, food type 2, holds 0.61 of type 0's food: its patches overlap. Type another seed to compare. Measured 2026-12-05 for seed 0; over 400 seeds the types even out; the cause: sim/world.py divides each type's patches by their own peak" & goto :plain)
 if defined P goto :preset
 echo  Not a choice: %C%
 goto :end
@@ -93,6 +95,7 @@ goto :end
 :walls
 set "WORLD=zero-food"
 set "POOL=z3-best-2d"
+rem x0.6: the hunger T1c was measured at (scripts/t1_walls.py's --scale default)
 set "SCALEDEF=0.6"
 if "%C%"=="6" (set "EXTRA=walls=border") else (set "EXTRA=walls=rooms")
 goto :common
@@ -130,7 +133,7 @@ set /p "FOUNDERS=  Founders [view.py's default]: "
 set "SEED=0"
 set /p "SEED=  Seed [0]: "
 set "SPEED="
-set /p "SPEED=  Ticks per second at the start, e.g. 2 to watch closely [30]: "
+set /p "SPEED=  Ticks per second at the start, e.g. 2 to watch closely [view.py's default]: "
 set "MORE="
 set /p "MORE=  Extra rules, e.g. outhouses=true [none]: "
 

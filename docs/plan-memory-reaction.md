@@ -974,7 +974,8 @@ choices: done presses cost too (effort is the act, not the miss), and the cost s
   mean; B (0.5 stays >= 0.25 every round) HIT. Pools: `snapshots/g2a-effort{025,05}-from-best-2d`. 0.5's
   final raced pool was exported on 2026-12-05 for the viewer (`view-2d.bat`, problem case 5) to
   `snapshots/g2a-effort05-best-2d`, with `o2_race_loop.py --report-only --csv runs/relay-G2/best-effort05-2d.json
-  --out snapshots/g2a-effort05-from-best-2d --export brains snapshots/g2a-effort05-best-2d` (0.25 not exported). Next, if chosen: the chime arms from the effort 0.5 pool, or a press check on it.
+  --out snapshots/g2a-effort05-from-best-2d --export brains snapshots/g2a-effort05-best-2d` (0.25 not exported). **Next (5zorro, Shelf card G2-a,
+  2026-12-05):** the scripted chime (G2b's buffer arm) from the effort 0.5 pool, relay item G3.
 
 ## Open decisions (5zorro)
 1. ~~LLM pawn plans~~: settled 2026-11-10, occupations (above).

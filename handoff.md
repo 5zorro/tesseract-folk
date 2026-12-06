@@ -65,11 +65,19 @@ Milestones: `docs/ROADMAP.md`. Rules for working in the code: `AGENT_CONVENTIONS
     every food, and foraging is trivial (`gotchas.md`).
 
 ## Where to pick up
+**Pick up here (2026-12-05, evening, attended): the relay is RUNNING again** on items V3, E1, G3, O5s
+and L1 (`relay/goal.md`, private), queued from 5zorro's answers to the Shelf cards T1-a, SC1-a, H1-a..n,
+G2-a and O5r; the host decisions live in `docs/host-interface.md` section 9, T1-a and SC1-a in
+`docs/plan-sidescroller.md`. The viewer gained time controls (ticks per second, 0.5 to 1920, buttons, a
+rate bar, the wheel) and a drawn legend (`scripts/view.py` docstring); `view-2d.bat` has a "problems" menu
+that opens each failed or surprising case as measured. Food types get unequal totals per seed (a type's
+total = 603 / the peak of its overlapping patches; even over 400 seeds); 5zorro: leave it, keep trainers
+multi-seed.
 **Also open (2026-12-05): the memory gym and effort** (`docs/plan-memory-reaction.md` MR3, from "G1a" to
 "Smaller effort"). No brain has used the chime, with learned memory or a scripted buffer (G1, G2). A free
 `sandbox` press was the shortcut (check e); `Config.sandbox_effort` makes presses cost hunger. From G2a's pool,
-jobs hold up to effort 0.5 and fall at 1.0. Next is 5zorro's (Shelf card G2-a): the chime arms from the effort
-0.5 pool, or not. Porting architecture: `docs/DESIGN.md` section 13.
+jobs hold up to effort 0.5 and fall at 1.0. 5zorro decided (Shelf card G2-a, 2026-12-05): the scripted chime
+(G2b's buffer arm) from the effort 0.5 pool, relay item G3. Porting architecture: `docs/DESIGN.md` section 13.
 **Pick up here (2026-12-05, later): the native core's first step** (relay item N1). `core/` holds a C++
 brain loader and forward pass behind a plain C interface, built and tested in WSL Ubuntu under AddressSanitizer
 and UBSan, fuzzed, and checked against the Python brain (`core/README.md`: how to run it, the parity
