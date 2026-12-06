@@ -65,6 +65,16 @@ Milestones: `docs/ROADMAP.md`. Rules for working in the code: `AGENT_CONVENTIONS
     every food, and foraging is trivial (`gotchas.md`).
 
 ## Where to pick up
+**Pick up here (2026-12-06, attended): the relay is set to RUNNING on items LW then WL** (`relay/goal.md`,
+private; 5zorro unpauses the hourly task). LW, the loiter world: 5zorro saw bred workers "always press down"
+off shift (measured on one world: 39% of off-shift moves, 9.5 cells from their post); LW first builds a
+station-free ring round the shift area, moving shift places and a too-far pain, then races four arms. WL, the
+rooms ladder: 5zorro, "start the rooms pattern gentle and make it more harsh as the brains adapt"
+(`docs/plan-sidescroller.md` rung 1, "The rooms ladder"). Built attended: `Config.wall_door_width`, outhouses
+moved off walls in both engines (c889597); the viewer draws outhouses, calls the old "foraging" state "off
+shift" (a state, not a net), counts the nets in charge (`scripts/view.py` `NETS`, ready for a manager choosing
+among occupation, forager, hunter, resting and bartering nets); `view-2d.bat`'s problem cases say what each
+taught or tests, and mark solved ones. The chime is not solved by press effort (G3 measured it; card G3-a).
 **Relay, 2026-12-06 (leg-20261206-040418):** E1 done: the border bred breeders (its brains pick "mate" on 28%
 of ticks) whose own moves bump walls less (44% on rooms), and the posts' scripted walk can't see walls
 (`docs/plan-sidescroller.md` rung 1 "E1", "Why"; Shelf cards E1-a, E1-b). G3 done: costly presses didn't make

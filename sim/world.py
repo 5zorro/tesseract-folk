@@ -31,6 +31,8 @@ def wall_mask(cfg: Config) -> np.ndarray | None:
     no random draws, so every engine and every world with the same settings gets the same."""
     if cfg.walls not in WALL_PATTERNS:
         raise ValueError(f"walls must be one of {WALL_PATTERNS}, got {cfg.walls!r}")
+    if not (isinstance(cfg.wall_door_width, (int, np.integer)) and cfg.wall_door_width >= 1):
+        raise ValueError(f"wall_door_width must be a whole number, 1 or more, got {cfg.wall_door_width!r}")
     if not cfg.walls:
         return None
     idx = np.indices((cfg.size,) * cfg.dims)
@@ -38,9 +40,11 @@ def wall_mask(cfg: Config) -> np.ndarray | None:
     if cfg.walls == "rooms":
         cross = idx[0] == cfg.size // 2
         if cfg.dims > 1:
-            if cfg.wall_door_width < 1:
-                raise ValueError(f"wall_door_width must be 1 or more, got {cfg.wall_door_width}")
-            first = cfg.size // 4 - (cfg.wall_door_width - 1) // 2      # centred on size // 4
+            first = cfg.size // 4 - (cfg.wall_door_width - 1) // 2      # centred on size // 4 (an even
+            last = first + cfg.wall_door_width - 1                         # width's extra cell on the + side)
+            if first < 1 or last > cfg.size - 2:     # the door stays inside the border and leaves wall
+                raise ValueError(f"wall_door_width {cfg.wall_door_width} is too wide for size {cfg.size}: "
+                                 f"the door must fit between the border and the far wall")
             cross &= ~((idx[1] >= first) & (idx[1] < first + cfg.wall_door_width))
         wall |= cross
     if wall.all():

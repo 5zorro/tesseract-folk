@@ -394,7 +394,8 @@ class Config:
     #   ""       none (the default)
     #   "border" every cell with a coordinate 0 on any axis: ends the wrap-around
     #   "rooms"  the border, plus a wall across axis 0 at size // 2 with a doorway where the axis-1
-    #            coordinate is size // 4 (wall_door_width cells wide, centred there)
+    #            coordinate is size // 4 (wall_door_width cells wide, centred there; an even width's
+    #            extra cell on the + side; it must fit inside the border, e.g. at most 15 at size 32)
     # A random placement (spawns, collapse respawns, shrines, posts, secrets) that lands on a wall moves
     # to the next open cell in flat order (so the cells just after a run of wall are a little likelier).
     # Not wall-aware yet: every direction sense and the fallback walk still point the wrap-around way

@@ -36,6 +36,16 @@ def test_a_wider_door():
             wall_mask(Config(size=12, walls="rooms"))).all()              # 1 = T1's pattern
     with pytest.raises(ValueError, match="wall_door_width"):
         wall_mask(Config(size=12, walls="rooms", wall_door_width=0))
+    with pytest.raises(ValueError, match="too wide"):
+        wall_mask(Config(size=12, walls="rooms", wall_door_width=7))    # past the border at size 12
+    with pytest.raises(ValueError, match="wall_door_width"):
+        wall_mask(Config(size=12, walls="border", wall_door_width=0))   # checked with any walls
+
+
+def test_an_outhouse_with_every_neighbour_walled_sits_on_its_post():
+    wall = np.ones((5, 5), bool)
+    wall[2, 2] = False
+    assert work.outhouse_cell((2, 2), 5, wall) == (2, 2)
 
 
 @pytest.mark.parametrize("engine", [Simulation, ReferenceSimulation])

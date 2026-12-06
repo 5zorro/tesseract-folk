@@ -145,8 +145,10 @@ not before (except the sight card, which rung 1 needs now).
   width, centred on size // 4; 1 = T1's pattern, so T1c and E1 stand) and outhouses moved to an open
   neighbour of the post (`sim/work.py` `outhouse_cell`: in seed 0's rooms world post 1's outhouse was
   inside the border, so its workers could never reach it; openitems "Problem case 7"). Checked by
-  `tests/test_walls.py` (a wider door, outhouses off walls) and a `tests/test_engines.py` case; worlds
-  without walls keep their fingerprints. Training up the ladder (narrow the door one step each time the
+  `tests/test_walls.py` (a wider door, outhouses off walls) and a `tests/test_engines.py` case. The
+  fingerprints are unchanged, but they run only default worlds (no posts, no outhouses); that outhouses
+  without walls stay put rests on the code (the first cell tried is the old one) and
+  `tests/test_occupations.py`. Training up the ladder (narrow the door one step each time the
   kept pool copes) is relay item WL.
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.

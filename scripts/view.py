@@ -57,7 +57,7 @@ Controls:
 
 Drawn (the legend at the bottom of the right-hand panel draws each one, with only what this
 world has; the colours and marks come from the same code that draws the map): food as red/green/blue (types 0/1/2), poop as brown, stink as
-a haze, walls (Config.walls) as grey; shrines as white crosses; posts as white squares (filled while on shift); the sandbox area
+a haze, walls (Config.walls) as grey; shrines as white crosses; posts as white squares (filled while on shift); outhouses as light-blue huts; the sandbox area
 as a tint, its two stations as diamonds, an open task as an orange diamond with a bar for its time
 left; compost holes as dark rings. NPC colours by state, first match wins:
     red      collapsed within the last COLLAPSE_SHOW ticks
@@ -99,8 +99,14 @@ FPS = 30              # frames drawn per second, at most (the clock's cap)
 WORLDS = ("zero-food", "sandbox", "plain")
 POOLS = {2: "snapshots/z3-best-2d", 4: "snapshots/z5-best-4d"}   # default --pool by dims
 
+def off_shift_colour(health: float) -> tuple:
+    """An off-shift NPC's colour: green when healthy, blue when hurt."""
+    h = max(0.0, min(1.0, health))
+    return 40, int(120 + 120 * h), int(255 - 120 * h)
+
+
 COLOURS = {"collapsed": (235, 60, 60), "tried sandbox": (230, 80, 230), "on shift": (255, 180, 40),
-           "off shift": (40, 240, 135)}     # off shift: the healthy end of off_shift_colour, as on the map
+           "off shift": off_shift_colour(1.0)}     # the healthy end, as on the map
 # What each state means, for the legend; tests/test_view.py checks it names every COLOURS state.
 STATE_LEGEND = {"collapsed": f"collapsed (last {COLLAPSE_SHOW} ticks)", "tried sandbox": "tried sandbox",
                 "on shift": "on shift (may be away)", "off shift": None}   # off shift: green to blue, rows of its own
@@ -222,6 +228,9 @@ def net_counts(sim: Simulation, npcs) -> Counter:
     """How many NPCs each net is in charge of now (every name in NETS, zeros included)."""
     counts = Counter({name: 0 for name in NETS})
     counts.update(net_in_charge(sim, n) for n in npcs)
+    unknown = set(counts) - set(NETS)
+    if unknown:                            # a net added to net_in_charge but not to NETS
+        raise ValueError(f"nets not in NETS: {sorted(unknown)}")
     return counts
 
 
@@ -441,12 +450,6 @@ def colour(rec: Recorder, npc, state: str) -> tuple:
     if state != "off shift":
         return COLOURS[state]
     return off_shift_colour(npc.health)
-
-
-def off_shift_colour(health: float) -> tuple:
-    """An off-shift NPC's colour: green when healthy, blue when hurt."""
-    h = max(0.0, min(1.0, health))
-    return 40, int(120 + 120 * h), int(255 - 120 * h)
 
 
 def draw_npcs(screen, font, sim, rec: Recorder, view: Slice, cell: int, selected, npcs, states) -> None:
