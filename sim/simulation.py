@@ -101,6 +101,7 @@ class Simulation:
         self.tasks = sandbox.fresh_tasks(self.cfg.n_posts)   # sandbox tasks per post (O5)
         self.sandbox_done: dict[int, int] = {}              # tasks done since last paid, by id
         self.chime_heard: dict[int, tuple] = {}             # the chime buffer: (tick heard, station) by id (G2b)
+        self.npc_tasks: dict[int, list] = {}                # per-NPC task records by id (sandbox_per_npc, O5s)
         self.n_inputs = self.sensor_size()
         self.n_outputs = self.n_actions + self.cfg.memory_units
         c = self.cfg

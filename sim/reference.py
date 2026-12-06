@@ -75,6 +75,7 @@ class ReferenceSimulation:
         self.tasks = sandbox.fresh_tasks(self.cfg.n_posts)   # sandbox tasks per post (O5)
         self.sandbox_done: dict[int, int] = {}              # tasks done since last paid, by id
         self.chime_heard: dict[int, tuple] = {}             # the chime buffer: (tick heard, station) by id (G2b)
+        self.npc_tasks: dict[int, list] = {}                # per-NPC task records by id (sandbox_per_npc, O5s)
         self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
         self._act_index = {name: i for i, name in enumerate(self.actions)}
         self.n_inputs = self.sensor_size()

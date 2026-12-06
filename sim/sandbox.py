@@ -57,6 +57,15 @@ choices, recorded in docs/plan-memory-reaction.md "MR3"; both off by default):
   became of the task and wherever the NPC went, as long as it holds a post: an NPC without a post
   senses no sandbox senses, the buffer included (the array engine computes the work senses only for
   post holders; posts are never released today). A later chime overwrites it.
+
+**Per-NPC tasks** (`sandbox_per_npc`, relay item O5s step 1, card O5r; the AI-LLM's choices, recorded in
+docs/plan-occupations.md slice O5 "O5s"; off by default): each post holder keeps its own task record,
+`sim.npc_tasks` ({NPC id: the same four numbers a post's record holds}), made the first tick it holds a post
+and advanced by the same rules as a post's (opens at its first shift tick, then `sandbox_gap` after the last
+ended; with the chime, its station is drawn keyed on the NPC's id and only the owner hears it). Only the owner
+can work its task, at the post's shared stations (several NPCs may stand on one cell), and its senses read
+its own task. The per-post records (`sim.tasks`) stay idle in this mode, so scripts that read them (the
+viewer, the gym) see no task. Dead NPCs' records are dropped once a day, as the tallies are.
 """
 from __future__ import annotations
 
@@ -87,6 +96,8 @@ def check_settings(cfg) -> None:
             raise ValueError(f"{name} must be a whole number >= {low}, got {v!r}")
     if cfg.sandbox_chime and not cfg.sandbox:
         raise ValueError("sandbox_chime needs sandbox")
+    if cfg.sandbox_per_npc and not cfg.sandbox:
+        raise ValueError("sandbox_per_npc needs sandbox")
     if not (math.isfinite(cfg.sandbox_chime_cue) and 0 <= cfg.sandbox_chime_cue <= 1):
         raise ValueError(f"sandbox_chime_cue must be within 0-1, got {cfg.sandbox_chime_cue!r}")
     if (cfg.sandbox_chime_cue or cfg.sandbox_chime_memory) and not cfg.sandbox_chime:
@@ -166,51 +177,82 @@ def step(sim) -> None:
         alive = {int(n.id) for n in sim.npcs if n.alive}
         sim.chime_heard = {k: v for k, v in sim.chime_heard.items()
                            if k in alive and sim.tick - v[0] < cfg.sandbox_chime_memory}
+    if sim.tick % cfg.day_length == 0 and sim.npc_tasks:     # per-NPC tasks: drop the dead's, once a day
+        alive = {int(n.id) for n in sim.npcs if n.alive}
+        sim.npc_tasks = {k: v for k, v in sim.npc_tasks.items() if k in alive}
+    if cfg.sandbox_per_npc:            # each holder's own record, on its post's shift
+        for npc in sim.npcs:
+            if npc.alive and npc.post >= 0:
+                i = int(npc.id)
+                start = sim.posts[int(npc.post)][1]
+                _advance(sim, sim.npc_tasks.setdefault(i, [-1, 0, 0, 0]), i, start, lambda i=i: (i,))
+        return
     for k, (cell, start) in enumerate(sim.posts):
-        t = sim.tasks[k]
-        if (sim.tick - start) % cfg.day_length >= cfg.shift_length:
-            if t[STATION] >= 0:
-                sim.stats.count("sandbox_unfinished")
-            t[STATION], t[NEXT] = -1, 0
-            continue
-        if t[STATION] >= 0 and sim.tick >= t[OPENED] + cfg.sandbox_task_ticks:
-            t[STATION], t[NEXT] = -1, sim.tick + cfg.sandbox_gap
-            sim.stats.count("sandbox_expired")
-        if t[STATION] < 0 and sim.tick >= t[NEXT]:
-            if cfg.sandbox_chime:      # a random station, named now, workable after the delay
-                station = int(sim.keys.uniform(sim.tick, k, keyed.CHIME)[0] * N_STATIONS)
-                t[STATION], t[OPENED] = station, sim.tick + int(cfg.sandbox_chime_delay)
-                if cfg.sandbox_chime_memory:    # each of the post's workers keeps its own copy
-                    for npc in sim.npcs:
-                        if npc.alive and int(npc.post) == k:
-                            sim.chime_heard[int(npc.id)] = (sim.tick, station)
-            else:
-                t[STATION], t[OPENED] = t[COUNT] % N_STATIONS, sim.tick
-            t[COUNT] += 1
-            sim.stats.count("sandbox_opened")
+        _advance(sim, sim.tasks[k], k, start,
+                 lambda k=k: [int(n.id) for n in sim.npcs if n.alive and int(n.post) == k])
+
+
+def _advance(sim, t: list, key: int, start: int, hearers) -> None:
+    """One task record at the start of a tick (a post's, or with sandbox_per_npc an NPC's): close
+    a task whose time is up, then open one if the shift (which starts at `start`) is on and its gap
+    has passed. `key` keys the chime's draw (the post, or the NPC's id); `hearers()` gives the ids
+    that keep the chime in their buffer (the post's workers, or the owner)."""
+    cfg = sim.cfg
+    if (sim.tick - start) % cfg.day_length >= cfg.shift_length:
+        if t[STATION] >= 0:
+            sim.stats.count("sandbox_unfinished")
+        t[STATION], t[NEXT] = -1, 0
+        return
+    if t[STATION] >= 0 and sim.tick >= t[OPENED] + cfg.sandbox_task_ticks:
+        t[STATION], t[NEXT] = -1, sim.tick + cfg.sandbox_gap
+        sim.stats.count("sandbox_expired")
+    if t[STATION] < 0 and sim.tick >= t[NEXT]:
+        if cfg.sandbox_chime:      # a random station, named now, workable after the delay
+            station = int(sim.keys.uniform(sim.tick, key, keyed.CHIME)[0] * N_STATIONS)
+            t[STATION], t[OPENED] = station, sim.tick + int(cfg.sandbox_chime_delay)
+            if cfg.sandbox_chime_memory:    # each hearer keeps its own copy
+                for i in hearers():
+                    sim.chime_heard[i] = (sim.tick, station)
+        else:
+            t[STATION], t[OPENED] = t[COUNT] % N_STATIONS, sim.tick
+        t[COUNT] += 1
+        sim.stats.count("sandbox_opened")
+
+
+def task_of(sim, npc) -> list | None:
+    """The task record an NPC works: its post's, or with sandbox_per_npc its own (None: no post,
+    or no record yet)."""
+    if npc.post < 0:
+        return None
+    if sim.cfg.sandbox_per_npc:
+        return sim.npc_tasks.get(int(npc.id))
+    return sim.tasks[int(npc.post)]
+
+
+def _chiming(sim, t: list) -> bool:
+    return bool(sim.cfg.sandbox_chime) and t[STATION] >= 0 and sim.tick == t[OPENED] - sim.cfg.sandbox_chime_delay
+
+
+def _workable(sim, t: list) -> bool:
+    return t[STATION] >= 0 and sim.tick >= t[OPENED]
 
 
 def chiming(sim, post: int) -> bool:
     """Whether post's chime sounds this tick (its task was drawn this tick)."""
-    t = sim.tasks[post]
-    return bool(sim.cfg.sandbox_chime) and t[STATION] >= 0 and sim.tick == t[OPENED] - sim.cfg.sandbox_chime_delay
+    return _chiming(sim, sim.tasks[post])
 
 
 def workable(sim, post: int) -> bool:
     """Whether post has a task that can be worked now (open, and past the chime's delay)."""
-    t = sim.tasks[post]
-    return t[STATION] >= 0 and sim.tick >= t[OPENED]
+    return _workable(sim, sim.tasks[post])
 
 
 def act(sim, npc) -> bool:
     """The sandbox action: work the open task of the NPC's post from its station."""
     if sim.cfg.sandbox_effort:          # effort: every press costs, done or refused
         npc.nutrients[:] = np.maximum(npc.nutrients - sim.cfg.sandbox_effort * sim.cfg.nutrient_decay, 0.0)
-    if npc.post < 0:
-        sim.stats.count("sandbox_refused")
-        return False
-    t = sim.tasks[int(npc.post)]
-    if not workable(sim, int(npc.post)) or tuple(int(v) for v in npc.pos) != station_cell(
+    t = task_of(sim, npc)
+    if t is None or not _workable(sim, t) or tuple(int(v) for v in npc.pos) != station_cell(
             sim.cfg, sim.posts[int(npc.post)][0], t[STATION]):
         sim.stats.count("sandbox_refused")
         return False
@@ -239,12 +281,12 @@ def sense(sim, npc) -> np.ndarray:
         heard = sim.chime_heard.get(int(npc.id))
         if heard is not None and 0 <= sim.tick - heard[0] < cfg.sandbox_chime_memory:
             out[task + N_STATIONS + heard[1]] = 1.0 - (sim.tick - heard[0]) / cfg.sandbox_chime_memory
-    t = sim.tasks[int(npc.post)]
-    if t[STATION] < 0:
+    t = task_of(sim, npc)
+    if t is None or t[STATION] < 0:
         return out
     strength = 1.0
     if cfg.sandbox_chime:              # the chime on its tick; the task senses at the cue's strength
-        if chiming(sim, int(npc.post)):
+        if _chiming(sim, t):
             out[task + t[STATION]] = 1.0
         strength = float(cfg.sandbox_chime_cue)
         if not strength:
@@ -261,6 +303,8 @@ def to_state(sim) -> dict:
            "done": [[k, v] for k, v in sorted(sim.sandbox_done.items())]}
     if sim.chime_heard:                # only with the chime buffer (snapshots without it are unchanged)
         out["heard"] = [[k, int(v[0]), int(v[1])] for k, v in sorted(sim.chime_heard.items())]
+    if sim.npc_tasks:                  # only with per-NPC tasks (likewise)
+        out["npc_tasks"] = [[k, *(int(v) for v in t)] for k, t in sorted(sim.npc_tasks.items())]
     return out
 
 
@@ -268,17 +312,24 @@ def from_state(sim, state: dict | None) -> None:
     sim.tasks = fresh_tasks(sim.cfg.n_posts)
     sim.sandbox_done = {}
     sim.chime_heard = {}
+    sim.npc_tasks = {}
     if not state:
         return
     try:     # a shared snapshot is untrusted input (docs/SAFETY.md section 4)
         tasks = [[int(v) for v in t] for t in state.get("tasks", [])]
         done = {int(k): int(v) for k, v in state.get("done", [])}
         heard = {int(k): (int(when), int(station)) for k, when, station in state.get("heard", [])}
-    except (TypeError, ValueError) as e:
+        own = {int(row[0]): [int(v) for v in row[1:]] for row in state.get("npc_tasks", [])}
+    except (TypeError, ValueError, IndexError) as e:
         raise ValueError(f"sandbox state is malformed: {e}") from e
-    if len(tasks) != sim.cfg.n_posts or any(len(t) != 4 or not -1 <= t[STATION] < N_STATIONS
-                                            or min(t[OPENED], t[NEXT], t[COUNT]) < 0 for t in tasks):
+    def fits(t):
+        return len(t) == 4 and -1 <= t[STATION] < N_STATIONS and min(t[OPENED], t[NEXT], t[COUNT]) >= 0
+    if len(tasks) != sim.cfg.n_posts or not all(fits(t) for t in tasks):
         raise ValueError("sandbox state doesn't fit this world's posts")
+    if not all(fits(t) for t in own.values()):
+        raise ValueError("sandbox per-NPC tasks don't fit this world's stations")
+    if own and not sim.cfg.sandbox_per_npc:
+        raise ValueError("sandbox per-NPC tasks in a world without sandbox_per_npc")
     if any(not 0 <= v <= MAX_TALLY for v in done.values()):
         raise ValueError(f"sandbox tallies must be within 0-{MAX_TALLY}")
     if any(not 0 <= when <= sim.tick or not 0 <= station < N_STATIONS for when, station in heard.values()):
@@ -288,3 +339,4 @@ def from_state(sim, state: dict | None) -> None:
     sim.tasks = tasks
     sim.sandbox_done = done
     sim.chime_heard = heard
+    sim.npc_tasks = own

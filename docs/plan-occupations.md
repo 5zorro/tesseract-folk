@@ -3491,6 +3491,15 @@ Still open:
       `tests/test_engines.py`) and fingerprints passing, committed; O5s2b the filler, same bar; O5s2c the
       count-up, same bar; O5s3 the test script and its measurement recorded here. Step 4 (training) is a later
       relay item.
+    - **O5s1 built (2026-12-06, relay leg-20261206-040418):** `sandbox_per_npc` (`sim/config.py`; `sim/sandbox.py`
+      "Per-NPC tasks"). Both engines share it through `sim/sandbox.py`: one helper (`_advance`) now runs a post's
+      record and an NPC's alike, and `act` and `sense` read the record the NPC works (`task_of`). With the chime,
+      an NPC's station is drawn keyed on its id and only it hears it. Per-post records stay idle in this mode, so
+      the viewer and the gym, which read them, show no task there yet (O5s3's script will read `task_of`). Tests:
+      `tests/test_sandbox.py` "Per-NPC tasks" (own task per worker on a shared station, senses, settings, a
+      snapshot resumes), `tests/test_engines.py` cases "sandbox per-NPC tasks ... (O5s)" in 2D (with the chime
+      buffer and effort) and 4D, the engines compare the per-NPC records. Fingerprints unchanged (six hashes equal
+      to the previous commit's on this machine).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.

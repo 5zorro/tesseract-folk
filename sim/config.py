@@ -366,6 +366,11 @@ class Config:
     # burns this many extra ticks of nutrient_decay at once. Check e measured most presses made away from
     # the post or with no post (the plan's reading, untested: because a press was free). Off by default (0).
     sandbox_effort: float = 0.0
+    # Per-NPC tasks (relay item O5s step 1; Shelf card O5r, 5zorro through card G2-a 2026-12-05;
+    # sim/sandbox.py "Per-NPC tasks"): each post holder on shift gets its own task on its own
+    # schedule, at the shared stations, and only it can work it, so ~15 workers no longer share
+    # one task per post (card O5r) and one brain's skill can be measured. Off by default.
+    sandbox_per_npc: bool = False
 
     # --- terrain (docs/plan-sidescroller.md) --------------------------------
     # Walls (relay item T1, 5zorro 2026-12-05; rung 1): a wall cell can't be entered (a move into one

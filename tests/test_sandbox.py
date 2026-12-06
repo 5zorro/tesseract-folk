@@ -432,3 +432,64 @@ def test_a_sandbox_pool_seeds_a_chime_world_with_a_buffer():
         assert brain.n_in == new.n_inputs == old.n_inputs + added
         assert np.all(brain.w1[:, -added:] == 0)          # the new senses come in at zero weight
         assert np.array_equal(brain.w1[:, :-added], old.npcs[0].brain.w1)
+
+
+# --- Per-NPC tasks (sandbox_per_npc, relay item O5s step 1; plan-occupations slice O5 "O5s") ----------
+
+def two_workers(engine, **extra):
+    """Two holders of post 0, both standing on station 0, per-NPC tasks on."""
+    sim = engine(Config(**{**BASE, "initial_npcs": 2, "sandbox_per_npc": True, **extra}))
+    a, b = sim.npcs[0], sim.npcs[1]
+    for n in (a, b):
+        n.post = 0
+        n.pos = tuple(sim.posts[0][0])
+    return sim, a, b
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_per_npc_each_worker_gets_and_works_its_own_task(engine):
+    sim, a, b = two_workers(engine)
+    sim.overrides = {a.id: Do("stay"), b.id: Do("stay")}
+    sim.step()                                     # tick 1: each holder's own task opens at station 0
+    assert sim.npc_tasks[a.id][:2] == [0, 1] and sim.npc_tasks[b.id][:2] == [0, 1]
+    assert sim.tasks[0][0] == -1                   # the post's own record stays idle
+    assert counted(sim, "sandbox_opened") == 2
+    sim.overrides = {a.id: Do("sandbox"), b.id: Do("stay")}
+    sim.step()                                     # a works its own; b's stays open
+    assert counted(sim, "sandbox_done") == 1 and sim.sandbox_done == {a.id: 1}
+    assert sim.npc_tasks[a.id][0] == -1 and sim.npc_tasks[b.id][0] == 0
+    sim.overrides = {a.id: Do("sandbox"), b.id: Do("sandbox")}
+    sim.step()                                     # same cell, same tick: a has none open, b works its own
+    assert sim.sandbox_done == {a.id: 1, b.id: 1}
+    assert counted(sim, "sandbox_refused") == 1
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_per_npc_senses_read_the_npcs_own_task(engine):
+    sim, a, b = two_workers(engine)
+    sim.overrides = {a.id: Do("stay"), b.id: Do("stay")}
+    sim.step()
+    sim.overrides = {a.id: Do("sandbox"), b.id: Do("stay")}
+    sim.step()
+    assert sandbox.sense(sim, a)[0] == 0.0         # a's task is done: nothing open for a
+    assert sandbox.sense(sim, b)[0] == 1.0         # b's is still open
+
+
+def test_per_npc_needs_sandbox():
+    with pytest.raises(ValueError, match="sandbox_per_npc needs sandbox"):
+        Simulation(Config(**{**BASE, "sandbox": False, "sandbox_per_npc": True}))
+
+
+def test_per_npc_tasks_survive_a_snapshot(tmp_path):
+    sim = Simulation(Config(**{**BASE, "initial_npcs": 6, "min_population": 4, "seed": 9,
+                               "sandbox_per_npc": True}))        # snapshots save the array engine
+    sim.run(30)
+    assert sim.npc_tasks
+    save_snapshot(sim, tmp_path / "s")
+    back = load_snapshot(tmp_path / "s")
+    assert back.npc_tasks == sim.npc_tasks
+    sim.run(60)
+    back.run(60)
+    assert back.npc_tasks == sim.npc_tasks and back.sandbox_done == sim.sandbox_done
+    with pytest.raises(ValueError, match="without sandbox_per_npc"):
+        sandbox.from_state(Simulation(Config(**BASE)), sandbox.to_state(sim))
