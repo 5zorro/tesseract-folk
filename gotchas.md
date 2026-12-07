@@ -51,6 +51,9 @@ Traps that already bit us, by area. Add to this when something surprises you.
 - **Race founders start at age 0 and take a post only at `adult_age` (300).** A race or probe shorter than ~300 ticks
   measures no work at all (attendance nan, no workers on shift); the race scripts default to 900-1,200 ticks. Status:
   known, guarded by each script's default `--ticks`. Found in: the G1a gym's first smoke (2026-11-30, `scripts/g1_gym.py`).
+  The other end: by ~1,500 ticks (`old_age`) the founders die, so a race longer than that can end with none left, and
+  `race_brains`' founders-only "collapses" then reads 0 (`founders_left` 0), not "no collapses". Check `founders_left`.
+  Found in: relay item LW's measure at 1,800 ticks (2026-12-06, the private predictions log, "item LW", F).
 - **Generation 0 is gone by the late window.** By halfway through a 10,000-tick
   run, every generation-0 NPC has died. So late-window comparisons start at g1–2,
   and a "-" in the g0 column there is expected, not a bug.

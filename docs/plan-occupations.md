@@ -3610,6 +3610,40 @@ Still open:
       that it emerged.
     - **Transition points:** LW1, LW2 and LW3 each built, tested (unit tests and a `tests/test_engines.py` case)
       and committed on its own; LW4 the four arms' loops run; LW5 measured and recorded here.
+    - **Built (2026-12-06):** LW1 98fe649, LW2 4c53554, LW3 cf3cdc2; tests `tests/test_loiter.py` and four engine
+      cases; fingerprints unchanged.
+    - **LW4-LW5, four arms raced and measured (2026-12-06, relay leg-20261206-110526).** Loops from
+      `snapshots/g2a-effort05-best-2d` in G3's world with the chime off, 6 rounds of Z's schedule (commands
+      `runs/relay-LW/commands.txt`): A today's rules; B the walk off, the ring, moving places; C B plus the far pain
+      (8 steps, 0.005); D C with the worker net in charge all day. Kept pools `snapshots/lw-{a,b,c,d}-best-2d`.
+      Measured (`runs/relay-LW/measure.py`: 20 entries x 4 seeds, round 5's world, founders' ticks once they hold a
+      post), shares of off-shift ticks:
+      | pool in world | band (outside the area, within 8 steps) | in the area | farther | one-way moves | attendance |
+      |---|---|---|---|---|---|
+      | start in A | 0.207 | 0.098 | 0.695 | 0.894 | 0.524 |
+      | A in A | 0.192 | 0.096 | 0.711 | 0.922 | 0.512 |
+      | start in C | 0.136 | 0.040 | 0.825 | 0.897 | 0.073 |
+      | B in B | 0.165 | 0.116 | 0.719 | 0.889 | 0.262 |
+      | C in C | 0.180 | 0.145 | 0.676 | 0.690 | 0.265 |
+      | D in D | 0.188 | 0.149 | 0.663 | 0.754 | 0.344 |
+      - **What it shows:** without the walk script and with moving places, attendance collapses (0.52 -> 0.07 for
+        the start pool) and six rounds win back a third of it (B 0.26, C 0.27, D 0.34). The arms learned "walk to the
+        post", on and off shift alike: off-shift time moved from far away into the area itself (post pain's cells),
+        evenly across the time off shift, not in the band and not as waiting for the shift (check S2). The far pain's
+        own effect is less one-way walking (C 0.69, D 0.75 vs B 0.89 and A 0.92: A's brains still walk "down", the
+        habit 5zorro saw). The far pain is weak at this hunger: 5% of the collapses in C's worlds, body starvation 87%.
+        Fed rose 16x in C (0.010 -> 0.162). Collapses per 1,000 founder-ticks in the loops' own round-5 races: A 10.9,
+        B 16.8, C 16.0, D 14.1 (round 0: A 0.9, B 16.3, C 19.3, D 20.3).
+      - **Presses and accidents** (founders, summed over the 80 worlds; tasks per world): the start pool in C did 2.4
+        tasks a world with 3,748 refused presses, C's pool 7.0 with 4,527 (A in A 40.1 with 7,886: a fixed place
+        keeps the spam pressers paid). The start pool spams the poop action (108,355 on shift, 153,161 off in C's
+        worlds); C's pool almost stopped (1,291 and 5,609) and has more accidents instead (135 -> 1,145 on shift, 447
+        -> 2,808 off): its bowels now empty where they overflow, on and off shift. Not told apart by place.
+      - **Predictions** (private log, "item LW"): P1 MISS (band +0.044, not +0.15), P2 HIT, P3 HIT, P4a HIT, P4b MISS
+        (B recovers 0.19 of the 0.45 gap), P6 MISS (D no slower than C); slow thinking written there, checks S1 and S2
+        HIT.
+      - **Next (LW6):** arm C rerun with the far pain 4x (0.02), one loop, predicted first; if the band still doesn't
+        fill, hunger drowning the pain becomes a card (Z's schedule is 5zorro's).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
