@@ -3657,6 +3657,23 @@ Still open:
       outside the 8-step reach) loses ~0.16. Measured as LW5 (`runs/relay-LW/measure.py`, 1,800 ticks so rows
       compare with LW5's table; collapse causes from the measure worlds, as check S1): the start pool and the kept
       pool in round 5's world of this loop. Predictions in the private log, "item LW", P7-P9.
+      - **Result (loop 19:06-21:15, ~2 h 10 min; files `runs/relay-LW/m-{start,C6}-in-C6.json`):**
+        | pool in LW6's world | band | in the area | farther | one-way moves | attendance | fed |
+        |---|---|---|---|---|---|---|
+        | start | 0.160 | 0.043 | 0.796 | 0.904 | 0.054 | 0.003 |
+        | LW6 kept | 0.271 | 0.175 | 0.553 | 0.447 | 0.323 | 0.187 |
+        At 4x the pain the far time fell by 0.24 and one-way walking halved (0.90 -> 0.45: the "always walk down"
+        habit 5zorro saw is mostly gone), but the freed time went to the area as much as to the band (+0.13, +0.11).
+        Over half the time off shift is still spent beyond 8 steps, evenly over the off-shift hours and in every
+        entry of the pool (0.53-0.58), so it isn't the walk to the new place.
+      - **Why (a proxy search, after the third miss on "do they loiter"; private log):** the kept pool walks in like a
+        moth to a lamp, a go-toward rule with no learned stop at the area's edge: 65% of its moves in the band head
+        toward the post (start pool 43%), and its band time leans on the cells just outside the area (34% in the
+        first ring, 2.4x an even spread) without the chatter an on-off rule at the edge would make. In the band it
+        mostly stands still eating its wage pack (72% of its band actions are `eat_need`, which in a zero-food world
+        eats from the pack). Far pain is 8% of all collapses in LW6's worlds, but that count includes NPCs born in
+        the world, who hold no post and can't take it; the post holders' own causes weren't kept.
+      - **Next:** a decision for 5zorro (the relay's Shelf, card LW-a).
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
