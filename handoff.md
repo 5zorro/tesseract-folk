@@ -65,6 +65,7 @@ Milestones: `docs/ROADMAP.md`. Rules for working in the code: `AGENT_CONVENTIONS
     every food, and foraging is trivial (`gotchas.md`).
 
 ## Where to pick up
+**Pick up here (2026-12-06, relay leg-20261206-190433): the relay is DONE; two cards wait for 5zorro.** LW done: at far pain 0.02 off-shift one-way walking halves (0.90 -> 0.45) and far time falls 0.24, but the freed time goes into the work area as much as into the band round it; read as a walk-in with no learned stop at the area's edge, and in the band the brains stand eating their wage pack (`docs/plan-occupations.md` O5L "LW6", 3b75e37); next step on card LW-a. WL shelved at step 0: the posts' wall-blind walk causes 81% of the rooms world's extra founder collapses (9.46 vs 2.57 per 1,000 founder-ticks with a wall-aware walk, 0.99 without walls; `docs/plan-sidescroller.md` rung 1, d375c78), so the ladder waits on card E1-b option b (a wall-aware walk in both engines). Both cards are on the Shelf (`relay/shelf.md`, private).
 **Pick up here (2026-12-06, attended): the relay is set to RUNNING on items LW then WL** (`relay/goal.md`,
 private; 5zorro unpauses the hourly task). LW, the loiter world: 5zorro saw bred workers "always press down"
 off shift (measured on one world: 39% of off-shift moves, 9.5 cells from their post); LW first builds a
