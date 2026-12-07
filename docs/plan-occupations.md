@@ -3648,6 +3648,15 @@ Still open:
         HIT.
       - **Next (LW6):** arm C rerun with the far pain 4x (0.02), one loop, predicted first; if the band still doesn't
         fill, hunger drowning the pain becomes a card (Z's schedule is 5zorro's).
+    - **LW6, arm C with the far pain at 0.02 (relay leg-20261206-190433; written before the run).** Arm C's
+      command with `post_far_pain=0.02` (distance 8 kept), one loop at `--jobs 14`, out `snapshots/lw-c6-2d`, kept
+      pool `snapshots/lw-c6-best-2d`. Why 0.02: at 0.005 being far off shift cost less than being in the area
+      (post pain 0.01), so "walk to the post" could overshoot into the area for free relative to staying away; at
+      0.02 far costs twice the area and the band is the only painless place off shift. A worker far for all 200
+      ticks off shift now loses 4.0 health a day; one that walks straight to its next place (~16 steps, 8 of them
+      outside the 8-step reach) loses ~0.16. Measured as LW5 (`runs/relay-LW/measure.py`, 1,800 ticks so rows
+      compare with LW5's table; collapse causes from the measure worlds, as check S1): the start pool and the kept
+      pool in round 5's world of this loop. Predictions in the private log, "item LW", P7-P9.
 - **Later:** a rest net and fatigue (an ultradian need that builds and
   resets), a social net (kin sense; openitems 2026-11-18), per-NPC phases,
   the manager net choosing among nets instead of a fixed schedule.
