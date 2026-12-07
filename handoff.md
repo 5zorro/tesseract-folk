@@ -75,6 +75,7 @@ moved off walls in both engines (c889597); the viewer draws outhouses, calls the
 shift" (a state, not a net), counts the nets in charge (`scripts/view.py` `NETS`, ready for a manager choosing
 among occupation, forager, hunter, resting and bartering nets); `view-2d.bat`'s problem cases say what each
 taught or tests, and mark solved ones. The chime is not solved by press effort (G3 measured it; card G3-a).
+**Relay, 2026-12-06 (leg-20261206-110526): item LW built and measured, not finished.** Three world rules, off by default in both engines (98fe649, 4c53554, cf3cdc2): `sandbox_margin` (a station-free ring round the shift area), `post_moves` (a post's place is drawn again when its shift ends) and `post_far_pain` / `post_far_distance` (off shift, too far from the next place hurts, cause "far"). Four arms raced and measured (632ae48; `docs/plan-occupations.md` slice O5 "O5L"): without the walk script the brains learn to walk to the post on and off shift, into the area rather than a band round it; the far pain at 0.005 only cuts one-way walking. Next: LW6, arm C with the far pain at 0.02 (`relay/goal.md`, private).
 **Relay, 2026-12-06 (leg-20261206-040418):** E1 done: the border bred breeders (its brains pick "mate" on 28%
 of ticks) whose own moves bump walls less (44% on rooms), and the posts' scripted walk can't see walls
 (`docs/plan-sidescroller.md` rung 1 "E1", "Why"; Shelf cards E1-a, E1-b). G3 done: costly presses didn't make
