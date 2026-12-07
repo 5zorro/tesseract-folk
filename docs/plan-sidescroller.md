@@ -150,6 +150,15 @@ not before (except the sight card, which rung 1 needs now).
   without walls stay put rests on the code (the first cell tried is the old one) and
   `tests/test_occupations.py`. Training up the ladder (narrow the door one step each time the
   kept pool copes) is relay item WL.
+  - **WL step 0, the posts' walk in the rooms world (relay leg-20261206-190433):** the walk that takes
+    late workers to their posts steps straight at the post and can't see walls (card E1-b). Measured
+    with a probe that, in its own process only, swaps in a walk that follows the shortest path around
+    the walls (`runs/relay-WL/probe_walk.py`, t1_walls's world: Z3's hall, hunger x0.6, outhouses on
+    and now off walls, 8 entries x 5 seeds x 3,000 ticks). Founders' collapses per 1,000 founder-ticks:
+    no walls 0.99, rooms with today's walk 9.46, rooms with the wall-aware walk 2.57; blocked moves per
+    1,000 NPC-ticks 103 vs 20. So the walk causes 81% of the rooms world's extra collapses; with it
+    fixed, rooms cost the brains 2.6x the no-wall rate. The ladder would mostly train around the
+    script, so it waits on card E1-b option b (a wall-aware walk in both engines).
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),
