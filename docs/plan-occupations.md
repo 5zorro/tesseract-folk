@@ -3611,7 +3611,9 @@ Still open:
     - **Transition points:** LW1, LW2 and LW3 each built, tested (unit tests and a `tests/test_engines.py` case)
       and committed on its own; LW4 the four arms' loops run; LW5 measured and recorded here.
     - **Built (2026-12-06):** LW1 98fe649, LW2 4c53554, LW3 cf3cdc2; tests `tests/test_loiter.py` and four engine
-      cases; fingerprints unchanged.
+      cases; fingerprints unchanged. LW1's commit already carried LW2's and LW3's config fields (unused until their
+      own commits). After the fresh review: `post_moves` can't be switched mid-run, and loading refuses saved post
+      cells without it or with cells that aren't whole numbers.
     - **LW4-LW5, four arms raced and measured (2026-12-06, relay leg-20261206-110526).** Loops from
       `snapshots/g2a-effort05-best-2d` in G3's world with the chime off, 6 rounds of Z's schedule (commands
       `runs/relay-LW/commands.txt`): A today's rules; B the walk off, the ring, moving places; C B plus the far pain
@@ -3634,7 +3636,9 @@ Still open:
         habit 5zorro saw). The far pain is weak at this hunger: 5% of the collapses in C's worlds, body starvation 87%.
         Fed rose 16x in C (0.010 -> 0.162). Collapses per 1,000 founder-ticks in the loops' own round-5 races: A 10.9,
         B 16.8, C 16.0, D 14.1 (round 0: A 0.9, B 16.3, C 19.3, D 20.3).
-      - **Presses and accidents** (founders, summed over the 80 worlds; tasks per world): the start pool in C did 2.4
+      - **Presses and accidents** (the item asked for presses on a station with its task open vs elsewhere; what was
+        measured is the world totals of tasks done vs refused presses, every NPC, and founders' presses on vs off
+        shift; accidents are founders', summed over the 80 worlds): the start pool in C did 2.4
         tasks a world with 3,748 refused presses, C's pool 7.0 with 4,527 (A in A 40.1 with 7,886: a fixed place
         keeps the spam pressers paid). The start pool spams the poop action (108,355 on shift, 153,161 off in C's
         worlds); C's pool almost stopped (1,291 and 5,609) and has more accidents instead (135 -> 1,145 on shift, 447

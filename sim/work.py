@@ -243,7 +243,9 @@ def check_posts(cfg, cells, wall) -> list[tuple]:
     """Saved post cells (a snapshot of a world with post_moves; untrusted, docs/SAFETY.md section 4):
     one cell per post, inside the world, not on a wall."""
     try:
-        out = [tuple(int(v) for v in c) for c in cells]
+        if not all(type(v) is int for c in cells for v in c):   # no bools, no floats cut short (2.7 -> 2)
+            raise ValueError("cells must hold whole numbers")
+        out = [tuple(c) for c in cells]
     except (TypeError, ValueError) as e:
         raise ValueError(f"saved post cells are malformed: {e}") from e
     if len(out) != cfg.n_posts or any(len(c) != cfg.dims or not all(0 <= v < cfg.size for v in c) for c in out):

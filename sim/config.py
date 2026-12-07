@@ -298,6 +298,8 @@ class Config:
     # place all the time off shift. post_far_pain: off shift, a post holder more than post_far_distance steps
     # (wrapped, summed over axes) from its post's cell takes this damage per tick (cause "far"), except on its
     # way to the outhouse; with post_pain inside the area it leaves a band to loiter in. 0 = off.
+    # post_moves draws anywhere, so post_layout "ring" holds only until each post's first move. It can't be
+    # switched mid-run (Simulation.set_rule): moved cells are saved in snapshots only while it is on.
     post_moves: bool = False
     post_far_pain: float = 0.0
     post_far_distance: int = 8

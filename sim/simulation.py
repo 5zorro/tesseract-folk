@@ -188,6 +188,8 @@ class Simulation:
             raise ValueError(f"{name} can't change mid-run")
         if self.cfg.n_posts and name in ("day_length", "outhouses"):
             raise ValueError(f"{name} can't change mid-run: the posts and outhouses follow from it")
+        if name == "post_moves":              # moved cells are saved only with it on (fresh review 2026-12-06, F1)
+            raise ValueError(f"{name} can't change mid-run: a snapshot keeps moved posts only while it is on")
         if name == "sandbox_chime_delay":     # a waiting task's chime tick is OPENED - delay (sim/sandbox.py)
             raise ValueError(f"{name} can't change mid-run: a task waiting out its delay would chime again or never")
         value = type(current)(value)

@@ -68,8 +68,10 @@ ended; with the chime, its station is drawn keyed on the NPC's id and only the o
 can work its task, at the post's shared stations (several NPCs may stand on one cell), and its senses read
 its own task. The per-post records (`sim.tasks`) stay idle in this mode, so scripts that read them (the
 viewer, the gym) see no task. Dead NPCs' records are dropped once a day, as the tallies are. A record is
-not reset if its owner's post changes: posts are never released or swapped today; a rule that moves posts
-must reset it.
+not reset if its owner's post changes: posts are never released or swapped today; a rule that gives an NPC
+another post must reset it. A post's place moving (Config.post_moves, relay item LW2) needs no reset: it moves at
+its shift's first tick off, when every task record of that post is already closed. A chime buffer
+(sandbox_chime_memory) that spans the move still names a station index, now at the new place.
 
 **The filler** (`sandbox_filler`, relay item O5s step 2b, card O5r's "always-on filler", the accounting books;
 the AI-LLM's choices, recorded in docs/plan-occupations.md slice O5 "O5s"; off by default): a third station,

@@ -134,6 +134,8 @@ def load_snapshot(path: str | Path, log_every: int = 100) -> Simulation:
                 getattr(sim.world, k)[...] = _checked(k, arrays[k], getattr(sim.world, k), sim.cfg)
     sim.world.shrines = [tuple(s) for s in state["shrines"]]
     if "posts" in state:                 # moved posts (Config.post_moves, LW2); the starts follow from the config
+        if not sim.cfg.post_moves:       # as sandbox.from_state: no state a world's rules can't make
+            raise ValueError("saved post cells in a world without post_moves")
         cells = work.check_posts(sim.cfg, state["posts"], sim.world.wall)
         sim.posts = [(c, start) for c, (_, start) in zip(cells, sim.posts)]
         sim.world.quiet = work.quiet_mask(sim.cfg, sim.posts, sim.world.wall)

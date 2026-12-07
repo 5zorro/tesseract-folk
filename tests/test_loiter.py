@@ -223,3 +223,29 @@ def test_far_is_a_cause_of_collapse(engine):
     sim, npc = far_world(engine, 5, post_far_pain=0.6)
     stay(sim, npc, 16)                                          # two far ticks: 1.2 damage
     assert counted(sim, "collapse_far") == 1
+
+
+def test_post_moves_cant_be_switched_mid_run():
+    """Moved cells are saved only with the rule on (fresh review 2026-12-06, F1: switching it off lost them)."""
+    sim = Simulation(Config(**{**BASE, "post_moves": True}))
+    with pytest.raises(ValueError, match="post_moves can't change mid-run"):
+        sim.set_rule("post_moves", False)
+
+
+def test_saved_posts_need_the_rule_and_whole_numbers(tmp_path):
+    import json
+    from sim.snapshot import load_snapshot, save_snapshot
+    a = Simulation(Config(**{**BASE, "post_moves": True}))
+    a.run(20)
+    path = save_snapshot(a, tmp_path / "s")
+    state = json.loads((path / "state.json").read_text())
+    for bad in ([[2.7, 0]], [[True, 0]]):
+        state["posts"] = bad
+        (path / "state.json").write_text(json.dumps(state))
+        with pytest.raises(ValueError, match="post cells"):
+            load_snapshot(path)
+    state["posts"] = [[1, 1]]
+    state["config"]["post_moves"] = False
+    (path / "state.json").write_text(json.dumps(state))
+    with pytest.raises(ValueError, match="without post_moves"):
+        load_snapshot(path)
