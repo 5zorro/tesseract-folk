@@ -8,6 +8,8 @@ cd /d "%~dp0"
 set "PY=.venv\Scripts\python.exe"
 set "SCALEDEF="
 set "WATCH="
+rem The chime with G2b's 12-tick scripted buffer (MR3 "G2b"): sandbox preset 4 and problem case 12.
+set "CHIMEBUF=sandbox_chime=true,sandbox_chime_delay=2,sandbox_task_ticks=4,sandbox_chime_memory=12"
 if not exist "%PY%" (
     echo No virtual environment at %PY%. Create it first: python -m venv .venv
     echo then: .venv\Scripts\pip install -r requirements.txt
@@ -54,7 +56,7 @@ set "POOL="
 if "%P%"=="1" set "POOL=g2a-best-2d"
 if "%P%"=="2" set "POOL=z3-best-2d"
 if "%P%"=="3" (set "POOL=g2b-learned-best-2d" & set "EXTRA=sandbox_chime=true,sandbox_chime_delay=2,sandbox_task_ticks=4")
-if "%P%"=="4" (set "POOL=g2b-buffer-best-2d" & set "EXTRA=sandbox_chime=true,sandbox_chime_delay=2,sandbox_task_ticks=4,sandbox_chime_memory=12")
+if "%P%"=="4" (set "POOL=g2b-buffer-best-2d" & set "EXTRA=%CHIMEBUF%")
 if "%P%"=="5" (set "POOL=g2a-effort-best-2d" & set "EXTRA=sandbox_effort=1.0")
 if "%P%"=="6" (set "POOL=g2a-effort05-best-2d" & set "EXTRA=sandbox_effort=0.5")
 if "%P%"=="7" set /p "POOL=  Pool folder name: "
@@ -67,6 +69,7 @@ rem Each case opens with the rules it was measured under; WATCH says what to loo
 rem numbers come from. The numbers are copies (as of 2026-12-05): the named source is the one to trust.
 rem The "taught:" lines summarise the plans named in each WATCH (2026-12-06); the plans are the source.
 rem Cases 9-12 and case 7's 81 percent were copied 2026-12-07 from the relay's results (named in each WATCH).
+rem The runs\ files the rem lines below cite are local only (runs/ is not in git); the plans are public.
 echo.
 echo  Problem cases: brains and maps that failed or surprised, opened with the rules they were measured
 echo  under. The numbers are means over many worlds; one world (entry 0, seed 0) may differ: try others.
@@ -84,7 +87,7 @@ echo                         taught: the same at half the cost per press
 echo    6  border wall        z3-best-2d at hunger x0.6: collapses rise 8x
 echo                         tests, no training: workers raised in an open wrap-around world meet an edge;
 echo                         can they still get to work and stay fed without bumping it?
-echo    7  rooms              z3-best-2d at hunger x0.6: collapses rise 11x
+echo    7  rooms              z3-best-2d at hunger x0.6: collapses rise about 10x
 echo                         tests, no training: the same workers in two rooms joined by a one-cell door;
 echo                         can they cross through the door? (try extra rules wall_door_width=5: the numbers are a 1-cell door's)
 echo    8  lopsided food      (solved) plain world, seed 0: food type 2 has 0.61 of type 0's
@@ -95,9 +98,9 @@ echo   10  half loiter        lw-c6-best-2d: one-way walking halved, but they ov
 echo                         taught: off shift, wait within 8 steps of the next shift's place, outside its work area
 echo   11  breeders           e1-border-best-2d at hunger x0.6: trained with a border, bred to mate
 echo                         taught: get to work and stay fed in a world with a border; selection kept breeders instead
-echo   12  chime, costly      g3-buffer-best-2d: wrong presses cost hunger, the chime still goes unheard
+echo   12  chime, costly      g3-buffer-best-2d: every press costs hunger, the chime still goes unheard
 echo                         taught: case 3's chime and buffer, but every press costs hunger (effort 0.5)
-echo  Open decisions on these: relay Shelf cards LW-a (9, 10), E1-a (11), G3-a (12), E1-b (6, 7).
+echo  The decisions on these are relay Shelf cards LW-a (9, 10), E1-a (11), G3-a (12), E1-b (6, 7): relay\shelf.md.
 echo  (solved) = decided, kept to compare against: its Watch line gives the decision.
 set "C=1"
 set /p "C=  Choose [1]: "
@@ -109,12 +112,12 @@ if "%C%"=="3" (set "P=4" & set "WATCH=the chime is held in a 12-tick scripted bu
 if "%C%"=="4" (set "P=5" & set "WATCH=every press costs hunger. Measured: jobs score 0.33, mean of rounds 1-5; about 1,100 refused presses per race world. Source: MR3, Smaller effort")
 if "%C%"=="5" (set "P=6" & set "WATCH=effort 0.5. Measured: jobs score 0.45, mean of rounds 1-5; about 2,430 refused presses per race world. Source: MR3, Smaller effort")
 if "%C%"=="6" (set "WATCH=red = collapsed. The border ends the wrap-around, but directions still point the wrap way. Measured: 8.0 vs 1.0 collapses per 1,000 NPC-ticks, partly the posts' walk script, which can't see walls. Source: plan-sidescroller rung 1, cards T1-a and E1-b" & goto :walls)
-if "%C%"=="7" (set "WATCH=red = collapsed. Measured: 11.3 vs 1.0 collapses per 1,000 NPC-ticks. The posts' walk script, which can't see walls, causes 81 percent of the extra: founders' collapses per 1,000 founder-ticks 9.46 with it, 2.57 with a walk around the walls, 0.99 with no walls, all with outhouses on. Source: plan-sidescroller rung 1, WL step 0; cards T1-a and E1-b" & goto :walls)
+if "%C%"=="7" (set "WATCH=red = collapsed. Measured by T1c, before outhouses moved off walls: 11.3 vs 1.0 collapses per 1,000 NPC-ticks. Since then, in this world: founders' collapses per 1,000 founder-ticks 9.46 with the posts' walk as it is, 2.57 with a walk around the walls, 0.99 with no walls, all with outhouses on: the posts' walk script, which can't see walls, causes 81 percent of the extra. Source: plan-sidescroller rung 1, T1c and WL step 0; cards T1-a and E1-b" & goto :walls)
 if "%C%"=="8" (set "WATCH=blue, food type 2, holds 0.61 of type 0's food: its patches overlap. Type another seed to compare. Measured 2026-12-05 for seed 0; over 400 seeds the types even out; the cause: sim/world.py divides each type's patches by their own peak. Solved (5zorro, 2026-12-05): left as is, since every trainer races many seeds" & goto :plain)
-if "%C%"=="9" (set "POOL=g2a-effort05-best-2d" & set "WATCH=white square = a post; it jumps to its next place when its shift ends. Off shift, a worker more than 8 steps from that place is hurt and turns blue. The band is within 8 steps but outside the work area. Measured over 20 entries x 4 seeds: 0.90 of off-shift moves go one way; off-shift time 0.80 far, 0.16 in the band, 0.04 in the area. Source: plan-occupations O5L, LW6" & goto :loiter)
+if "%C%"=="9" (set "POOL=g2a-effort05-best-2d" & set "WATCH=white square = a post; it jumps to its next place when its shift ends. Off shift, a post holder is hurt more than 8 steps from that place and also inside its work area; the band between is safe. Hurt NPCs turn blue, whatever hurt them. Measured over 20 entries x 4 seeds: 0.90 of off-shift moves go one way; off-shift time 0.80 far, 0.16 in the band, 0.04 in the area. Source: plan-occupations O5L, LW6" & goto :loiter)
 if "%C%"=="10" (set "POOL=lw-c6-best-2d" & set "WATCH=compare with case 9, same world. Measured: 0.45 of off-shift moves go one way; off-shift time 0.55 far, 0.27 in the band, 0.18 in the area: they head for the next place but don't stop at the area's edge. Source: plan-occupations O5L, LW6; card LW-a" & goto :loiter)
-if "%C%"=="11" (set "WATCH=click an NPC: its last actions show mate often. Measured in this world, no walls at x0.6: founders choose mate on 282 of every 1,000 ticks, against 14 for Z3's hall, the brains of cases 6 and 7, and have 3.75 vs 0.57 children per 1,000 ticks. Source: plan-sidescroller rung 1, E1; card E1-a" & goto :breeders)
-if "%C%"=="12" (set "WATCH=the chime names a station; its task opens 2 ticks later; a 12-tick buffer holds the name; magenta = pressed sandbox, and each press costs hunger. Measured: no chime skill, a gym lift of -0.002 at delay 2; tasks done per task opened fell from 0.42 to 0.19 over the 6 rounds. Source: plan-memory-reaction MR3, G3; card G3-a" & goto :chime)
+if "%C%"=="11" (set "WATCH=click an NPC: its last actions show mate often, though less often than the number below, which counts what the brains chose; the panel shows what was done after reflexes and the posts' walk. Measured in this world, no walls at x0.6: founders choose mate on 282 of every 1,000 ticks, against 14 for Z3's hall, the brains of cases 6 and 7, and have 3.75 vs 0.57 children per 1,000 ticks. Source: plan-sidescroller rung 1, E1; card E1-a" & goto :breeders)
+if "%C%"=="12" (set "WATCH=the chime names a station; its task opens 2 ticks later; a 12-tick buffer holds the name; magenta = pressed sandbox, and each press costs hunger. Measured: no chime skill, a lift of -0.002 at delay 2 in the G1 gym, not this world; tasks done per task opened fell from 0.42 to 0.19 over the 6 rounds. Source: plan-memory-reaction MR3, G3; card G3-a" & goto :chime)
 if defined P goto :preset
 echo  Not a choice: %C%
 goto :end
@@ -150,7 +153,7 @@ rem (the loop's cue was 0 from round 3, so no cue here).
 set "WORLD=sandbox"
 set "POOL=g3-buffer-best-2d"
 set "SCALEDEF=0.6"
-set "EXTRA=sandbox_chime=true,sandbox_chime_delay=2,sandbox_task_ticks=4,sandbox_chime_memory=12,sandbox_effort=0.5"
+set "EXTRA=%CHIMEBUF%,sandbox_effort=0.5"
 goto :common
 
 :zerofood
