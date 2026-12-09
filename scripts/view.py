@@ -465,10 +465,10 @@ def mark_creature(screen, c, r, rgb) -> None:
 
 
 def kind_label(cfg, kind: int) -> str:
-    """A kind's name and its script, from the config (sim/creatures.py kinds)."""
+    """A kind's name and its script, from the config (sim/creatures.py kinds); short enough for a
+    legend column ("step / 3 ticks": one step every 3 ticks)."""
     _, every, flees = creatures.kinds(cfg)[kind]
-    return f"creature kind {KIND_NAMES[kind]}: steps every {every} tick{'s' if every > 1 else ''}" + \
-        (", flees NPCs next to it" if flees else "")
+    return f"creature {KIND_NAMES[kind]}: step / {every} tick{'s' if every > 1 else ''}" + (", flees" if flees else "")
 
 
 def mark_npc(screen, c, radius, rgb, elder: bool = False, selected_r: int | None = None) -> None:

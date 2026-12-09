@@ -192,7 +192,7 @@ def test_creatures_are_drawn_named_and_hoverable(tmp_path):
                            "--shot", str(shot)])
     assert len(sim.creatures) == 5 and shot.stat().st_size > 0
     labels = " | ".join(lab for _h, items in view.legend_sections(sim) for _s, lab in items)
-    assert "creature kind A: steps every 3 ticks" in labels and "creature kind B: steps every 1 tick, flees" in labels
+    assert "creature A: step / 3 ticks" in labels and "creature B: step / 1 tick, flees" in labels
     c = sim.creatures[0]
     assert f"creature {c.id} (kind A) body {c.body:.3f}" in view.tile_lines(sim, c.cell)[-1][0]
     plain, _ = view.main(["--world", "plain", "--frames", "1"])
