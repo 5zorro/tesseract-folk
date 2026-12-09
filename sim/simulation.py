@@ -902,7 +902,7 @@ class Batch:
             for child in children:
                 self.pop.add(child, i)
         for s in self.sims:
-            if s.creatures or s.cfg.creature_counts:        # after every action (sim/creatures.py)
+            if s.cfg.creature_counts:                       # after every action (sim/creatures.py)
                 creatures.step(s, {tuple(int(v) for v in p) for p in self.pop.pos[self.pop.live(s.index)]})
             s._top_up()
             if s.cfg.mass_plug_every > 0 and self.tick % s.cfg.mass_plug_every == 0:

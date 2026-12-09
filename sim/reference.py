@@ -146,7 +146,7 @@ class ReferenceSimulation:
         self.metabolize(order, aging)
 
         self.npcs = [n for n in self.npcs if n.alive] + births
-        if self.creatures or self.cfg.creature_counts:     # after every action (sim/creatures.py)
+        if self.cfg.creature_counts:                       # after every action (sim/creatures.py)
             creatures.step(self, {n.pos for n in self.npcs})
         self._top_up()
         self.clock.consume_tick()

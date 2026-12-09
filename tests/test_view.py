@@ -112,7 +112,7 @@ def test_a_pool_from_other_dims_is_refused(tmp_path):
 # ---------------------------------------------------------------- hover (item V2)
 EVERY_SENSE = dict(size=8, initial_npcs=6, food_scent=True, craving_sense=True, mate_sense=True, reaction_queue=2,
                    memory_slots=2, n_posts=1, workers_per_post=0, wage_rule="pack", sandbox=True,
-                   sandbox_task_ticks=4, outhouses=True, compost_holes=True)
+                   sandbox_task_ticks=4, outhouses=True, compost_holes=True, creature_counts="2+2", hunting=True)
 
 
 @pytest.mark.parametrize("dims", [2, 4])

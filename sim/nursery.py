@@ -27,9 +27,11 @@ TRAILING_ACTIONS = ("eat_pack", "dig", "sandbox", "strike")
 
 def queue_start(sim) -> int:
     """Where the reaction queue's one-hots start in the sense vector. The groups
-    after it are the memory slots, then the work senses (Simulation.sense_layout
-    is the reference; tests/test_compost.py checks the two agree)."""
-    return sim.n_inputs - sim.cfg.reaction_queue * sim.n_actions - slot_inputs(sim.cfg) - work_inputs(sim.cfg)
+    after it are the memory slots, the work senses, then the creature senses
+    (Simulation.sense_layout is the reference; tests/test_compost.py and
+    tests/test_creatures.py check the two agree)."""
+    return (sim.n_inputs - sim.cfg.reaction_queue * sim.n_actions - slot_inputs(sim.cfg) - work_inputs(sim.cfg)
+            - creatures.inputs(sim.cfg))
 
 
 def add_new_outputs(brain: Brain, sim) -> Brain:
@@ -119,8 +121,8 @@ def seed_brains(sim, pool: list[dict]) -> None:
     # uses them. A brain may lack any trailing run of these groups. A brain
     # without a memory net gets a new one (keyed by its pool index) when this
     # world has slots.
-    # A brain from before eat_pack (5zorro, 2026-11-20), dig (2026-11-26) or sandbox
-    # (O5, 2026-11-29) lacks those outputs, the last actions: it gains a row each, and their
+    # A brain from before eat_pack (5zorro, 2026-11-20), dig (2026-11-26), sandbox
+    # (O5, 2026-11-29) or strike (HU2, 2026-12-08) lacks those outputs, the last actions: it gains a row each, and their
     # queue inputs (add_new_outputs). That comes first: widening first would shift the inputs.
     # The sandbox senses follow the other work senses as their own trailing group, so a brain
     # from a posts world without sandbox gains just them (fresh review 2026-11-29, F1).

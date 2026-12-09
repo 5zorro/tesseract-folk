@@ -37,7 +37,7 @@ for the full design and `docs/ROADMAP.md` for milestones.
 
 ## Rules that keep the C++ port easy
 1. **Mass conservation is an invariant.** Soil + food + poop + secret caches +
-   NPC body/bowel/inventory must stay constant. Any new mechanic that moves
+   NPC body/bowel/inventory + creature bodies (`sim/creatures.py`) must stay constant. Any new mechanic that moves
    matter must move it between these pools, never create or delete it. The
    tests check this; keep them passing. Where a small amount moves into a big
    pool, make it an exact transfer: add to the receiver, then take from the

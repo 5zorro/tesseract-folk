@@ -1,9 +1,8 @@
 # Plan: hunting, level 1 (the apex predator)
 
-Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08). HU1 is built (creatures exist); HU2's code is built (melee and
-the senses), its hunger ladder is not run; HU3-HU5 are not started. Its four choices
-were decided by 5zorro on 2026-12-08 ("take the picks": cards HU-a to HU-d, "Choices" below);
-slice HU1 is next.
+Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08); where each slice stands is the Status table
+at the end (its one home). The four choices were decided by 5zorro on 2026-12-08 ("take the picks":
+cards HU-a to HU-d, "Choices" below).
 
 ## Goal (5zorro, 2026-12-08, in chat)
 
@@ -44,7 +43,7 @@ there points at the attack rules or the senses, not at fear or risk.
 - **Mass (rule 1):** a creature's body is mass. It comes from the soil (`take_from_soil`) and
   leaves only into an NPC's pack or the poop field, as exact transfers. `Simulation.total_mass`
   counts creature bodies.
-- N-dimensional (rule 2), tested at dims=4; keyed draws (rule 7, a new purpose `CREATURE`);
+- N-dimensional (rule 2), tested at dims=4; keyed draws (rule 7, new purposes `CREATURE_SPAWN` and `CREATURE_MOVE`);
   tunables in `sim/config.py`; the creatures are saved in snapshots (`sim/snapshot.py`), and
   resuming stays bit-identical.
 - **No reward for hunting (rule 6).** A kill pays only the food in the body. Attacks cost
@@ -79,9 +78,12 @@ there points at the attack rules or the senses, not at fear or risk.
 - **The kill:** the body goes into the killer's pack, split evenly across the food types ("every
   kill gives all 3 nutrients", 5zorro 2026-11-29), up to its carry room. What doesn't fit
   becomes poop on the creature's cell, as a dead NPC's body does today (`Reference._die`).
-  Hunters eat it with `eat_pack` (so `eat_pack_action` must be on in a hunting world).
+  Hunters eat it from the pack: every eat action takes from the pack when the ground is bare
+  (gotchas, "Every eat action but eat_pack eats the pack"), and `eat_pack_action` adds one that
+  eats from it anywhere. The hunting worlds turn it on; it isn't required.
 - **Wild food:** off for hunters in level 1 (card HU-c), so prey is the only food: DESIGN.md's
-  season "hunting with neither".
+  season "hunting with neither". Set by the world, not by a hunting rule: `food_growth_rate=0`
+  and `initial_food_fraction=0`, as the zero-food world.
 
 ## Senses (new inputs; rule 6: senses, not rewards)
 
@@ -92,9 +94,10 @@ there points at the attack rules or the senses, not at fear or risk.
   level 80 wildebeast"): one input, the level of the creatures smelt here minus the NPC's own.
   - A creature's **level** is computed from its stats, never set by hand, so it means the same
     in every world and can be computed from a game's creature stats: in level 1,
-    log2((health x body) / (full NPC health x `npc_start_mass`)); level 2 adds the damage it
-    deals. The NPC's own level is the same formula on its own health and body. The exact form is
-    HU2's first task, written with its reason in `sim/config.py`.
+    log2((health x body) / `npc_start_mass`) (health runs 0-1, full health being 1, so a default
+    creature and a newborn NPC are level 0); level 2 adds the damage it deals. The NPC's own level
+    is the same formula on its own health and body. Built in HU2 as `sim/creatures.py` `level`, its
+    reasons in that module's docstring ("Level").
   - How "the creatures smelt here" is read without a radius: a second field, the scent weighted
     by each emitter's level, spread and blocked exactly like the scent. Weighted / plain at the
     NPC's cell is the mean level of what it smells (0 where the scent is below a floor).
@@ -158,10 +161,13 @@ gets a prediction in `predictions.md` before its run.
   costs; the weakest creature in reach is struck first; two hunters on one creature: the killing
   blow takes the body; the scent points at the creature and the relative level reads its level
   minus the NPC's; snapshot resume; engine cases "hunting (HU2)" and "hunting, 4d, rooms, queue,
-  memory". Fingerprints unchanged. Smoke run (one world, random brains, size 10, 20 NPCs, 4+3
-  creatures, 400 ticks): 189 strikes, 92 kills, 760 refused, both engines alike. The senses are
-  built one NPC at a time in the array engine (through the reference's helper, so the two match
-  exactly): vectorise if hunting worlds get large.
+  memory". Fingerprints unchanged. Smoke run (one world, random brains: `Config(size=10,
+  initial_npcs=20, seed=3, creature_counts="4+3", hunting=True, mass_plug_every=0)`, 400 ticks):
+  189 strikes, 92 kills, 760 refused, both engines alike. The senses are built one NPC at a time
+  in the array engine (through the reference's helper, so the two match exactly). Cost (measured
+  by the 2026-12-08 review, 60 NPCs, creatures 6+6): 2D size 32 1.89 -> 2.85 ms a tick, 4D size
+  10 2.90 -> 4.39 ms (+51% each); the sense loop is about 21 us an NPC. Vectorising it is in
+  `openitems.md`.
 
 ### HU3: ranged
 

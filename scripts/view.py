@@ -65,8 +65,8 @@ number, no bar). The filler (sandbox_filler, the always-ready task) is a green s
 filled while a press would pay (the clicked worker's wait; with nobody clicked, while the shift is on); a
 count-up (sandbox_countup) is a teal ring round its station, with the ticks to its target for the clicked
 worker or the count of open ones. The panel names each of the clicked worker's tasks. Compost holes as dark
-rings. Creatures (Config.creature_counts, docs/plan-hunting.md) as diamonds in their kind's colour (orange
-A, violet B); hovering a cell lists each creature there with its body and health. NPC colours by state, first match wins:
+rings. Creatures (Config.creature_counts, docs/plan-hunting.md) as diamonds in their kind's colour
+(CREATURE_COLOURS; the legend names each kind); hovering a cell lists each creature there with its body and health. NPC colours by state, first match wins:
     red      collapsed within the last COLLAPSE_SHOW ticks
     magenta  its last chosen action was `sandbox`: tried, not done (the sim refuses it off the
              task's station or with no task open; a refusal can't be seen from here)
@@ -464,11 +464,16 @@ def mark_creature(screen, c, r, rgb) -> None:
     pygame.draw.polygon(screen, (20, 20, 20), [(x, y - r), (x + r, y), (x, y + r), (x - r, y)], 1)
 
 
+def kind_name(kind: int) -> str:
+    """A, B, ... Z, then K26, K27... (the config sets no limit on kinds)."""
+    return KIND_NAMES[kind] if kind < len(KIND_NAMES) else f"K{kind}"
+
+
 def kind_label(cfg, kind: int) -> str:
     """A kind's name and its script, from the config (sim/creatures.py kinds); short enough for a
     legend column ("step / 3 ticks": one step every 3 ticks)."""
     _, every, flees = creatures.kinds(cfg)[kind]
-    return f"creature {KIND_NAMES[kind]}: step / {every} tick{'s' if every > 1 else ''}" + (", flees" if flees else "")
+    return f"creature {kind_name(kind)}: step / {every} tick{'s' if every > 1 else ''}" + (", flees" if flees else "")
 
 
 def mark_npc(screen, c, radius, rgb, elder: bool = False, selected_r: int | None = None) -> None:
@@ -1084,7 +1089,7 @@ def tile_lines(sim, pos) -> list[tuple]:
         things.append(f"hole, closes at tick {sim.holes[pos]}")
     for c in sim.creatures:          # their own state, read directly (sim/creatures.py)
         if c.cell == pos:
-            things.append(f"creature {c.id} (kind {KIND_NAMES[c.kind]}) body {c.body:.3f} health {c.health:.3f}")
+            things.append(f"creature {c.id} (kind {kind_name(c.kind)}) body {c.body:.3f} health {c.health:.3f}")
     here = sum(1 for n in sim.npcs if tuple(n.pos) == pos)
     if here:
         things.append(f"{here} NPC{'s' if here > 1 else ''}")

@@ -33,7 +33,10 @@ creature senses.
   pack, split evenly across the food types ("every kill gives all 3 nutrients", 5zorro
   2026-11-29), up to its carry room (`work.carry_room`). What doesn't fit becomes poop on the
   creature's cell, as a dead NPC's body does. Each part is an exact transfer: the body loses what
-  the receiver gained (rule 1).
+  the receiver gained (rule 1). The rounding remainder left in the body after the poop transfer
+  (under one unit in the last place of the poop cell: measured 1e-6 at most in float32 on a poop
+  cell of 123) leaves with the creature; the mass plug (`Config.mass_plug_every`) books it, as it
+  does every other rounding step.
 - **The scent** (card HU-d): two fields per world, `sim.creature_scent` = (plain, level-weighted).
   Each creature emits `creature_scent_emission` a tick into the plain field and that times its
   level into the other; both spread and fade with food scent's `scent_diffusion` and `scent_decay`,
@@ -80,7 +83,7 @@ def _ints(text: str, name: str) -> list[int]:
     try:
         values = [int(v) for v in text.split("+")] if text.strip() else []
     except ValueError:
-        raise ValueError(f"{name} must be whole numbers joined by "+", got {text!r}") from None
+        raise ValueError(f"{name} must be whole numbers joined by '+', got {text!r}") from None
     return values
 
 
@@ -258,6 +261,13 @@ def _top_up(sim, spec) -> None:
             sim.stats.count("creature_spawns")
 
 
+def _whole(value) -> int:
+    """A saved whole number; 2.5 or "2" is refused, not truncated."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"expected a whole number, got {value!r}")
+    return value
+
+
 def to_state(sim) -> dict:
     out = {"next_id": sim.next_creature_id,
            "creatures": [[c.id, c.kind, *c.cell, c.body, c.health] for c in sim.creatures]}
@@ -273,21 +283,23 @@ def from_state(sim, state: dict | None) -> None:
         return
     n_kinds, dims = len(kinds(sim.cfg)), sim.cfg.dims
     try:
-        next_id = int(state["next_id"])
+        next_id = _whole(state["next_id"])
+        if next_id < 0:
+            raise ValueError("next_id must be >= 0")
         rows = state["creatures"]
         loaded = []
         for row in rows:
             if len(row) != 4 + dims:
                 raise ValueError("a creature row has the wrong length")
-            cid, kind = int(row[0]), int(row[1])
+            cid, kind = _whole(row[0]), _whole(row[1])
             cell = sim.world.check_cell(row[2:2 + dims])
             body, health = float(row[2 + dims]), float(row[3 + dims])
             if not 0 <= kind < n_kinds:
                 raise ValueError(f"creature kind {kind} isn't one of this world's {n_kinds}")
             if sim.world.blocked(cell):
                 raise ValueError(f"creature {cid} stands in a wall at {cell}")
-            if not (math.isfinite(body) and body >= 0 and math.isfinite(health)):
-                raise ValueError(f"creature {cid} has a body or health that isn't a real number")
+            if not (math.isfinite(body) and body >= 0 and math.isfinite(health) and health > 0):
+                raise ValueError(f"creature {cid} needs a finite body >= 0 and a finite health > 0 (a dead one is gone)")
             if not 0 <= cid < next_id or (loaded and cid <= loaded[-1].id):
                 raise ValueError("creature ids must rise and stay below next_id")
             loaded.append(Creature(cid, kind, cell, body, health))

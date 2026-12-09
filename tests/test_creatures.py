@@ -116,6 +116,9 @@ def test_creatures_resume_from_a_snapshot(tmp_path):
     lambda s: s["creatures"]["creatures"][0].__setitem__(4, float("nan")),  # body not a number
     lambda s: s["creatures"].__setitem__("next_id", 0),                   # ids past next_id
     lambda s: s["creatures"]["creatures"][0].append(1.0),                 # a row too long
+    lambda s: s["creatures"].__setitem__("next_id", -5),                  # review 2026-12-08 (F4)
+    lambda s: s["creatures"]["creatures"][0].__setitem__(5, -7.0),        # dead health: a live world has none
+    lambda s: s["creatures"]["creatures"][0].__setitem__(0, 0.5),         # a fractional id
 ])
 def test_a_bad_saved_creature_is_refused(tmp_path, bad):
     sim = Simulation(Config(**BASE))
@@ -148,7 +151,7 @@ def test_saved_creatures_need_a_world_with_creatures(tmp_path):
     dict(creature_counts="-1+3"),
 ])
 def test_bad_creature_settings_are_refused(kw):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="creature|must"):
         Simulation(Config(**{**BASE, **kw}))
 
 
@@ -289,3 +292,32 @@ def test_two_hunters_on_one_creature_the_killing_blow_takes_the_body(engine):
     gains = sorted(float(np.sum(n.inventory)) - packs[n.id] for n in sim.npcs)
     assert sim.stats.window["kills"] == 1 and sim.stats.window["strikes"] == 2
     assert gains[0] == pytest.approx(0.0, abs=1e-12) and gains[1] == pytest.approx(sim.cfg.creature_body)
+
+
+@pytest.mark.parametrize("posts", [0, 1])
+def test_a_brain_from_before_hunting_keeps_its_weights_on_its_own_inputs(posts):
+    """Review 2026-12-08 (F1): queue_start must count the creature senses, or an old queue
+    brain's weights land on the wrong inputs (with posts) or the pool is refused (without)."""
+    from sim.nursery import queue_start, seed_brains
+    base = dict(size=8, initial_npcs=2, reaction_queue=2, eat_pack_action=True, n_posts=posts, creature_counts="2+2")
+    old_sim, new_sim = Simulation(Config(**base)), Simulation(Config(**base, hunting=True))
+    assert queue_start(new_sim) == new_sim.sense_layout()["queue"].start
+    old = old_sim.npcs[0].brain
+    seed_brains(new_sim, [{"fitness": 1.0, "generation": 0, "rate": 0.0, "lineage": 0.0, "brain": old}])
+    got = new_sim.npcs[0].brain
+    lo, ln = old_sim.sense_layout(), new_sim.sense_layout()
+    a_old, a_new = old_sim.n_actions, new_sim.n_actions
+    for name, s in lo.items():
+        if name == "queue":
+            for k in range(2):                         # each queued slot's block gains the strike column
+                was = old.w1[:, s.start + k * a_old: s.start + (k + 1) * a_old]
+                now = got.w1[:, ln[name].start + k * a_new: ln[name].start + k * a_new + a_old]
+                assert np.array_equal(was, now)
+        else:
+            assert np.array_equal(old.w1[:, s], got.w1[:, ln[name]]), name
+    assert not got.w1[:, ln["creatures"]].any()
+
+
+def test_a_bad_kind_list_names_what_it_got():
+    with pytest.raises(ValueError, match=r"joined by '\+', got '4\+x'"):
+        Simulation(Config(**{**BASE, "creature_counts": "4+x"}))

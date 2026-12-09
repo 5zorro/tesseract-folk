@@ -433,8 +433,8 @@ class Config:
     # --- creatures (docs/plan-hunting.md slice HU1; sim/creatures.py) --------
     # Bodies that are not NPCs, for hunters to hunt (5zorro, 2026-12-08, cards HU-a to HU-d). One entry per
     # kind, joined by "+" (commas separate --set overrides): creature_counts "6+6" keeps 6 of kind A and 6
-    # of kind B alive, topped up from the soil after each tick ("" = no creatures, the default). A creature steps to a random open neighbour on
-    # the ticks its kind's creature_move_every divides (counted from its id, so a kind doesn't move in step);
+    # of kind B alive, topped up from the soil after each tick ("" = no creatures, the default). A creature
+    # steps to a random open neighbour on the ticks its kind's creature_move_every divides (counted from its id, so a kind doesn't move in step);
     # a kind whose creature_flees is 1 steps away from NPCs next to it instead when it can. The defaults are
     # card HU-c's kinds: A slow (every 3 ticks) and doesn't flee, B every tick and flees; the AI-LLM's starting
     # values, for HU2's hunger ladder to tune. Body (mass, from the soil) and health are the same for every
