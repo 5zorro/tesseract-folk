@@ -1,0 +1,174 @@
+# Plan: hunting, level 1 (the apex predator)
+
+Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08). Nothing here is built. Four choices
+wait on 5zorro (cards HU-a to HU-d, "Choices" below); slice HU1 can start once they are
+answered.
+
+## Goal (5zorro, 2026-12-08, in chat)
+
+Hunting is learned in three levels, one new variable at a time:
+
+1. **Apex predator.** The net learns melee or ranged attacks on two kinds of forager creature
+   that are always topped up. Nothing hunts or hurts the hunter.
+2. **Predator.** Weaker foragers plus megafauna foragers that attack or defend themselves.
+   "Threat assessment may be emergent."
+3. **Predator among predators.** Level 2 plus megafauna predators that are easy to avoid by
+   hiding or running.
+
+This plan covers level 1 in full. Levels 2 and 3 are sketched at the end and get their own
+slices once level 1 is recorded. The levels feed the hunter-gatherer gym for the manager net
+(`openitems.md`, 2026-12-08) and the hunting season in `docs/DESIGN.md` ("hunting with neither").
+
+Why level 1 first: it teaches the attack itself with nothing at stake but hunger, so a failure
+there points at the attack rules or the senses, not at fear or risk.
+
+## Terms
+
+- **creature**: a body in the world that is not an NPC (no brain in level 1, if card HU-a goes
+  as proposed). It has a kind, a cell, a body mass and health.
+- **kind**: a creature type. Level 1 has two, **A** and **B** (card HU-c: what tells them apart).
+- **hunter**: an NPC in a hunting world. In level 1 every NPC is a hunter.
+- **melee**: the `strike` action: hit a creature in reach (the NPC's cell or one next to it).
+- **ranged**: the `throw` actions, one per direction along each axis (2 per axis: 4 in 2D, 8 in
+  4D): hit the first creature along that line within `throw_range` cells (card HU-b).
+- **kill**: a creature's health reaches 0. Its body goes to the hunter who struck last.
+- **topped up**: when a kind has fewer than its target count, a new creature of that kind appears
+  on a random open cell, its body taken from the soil.
+
+## Rules every slice keeps (AGENT_CONVENTIONS)
+
+- A world rule goes into both engines (`sim/simulation.py`, `sim/reference.py`), is **off by
+  default** (no creatures unless `creatures_per_kind` > 0), and gets a case in
+  `tests/test_engines.py`. Off by default keeps `scripts/fingerprint.py`'s hashes unchanged.
+- **Mass (rule 1):** a creature's body is mass. It comes from the soil (`take_from_soil`) and
+  leaves only into an NPC's pack or the poop field, as exact transfers. `Simulation.total_mass`
+  counts creature bodies.
+- N-dimensional (rule 2), tested at dims=4; keyed draws (rule 7, a new purpose `CREATURE`);
+  tunables in `sim/config.py`; the creatures are saved in snapshots (`sim/snapshot.py`), and
+  resuming stays bit-identical.
+- **No reward for hunting (rule 6).** A kill pays only the food in the body. Attacks cost
+  hunger (`attack_effort`, as `sandbox_effort` does for presses), so attacking at nothing hurts.
+
+## The rules (the AI-LLM's proposal; vetoable)
+
+- **Creatures** (a new module `sim/creatures.py`, shared by both engines like `sim/sandbox.py`):
+  per world, arrays of kind, cell, body and health. `creatures_per_kind` sets each kind's target
+  count; the top-up runs once a tick, after all actions. If the soil can't pay for a body, the
+  creature waits.
+- **Creature moves** (a script: they are the environment, not learners; card HU-a): after the
+  NPCs' actions, each creature steps to a random open neighbour on its kind's schedule
+  (`creature_move_every`), and a kind with `creature_flees` steps away from an NPC next to it.
+  Walls block them as they block NPCs. Creatures don't eat, poop or age in level 1 (their body
+  is fixed), so their only exit is a kill.
+- **When attacks land:** NPCs decide on the state at the start of the tick, and creatures move
+  only after every action has resolved, so the creature a hunter sensed is where its attack
+  lands. Attacks resolve after moves (an NPC can step and strike in one tick only through the
+  reaction queue, as for every other action).
+- **Strike:** hits one creature in reach (the lowest health, then the lowest id, so it doesn't
+  depend on `sim.npcs`' order) for `strike_damage`. Nothing in reach: refused (counted) and still
+  costs effort.
+- **Throw (ranged):** hits the first creature along the chosen axis direction within
+  `throw_range` cells for `throw_damage`; a wall stops the throw. It costs more effort than a
+  strike (`throw_effort`). The world wraps, so a throw wraps too, within its range.
+- **Several hunters on one creature in a tick:** damage lands in the tick's priority order; the
+  hunter whose hit kills gets the body. (Who shares a group kill is a level 2 question.)
+- **The kill:** the body goes into the killer's pack, split evenly across the food types ("every
+  kill gives all 3 nutrients", 5zorro 2026-11-29), up to its carry room. What doesn't fit
+  becomes poop on the creature's cell, as a dead NPC's body does today (`Reference._die`).
+  Hunters eat it with `eat_pack` (so `eat_pack_action` must be on in a hunting world).
+- **Wild food:** off for hunters in level 1 (card HU-c), so prey is the only food: DESIGN.md's
+  season "hunting with neither".
+
+## Senses (new inputs; rule 6: senses, not rewards)
+
+- **Creature scent, one field per kind** (or one field plus a relative level, card HU-d): emitted by each creature's body, spread and decayed
+  like food scent, blocked by walls (plan-sidescroller rung 1). The NPC reads its level and its
+  gradient per axis (1 + dims per kind). One field per kind is what later lets threat
+  assessment emerge (level 2) without a "danger" input.
+- **Throw line:** per axis direction, 1 - distance / `throw_range` to the nearest creature in
+  that line (0 if none or a wall is first): 2 x dims inputs. It tells the net where a throw
+  would land.
+- Warm-started brains gain the new inputs with zero weights (`Brain.insert_inputs`) and the new
+  outputs at `new_output_bias` (`Brain.add_output`), as `eat_pack` did.
+
+## Slices
+
+Each slice says what it changes, how it is checked, and what justifies it. Every measurement
+gets a prediction in `predictions.md` before its run.
+
+### HU1: creatures exist
+
+- **Changes:** `sim/creatures.py`; the config fields (`creatures_per_kind`, the per-kind move
+  schedule and flee flag, `creature_body`, `creature_health`); top-up from soil; scripted moves;
+  `total_mass` counts them; snapshot save and load; stats (creatures alive per kind, top-ups,
+  top-ups waiting on soil). Viewer (`scripts/view.py`): a colour per kind and a creature's
+  health in the panel.
+- **Check:** tests: mass is exact over 5,000 ticks with creatures at dims 2 and 4; the engines
+  match; fingerprints unchanged; snapshot resume is bit-identical; moves respect walls.
+- **Why:** everything after it needs bodies to hunt.
+
+### HU2: melee
+
+- **Changes:** the `strike` action (after `sandbox` in the action list, so older outputs keep
+  their index), `strike_damage`, `attack_effort`, the kill rule, the creature scent senses,
+  stats (strikes, refused strikes, kills per kind).
+- **Check:** tests (a scripted hunter kills a creature and its pack gains exactly the body; a
+  strike at nothing costs effort; two hunters on one creature: the priority order decides);
+  then a **hunger ladder** (DESIGN.md: "each new stimulus gets a hunger ladder first as a smell
+  test") with a forager pool warm-started into a melee-only world.
+- **Why:** melee is the simpler attack: no aim beyond standing next to the prey.
+
+### HU3: ranged
+
+- **Changes:** the `throw` actions (card HU-b), `throw_damage`, `throw_range`, `throw_effort`,
+  the throw-line senses, stats (throws, hits, kills by throw per kind).
+- **Check:** tests (a throw stops at a wall, wraps within range, hits the first creature in
+  line; both engines); the hunger ladder again with both attacks on.
+- **Why:** the second way to attack; card HU-c's kinds are chosen so ranged pays on one of them.
+
+### HU4: a hunter hall
+
+- **Changes:** none in `sim/`; a training run in the halls' usual way (nursery, then hall of
+  fame), from the forager pool HU2 used, both attacks on, wild food off. 2D first, then 4D.
+- **Check:** against the naive pool in the same world: starving share and fed to mate (DESIGN.md's
+  two measures), kills per hunter per 1,000 ticks, and the **relationship**: the share of kills
+  by throw, per kind. If card HU-c's kinds differ by speed, throws should take a larger share of
+  the fast kind's kills; the prediction says how much before the run.
+- **Why:** level 1's goal is a net that attacks well; this is where that is measured.
+
+### HU5: record, then level 2
+
+- Record the hall, the relationships and the misses here, and decide level 2's rules with
+  5zorro (sketch below).
+
+## Choices for 5zorro (cards HU-a to HU-d on the Shelf)
+
+| Card | Question | The AI-LLM's pick |
+|---|---|---|
+| HU-a | Are level 1's creatures scripted bodies or forager nets? | scripted bodies now; forager nets later, when prey should learn to flee (level 2 or after) |
+| HU-b | How does a ranged attack aim? | one throw per axis direction, aimed by the net |
+| HU-c | What tells kinds A and B apart, and is wild food off for hunters? | A slow, B fast and flees; wild food off |
+| HU-d | Threat sense: one scent per kind, or one scent plus a game-style relative level? | one scent plus relative level |
+
+The full cards (options, facts, assumptions) are in `relay/shelf.md`.
+
+## Levels 2 and 3 (sketch, not planned)
+
+- **Level 2:** a megafauna kind that fights back (it strikes an NPC next to it; NPC health
+  already exists) and has more health and body. Threat assessment needs only the threat sense
+  above (card HU-d). Open: damage to NPCs and what counts as a collapse from it; who shares a group kill;
+  whether "smells of weakness" (a wounded creature gives off more scent) is in.
+- **Level 3:** a predator kind that chases NPCs. Running needs it no faster than an NPC; a
+  scripted chase can reuse `World.path_steps` (the wall-aware walk). Hiding needs cover that
+  blocks its sense, but directions still wrap through walls (card T1-a), so a line-of-sight
+  rule comes first.
+- **The manager gym's reference population (open, for when the gym starts):** DESIGN.md
+  calibrates each season against the naive M2 pools, but those can't hunt, so the hunting
+  season would always look starving. It needs another reference (for example HU4's hall,
+  frozen), which is 5zorro's call.
+
+## Status
+
+| Slice | State |
+|---|---|
+| HU1-HU5 | not started; waits on cards HU-a to HU-d |
