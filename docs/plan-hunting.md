@@ -213,6 +213,21 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decid
   scripted chase can reuse `World.path_steps` (the wall-aware walk). Hiding needs cover that
   blocks its sense, but directions still wrap through walls (card T1-a), so a line-of-sight
   rule comes first.
+- **The flee-or-band gym (5zorro, 2026-12-08; for after levels 2 and 3 exist):** once hunters
+  are trained, test that they run from an aggro'd megafauna or apex predator, but band together
+  and fight when the harm it deals is low enough for their group. It is a test, not a training
+  reward (rule 6): selection stays on survival, and the gym only scores a hall.
+  - Worlds: one aggro'd creature (it targets an NPC that struck it or came within reach) with
+    its damage laddered, crossed with how many hunters stand near it (1 to several).
+  - Measures per cell: share of hunters that move away, share that strike, kills, NPC deaths.
+    The relationship to look for: striking rises and fleeing falls as group strength grows
+    against the creature's harm, with the crossover at the group size where fighting pays.
+  - Floor and ceiling: untrained brains (floor) and a hand-built script that flees when alone
+    and strikes when the group's summed level beats the creature's (best case).
+  - Open: the brains feel the creature's level against their own (card HU-d) and a count of
+    neighbours, but not their allies' levels, so "the group's threat assessment" may need a
+    new sense (for example an allies' level scent). Adding it is 5zorro's call.
+  - Relay item HUG waits for this.
 - **The manager gym's reference population (open, for when the gym starts):** DESIGN.md
   calibrates each season against the naive M2 pools, but those can't hunt, so the hunting
   season would always look starving. It needs another reference (for example HU4's hall,
