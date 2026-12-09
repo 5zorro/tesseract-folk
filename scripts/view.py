@@ -59,7 +59,13 @@ Drawn (the legend at the bottom of the right-hand panel draws each one, with onl
 world has; the colours and marks come from the same code that draws the map): food as red/green/blue (types 0/1/2), poop as brown, stink as
 a haze, walls (Config.walls) as grey; shrines as white crosses; posts as white squares (filled while on shift); outhouses as light-blue huts; the sandbox area
 as a tint, its two stations as diamonds, an open task as an orange diamond with a bar for its time
-left; compost holes as dark rings. NPC colours by state, first match wins:
+left. With one task per worker (sandbox_per_npc) the stations show the clicked worker's own tasks; with
+nobody clicked (or a worker of another post), how many of the post's workers have a task open there (a
+number, no bar). The filler (sandbox_filler, the always-ready task) is a green square at the area's middle,
+filled while a press would pay (the clicked worker's wait; with nobody clicked, while the shift is on); a
+count-up (sandbox_countup) is a teal ring round its station, with the ticks to its target for the clicked
+worker or the count of open ones. The panel names each of the clicked worker's tasks. Compost holes as dark
+rings. NPC colours by state, first match wins:
     red      collapsed within the last COLLAPSE_SHOW ticks
     magenta  its last chosen action was `sandbox`: tried, not done (the sim refuses it off the
              task's station or with no task open; a refusal can't be seen from here)
@@ -380,6 +386,46 @@ def mark_station(screen, c, r, open_here: bool, left: float = 1.0) -> None:
         pygame.draw.rect(screen, OPEN_TASK, (cx - r, cy + r + 2, int(2 * r * max(left, 0)), 3))
 
 
+FILLER, COUNTUP = (90, 200, 120), (80, 200, 220)
+
+
+def mark_filler(screen, c, r, ready: bool) -> None:
+    """The filler station (the always-ready task): a green square, filled while a press would pay."""
+    cx, cy = c
+    pygame.draw.rect(screen, FILLER, (cx - r + 1, cy - r + 1, 2 * r - 2, 2 * r - 2), 0 if ready else 1)
+
+
+def mark_countup(screen, c, r) -> None:
+    """A count-up task open at this station: a teal ring round it."""
+    pygame.draw.circle(screen, COUNTUP, c, r + 2, 2)
+
+
+def mark_label(screen, font, c, r, text: str, rgb) -> None:
+    """A small number beside a station (a count, or ticks to a target)."""
+    screen.blit(font.render(text, True, rgb), (c[0] + r + 1, c[1] - r - 2))
+
+
+def worker_tasks(sim, npc) -> dict:
+    """The sandbox tasks one post holder sees (sim/sandbox.py): its countdown (the post's shared one, or its own
+    with sandbox_per_npc), its count-up, and its filler. Each entry None when that kind isn't in this world or
+    isn't open: countdown (station, ticks left), countup (station, ticks to the target), filler (ready, wait)."""
+    cfg, out = sim.cfg, {"countdown": None, "countup": None, "filler": None}
+    if npc is None or npc.post < 0:
+        return out
+    rec = sandbox.task_of(sim, npc)
+    if rec is not None and rec[sandbox.STATION] >= 0:
+        out["countdown"] = (rec[sandbox.STATION], rec[sandbox.OPENED] + cfg.sandbox_task_ticks - sim.tick)
+    if cfg.sandbox_countup:
+        c = sim.countup.get(int(npc.id))
+        if c is not None and c[sandbox.STATION] >= 0:
+            out["countup"] = (c[sandbox.STATION], c[sandbox.TARGET] - sim.tick)
+    if cfg.sandbox_filler and sandbox.on_shift(sim, npc):
+        f = sim.filler.get(int(npc.id))
+        wait = 0 if f is None else max(f[sandbox.FILLER_NEXT] - sim.tick, 0)
+        out["filler"] = (wait == 0, wait)
+    return out
+
+
 def mark_hole(screen, c, r) -> None:
     pygame.draw.circle(screen, (20, 14, 8), c, r, 2)
 
@@ -403,7 +449,10 @@ def draw_shrines(screen, sim, view: Slice, cell: int) -> None:
             mark_shrine(screen, centre(view, s, cell), cell // 3)
 
 
-def draw_work(screen, font, sim, view: Slice, cell: int) -> None:
+def draw_work(screen, font, sim, view: Slice, cell: int, npc=None, npcs=()) -> None:
+    """Posts, outhouses and the sandbox. `npc`: the clicked NPC, whose own tasks the stations show
+    (sandbox_per_npc, count-up, filler); `npcs`: the live NPCs, counted per station when nobody of the
+    post is clicked."""
     cfg = sim.cfg
     for k, (post, _start) in enumerate(sim.posts):
         on = shift_on(sim, k)
@@ -424,14 +473,45 @@ def draw_work(screen, font, sim, view: Slice, cell: int) -> None:
                 mark_outhouse(screen, centre(view, toilet, cell), max(cell // 3, 3))
         if not cfg.sandbox:
             continue
-        task = sim.tasks[k]
+        r = cell // 2 - 1
+        mine = npc is not None and npc.post == k
+        own = worker_tasks(sim, npc) if mine else None
+        # with nobody of this post clicked: per station, how many of its workers have each kind open
+        counts = [[0] * sandbox.N_STATIONS, [0] * sandbox.N_STATIONS]
+        if not mine and (cfg.sandbox_per_npc or cfg.sandbox_countup):
+            for n in npcs:
+                if n.post == k:
+                    w = worker_tasks(sim, n)
+                    for i, kind in enumerate(("countdown", "countup")):
+                        if w[kind] is not None:
+                            counts[i][w[kind][0]] += 1
         for s in range(sandbox.N_STATIONS):
             st = sandbox.station_cell(cfg, post, s)
             if not view.shown(st):
                 continue
-            open_here = task[sandbox.STATION] == s
-            left = 1 - (sim.tick - task[sandbox.OPENED]) / cfg.sandbox_task_ticks if open_here else 1.0
-            mark_station(screen, centre(view, st, cell), cell // 2 - 1, open_here, left)
+            c = centre(view, st, cell)
+            if mine or not cfg.sandbox_per_npc:      # one task to show: the post's, or the clicked worker's
+                task = own["countdown"] if mine else (
+                    (sim.tasks[k][sandbox.STATION], sim.tasks[k][sandbox.OPENED] + cfg.sandbox_task_ticks - sim.tick)
+                    if sim.tasks[k][sandbox.STATION] >= 0 else None)
+                open_here = task is not None and task[0] == s
+                mark_station(screen, c, r, open_here, task[1] / cfg.sandbox_task_ticks if open_here else 1.0)
+            else:
+                mark_station(screen, c, r, counts[0][s] > 0, 0.0)
+                if counts[0][s]:
+                    mark_label(screen, font, c, r, str(counts[0][s]), OPEN_TASK)
+            if cfg.sandbox_countup:
+                if mine and own["countup"] is not None and own["countup"][0] == s:
+                    mark_countup(screen, c, r)
+                    mark_label(screen, font, (c[0], c[1] + 2 * r + 4), r, str(own["countup"][1]), COUNTUP)
+                elif not mine and counts[1][s]:
+                    mark_countup(screen, c, r)
+                    mark_label(screen, font, (c[0], c[1] + 2 * r + 4), r, str(counts[1][s]), COUNTUP)
+        if cfg.sandbox_filler:
+            st = sandbox.station_cell(cfg, post, sandbox.FILLER_STATION)
+            if view.shown(st):
+                ready = own["filler"] is not None and own["filler"][0] if mine else on
+                mark_filler(screen, centre(view, st, cell), r, bool(ready))
 
 
 def draw_holes(screen, sim, view: Slice, cell: int) -> None:
@@ -501,9 +581,12 @@ def panel_lines(sim, rec: Recorder, view: Slice, selected, npcs, states) -> list
         phase = (sim.tick - start) % cfg.day_length
         when = f"on, {cfg.shift_length - phase} left" if shift_on(sim, k) else f"off, starts in {cfg.day_length - phase}"
         task = ""
-        if cfg.sandbox:
+        if cfg.sandbox and not cfg.sandbox_per_npc:
             t = sim.tasks[k]
             task = f"; task at station {t[sandbox.STATION]}" if t[sandbox.STATION] >= 0 else "; no task"
+        elif cfg.sandbox:             # per-post records are idle in this mode (gotchas.md): count the workers'
+            open_ = sum(worker_tasks(sim, n)["countdown"] is not None for n in npcs if n.post == k)
+            task = f"; {open_} workers' tasks open"
         lines.append((f"post {k}: shift {when}{task}", dim))
     if cfg.compost_holes:
         lines.append((f"open holes {len(sim.holes)}", dim))
@@ -519,6 +602,18 @@ def panel_lines(sim, rec: Recorder, view: Slice, selected, npcs, states) -> list
         ("satiation " + " ".join(f"{v:.2f}" for v in npc.satiation), white),
         ("pack " + " ".join(f"{v:.2f}" for v in npc.inventory), white),
         (f"post {npc.post}   net in charge: {net_in_charge(sim, npc)}", white),
+    ]
+    if cfg.sandbox and npc.post >= 0:
+        w = worker_tasks(sim, npc)
+        lines.append(((f"countdown task: station {w['countdown'][0]}, {w['countdown'][1]} ticks left"
+                       if w["countdown"] else "countdown task: none open"), white))
+        if cfg.sandbox_countup:
+            lines.append(((f"count-up: station {w['countup'][0]}, press in exactly {w['countup'][1]} ticks"
+                           if w["countup"] else "count-up: none open"), white))
+        if cfg.sandbox_filler:
+            lines.append(((("filler: ready" if w["filler"][0] else f"filler: pays again in {w['filler'][1]}")
+                           if w["filler"] else "filler: shift off"), white))
+    lines += [
         (f"collapses {npc.collapses}   kids {npc.offspring}   potty {npc.potty}", white),
         (f"pos {tuple(int(v) for v in npc.pos)}", dim),
         ("last actions (newest last):", dim),
@@ -572,7 +667,14 @@ def legend_sections(sim) -> list[tuple[str, list]]:
     if cfg.sandbox:
         marks.append((at_centre(mark_station, 6, False), "station, no task"))
         marks.append((lambda s, r: mark_station(s, (r.centerx, r.centery - 2), 5, True, 0.6),
-                      "task open (bar = time left)"))
+                      "task open (bar = time left)" if not cfg.sandbox_per_npc else
+                      "task open (clicked worker's; else a count)"))
+        if cfg.sandbox_countup:
+            marks.append((lambda s, r: (mark_station(s, r.center, 5, False), mark_countup(s, r.center, 5)),
+                          "count-up open (press on its tick)"))
+        if cfg.sandbox_filler:
+            marks.append((at_centre(mark_filler, 6, True), "filler, a press pays"))
+            marks.append((at_centre(mark_filler, 6, False), "filler, waiting"))
     if cfg.compost_holes:
         marks.append((lambda s, r: (s.fill((60, 40, 20), r), mark_hole(s, r.center, 5)), "compost hole"))
     marks.append((at_centre(mark_secret, 5), "secret (S shows)"))
@@ -633,7 +735,7 @@ def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, 
     screen.fill((10, 10, 14))
     draw_ground(screen, sim, view, cell)
     draw_shrines(screen, sim, view, cell)
-    draw_work(screen, font, sim, view, cell)
+    draw_work(screen, font, sim, view, cell, next((n for n in npcs if n.id == selected), None), npcs)
     draw_holes(screen, sim, view, cell)
     if secrets:
         draw_secrets(screen, sim, view, cell)

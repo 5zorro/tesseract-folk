@@ -102,7 +102,8 @@ Traps that already bit us, by area. Add to this when something surprises you.
 - **With `sandbox_per_npc`, the per-post task records stay idle (found 2026-12-06).** Each worker's task lives
   in `sim.npc_tasks`; `sim.tasks` never opens one. Readers of the per-post records would silently see no task:
   `sandbox.chiming` and `sandbox.workable` now refuse such a world, but `scripts/g1_gym.py`,
-  `scripts/g2_jobs_source.py`, `scripts/o5b_calibrate.py` and the viewer read `sim.tasks` directly. Read
+  `scripts/g2_jobs_source.py` and `scripts/o5b_calibrate.py` read `sim.tasks` directly (the viewer reads each
+  worker's own since 2026-12-08, `scripts/view.py` `worker_tasks`). Read
   `sandbox.task_of(sim, npc)` instead. Also, `sandbox_opened` counts one task per worker (~15x a shared post's),
   so a done/opened share from a per-NPC world isn't comparable with a shared-task world's. Status: guarded
   for the two helpers; the scripts are open items. Found in: the fresh review of O5s1, 2026-12-06 (relay

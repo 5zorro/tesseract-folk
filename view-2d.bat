@@ -100,7 +100,13 @@ echo   11  breeders           e1-border-best-2d at hunger x0.6: trained with a b
 echo                         taught: get to work and stay fed in a world with a border; selection kept breeders instead
 echo   12  chime, costly      g3-buffer-best-2d: every press costs hunger, the chime still goes unheard
 echo                         taught: case 3's chime and buffer, but every press costs hunger (effort 0.5)
-echo  The decisions on these are relay Shelf cards LW-a (9, 10), E1-a (11), G3-a (12), T1-a and E1-b (6, 7): relay\shelf.md.
+echo   13  three tasks        g2a-effort05-best-2d at hunger x0.3: each worker's own countdown, count-up and filler
+echo                         tests, no training: the task world before training; click a worker to see its tasks
+echo   14  two timers         the same, countdown and count-up only: press before a deadline vs on an exact tick
+echo                         tests, no training: one task per worker, the count-up beside the countdown
+echo   15  filler             the same, countdown and filler only: an always-ready task that pays a little
+echo                         tests, no training: does anyone use the filler between countdowns?
+echo  The decisions on these are relay Shelf cards LW-a (9, 10), E1-a (11), G3-a (12), T1-a and E1-b (6, 7), O5s-a (13-15): relay\shelf.md.
 echo  (solved) = decided, kept to compare against: its Watch line gives the decision.
 set "C=1"
 set /p "C=  Choose [1]: "
@@ -118,6 +124,9 @@ if "%C%"=="9" (set "POOL=g2a-effort05-best-2d" & set "WATCH=white square = a pos
 if "%C%"=="10" (set "POOL=lw-c6-best-2d" & set "WATCH=compare with case 9, same world. Measured: 0.45 of off-shift moves go one way; off-shift time 0.55 far, 0.27 in the band, 0.18 in the area: they head for the next place but don't stop at the area's edge. Source: plan-occupations O5L, LW6; card LW-a" & goto :loiter)
 if "%C%"=="11" (set "WATCH=click an NPC: its last actions show mate often, though less often than the number below, which counts what the brains chose; the panel shows what was done after reflexes and the posts' walk. Measured in this world, no walls at x0.6: founders choose mate on 282 of every 1,000 ticks, against 14 for Z3's hall, the brains of cases 6 and 7, and have 3.75 vs 0.57 children per 1,000 ticks. Source: plan-sidescroller rung 1, E1; card E1-a" & goto :breeders)
 if "%C%"=="12" (set "WATCH=the chime names a station; its task opens 2 ticks later; a 12-tick buffer holds the name; magenta = pressed sandbox, and each press costs hunger. Measured: no chime skill, a lift of -0.002 at delay 2 in the G1 gym, not this world; tasks done per task opened fell from 0.42 to 0.19 over the 6 rounds. Source: plan-memory-reaction MR3, G3; card G3-a" & goto :chime)
+if "%C%"=="13" (set "GYM=3" & set "WATCH=click a worker: the stations show its own tasks and the panel names them. Orange diamond = its countdown, press there before the bar runs out; teal ring = its count-up, press on the exact tick, earlier spoils it; green square = the filler, a press pays a little, then it waits. Nobody clicked: the numbers count the post's workers with a task open there. Untrained: these brains never sensed these tasks. Measured at x0.3, a hand-written worker vs these brains: countdowns done 0.95 vs 0.12, count-ups on target 0.73 vs 0.006, both tasks of a pair done 0.79 vs 0.003. Source: plan-occupations O5s3; card O5s-a" & goto :gyms)
+if "%C%"=="14" (set "GYM=countup" & set "WATCH=click a worker: orange diamond = its countdown, press before the bar runs out; teal ring with a number = its count-up and the ticks to its target, press on that tick, earlier spoils it. Not measured on its own: case 13 is the measured world. Source: plan-occupations O5s2c; card O5s-a" & goto :gyms)
+if "%C%"=="15" (set "GYM=filler" & set "WATCH=click a worker: green square = the filler, filled while a press would pay, then it waits 10 ticks; orange diamond = its countdown. Measured in case 13's world: idle shift ticks spent on the filler 0.22 for the hand-written worker vs 0.12 for these brains. Source: plan-occupations O5s2b and O5s3; card O5s-a" & goto :gyms)
 if defined P goto :preset
 echo  Not a choice: %C%
 goto :end
@@ -154,6 +163,18 @@ set "WORLD=sandbox"
 set "POOL=g3-buffer-best-2d"
 set "SCALEDEF=0.6"
 set "EXTRA=%CHIMEBUF%,sandbox_effort=0.5"
+goto :common
+
+:gyms
+rem The O5s task world (scripts/o5s_test.py WORLD_SET) is this sandbox world plus the four rules in case 13's
+rem EXTRA, checked 2026-12-08 by comparing the two rule sets; at x0.3 and with g2a-effort05-best-2d, as measured.
+rem Cases 14 and 15 keep one of the two new kinds each (the count-up needs one task per worker).
+set "WORLD=sandbox"
+set "POOL=g2a-effort05-best-2d"
+set "SCALEDEF=0.3"
+if "%GYM%"=="3" set "EXTRA=sandbox_effort=0.5,sandbox_per_npc=true,sandbox_filler=true,sandbox_countup=true"
+if "%GYM%"=="countup" set "EXTRA=sandbox_effort=0.5,sandbox_per_npc=true,sandbox_countup=true"
+if "%GYM%"=="filler" set "EXTRA=sandbox_effort=0.5,sandbox_per_npc=true,sandbox_filler=true"
 goto :common
 
 :zerofood

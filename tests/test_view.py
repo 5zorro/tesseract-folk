@@ -394,3 +394,33 @@ def test_nets_in_charge_count_every_npc():
     counts = view.net_counts(sim, sim.npcs)
     assert set(counts) == set(view.NETS) and sum(counts.values()) == len(sim.npcs)
     assert counts["worker"] == sum(view.on_shift(sim, n) for n in sim.npcs)
+
+
+def test_one_task_per_worker_shows_the_clicked_workers_own_tasks(headless):
+    """sandbox_per_npc leaves the per-post records idle (gotchas.md): the stations and the panel read the
+    clicked worker's own countdown, count-up and filler (view.worker_tasks), and the post line counts them."""
+    cfg = Config(size=16, initial_npcs=4, min_population=0, seed=2, adult_age=0, n_posts=1, day_length=60,
+                 shift_length=40, wage_rule="pack", sandbox=True, sandbox_width=3, sandbox_depth=3, sandbox_per_npc=True,
+                 sandbox_filler=True, sandbox_countup=True)
+    sim = Simulation(cfg)
+    sim.run(2)
+    npcs = sim.npcs
+    w = view.worker_tasks(sim, npcs[0])
+    assert w["countdown"] is not None and w["countup"] is not None and w["filler"] == (True, 0)
+    assert w["countdown"][0] != w["countup"][0]                # they start at opposite corners
+    rec = view.Recorder(sim)
+    lines = [t for t, _ in view.panel_lines(sim, rec, view.Slice(2, cfg.size), npcs[0].id, npcs,
+                                            [rec.state(n) for n in npcs])]
+    assert "post 0: shift on" in lines[[i for i, t in enumerate(lines) if t.startswith("post 0")][0]]
+    holders = sum(n.post == 0 for n in npcs)                  # each holder's own countdown opened on its first tick
+    assert holders >= 1 and any(t.endswith(f"{holders} workers' tasks open") for t in lines)
+    assert any(t.startswith("count-up: station") for t in lines) and "filler: ready" in lines
+    labels = " | ".join(lab for _h, items in view.legend_sections(sim) for _s, lab in items)
+    assert "count-up open" in labels and "filler, a press pays" in labels
+    import pygame
+    pygame.init()
+    screen = pygame.display.set_mode((900, 700))
+    font = pygame.font.Font(None, 17)
+    for selected in (npcs[0].id, None):                       # drawn with and without a worker clicked
+        view.draw(screen, font, sim, rec, view.Slice(2, cfg.size), 20, selected, view.TimeControl(2), False)
+    pygame.quit()
