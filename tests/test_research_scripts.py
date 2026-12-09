@@ -681,3 +681,34 @@ def test_z_calibrate_ends():
          1.0: {"low_collapses": 12.0, "high_collapses": 1.0}}
     assert z.ends(q) == (0.2, 0.7)
     assert z.ends({1.0: {"low_collapses": 3.0, "high_collapses": 3.0}}) == (None, None)
+
+
+def test_hu2_ladder_arms_and_rules():
+    """Relay item HU2L: every hunger x creature count with wild food off, then the anchor (wild
+    food on, hunger x1, the first count); hunting worlds have no food and hunger scaled."""
+    import scripts.hu2_ladder as hu
+    a = hu.arms([1.0, 2.0], ["6+6", "12+12"])
+    assert len(a) == 5 and a[-1] == {"hunger": 1.0, "creatures": "6+6", "food": 1.0}
+    assert all(x["food"] == 0.0 for x in a[:-1]) and {x["creatures"] for x in a[:-1]} == {"6+6", "12+12"}
+    assert len(hu.arms([1.0], ["6+6"], anchor=False)) == 1
+    assert len({hu.label(x) for x in a}) == 5
+    base = hu.world_rules({"hunger": 1.0, "creatures": "6+6", "food": 1.0})
+    hunt = hu.world_rules({"hunger": 2.0, "creatures": "12+12", "food": 0.0})
+    assert hunt["food_growth_rate"] == 0 and hunt["initial_food_fraction"] == 0
+    assert base["food_growth_rate"] > 0 and "initial_food_fraction" not in base
+    assert hunt["nutrient_decay"] == pytest.approx(2 * base["nutrient_decay"])
+    assert hunt["hunting"] and hunt["eat_pack_action"] and hunt["creature_counts"] == "12+12"
+    assert not hunt.get("n_posts")
+
+
+def test_hu2_ladder_tiny_run(tmp_path):
+    """One tiny ladder run end to end: rows for every arm and pool, the measures present."""
+    import json
+    import scripts.hu2_ladder as hu
+    out = tmp_path / "l.json"
+    hu.main(["--hunger", "1", "--creatures", "2+2", "--seeds", "1", "--ticks", "40", "--jobs", "1", "--out", str(out)])
+    rows = json.loads(out.read_text())["rows"]
+    assert len(rows) == 2 * len(hu.NURSERIES[2])
+    for r in rows:
+        assert {"starving", "fed", "collapses", "strikes", "refused_share", "kills", "kills_A", "kills_B",
+                "pop_mean"} <= set(r)

@@ -168,6 +168,29 @@ gets a prediction in `predictions.md` before its run.
   by the 2026-12-08 review, 60 NPCs, creatures 6+6): 2D size 32 1.89 -> 2.85 ms a tick, 4D size
   10 2.90 -> 4.39 ms (+51% each); the sense loop is about 21 us an NPC. Vectorising it is in
   `openitems.md`.
+- **The hunger ladder (relay item HU2L, leg-20261208-220433): flat; untrained brains don't hunt.**
+  `scripts/hu2_ladder.py`: the two 2D M2 forager pools warm-started (the strike row at bias -2, the
+  creature inputs at zero weight), wild food off, no posts, 3 seeds a pool x 5,000 ticks, late half
+  (`runs/relay-HU2L/ladder.json`, local; 1.5 min at --jobs 14). Per 1,000 NPC-ticks except the
+  shares:
+
+  | hunger | creatures | starving share | fed to mate | collapses | strikes landed | refused | kills |
+  |---|---|---|---|---|---|---|---|
+  | x1 | 6+6 | 0.024 | 0.0004 | 15.7 | 0.064 | 0.96 | 0.018 |
+  | x1 | 12+12 | 0.020 | 0.0000 | 15.5 | 0.064 | 0.92 | 0.016 |
+  | x1.25 | 6+6 / 12+12 | 0.062 / 0.061 | 0.0001 / 0.0004 | 16.6 / 16.4 | 0.049 / 0.113 | 0.96 / 0.89 | 0.024 / 0.042 |
+  | x1.5 | 6+6 / 12+12 | 0.106 / 0.109 | 0.0001 / 0.0002 | 17.0 / 17.1 | 0.047 / 0.080 | 0.95 / 0.91 | 0.011 / 0.024 |
+  | x2 | 6+6 / 12+12 | 0.167 / 0.170 | 0.0004 / 0.0001 | 18.5 / 18.5 | 0.067 / 0.078 | 0.93 / 0.91 | 0.031 / 0.029 |
+  | x1, wild food on (anchor) | 6+6 | 0.018 | 0.807 | 0.26 | 0.019 | 0.96 | 0.007 |
+
+  Every hunting arm starves (fed to mate under 0.001; the population sits at its floor of 30, held by
+  top-ups), at every hunger and with twice the creatures: about one strike in 15,000 NPC-ticks
+  lands, nearly all strikes are swung at nothing, and a kill comes once in ~40,000 NPC-ticks. The
+  ladder has no step where selection starts to grip: there is nothing to select between. The
+  starving share stays low only because NPCs collapse (no food mass comes in) before their nutrients
+  run down; fed to mate is the measure that reads it. Both predictions HIT (the private predictions
+  log, "item HU2L"). What next (a higher starting bias for the strike, a food ladder from the plain
+  world down to none, or waiting for HU3's throws before HU4) is 5zorro's call (Shelf card HU2L-a).
 
 ### HU3: ranged
 
