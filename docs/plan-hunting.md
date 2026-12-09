@@ -1,8 +1,8 @@
 # Plan: hunting, level 1 (the apex predator)
 
-Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08). Nothing here is built. Four choices
-wait on 5zorro (cards HU-a to HU-d, "Choices" below); slice HU1 can start once they are
-answered.
+Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08). Nothing here is built. Its four choices
+were decided by 5zorro on 2026-12-08 ("take the picks": cards HU-a to HU-d, "Choices" below);
+slice HU1 is next.
 
 ## Goal (5zorro, 2026-12-08, in chat)
 
@@ -24,8 +24,8 @@ there points at the attack rules or the senses, not at fear or risk.
 
 ## Terms
 
-- **creature**: a body in the world that is not an NPC (no brain in level 1, if card HU-a goes
-  as proposed). It has a kind, a cell, a body mass and health.
+- **creature**: a body in the world that is not an NPC (no brain in level 1:
+  card HU-a). It has a kind, a cell, a body mass and health.
 - **kind**: a creature type. Level 1 has two, **A** and **B** (card HU-c: what tells them apart).
 - **hunter**: an NPC in a hunting world. In level 1 every NPC is a hunter.
 - **melee**: the `strike` action: hit a creature in reach (the NPC's cell or one next to it).
@@ -81,10 +81,22 @@ there points at the attack rules or the senses, not at fear or risk.
 
 ## Senses (new inputs; rule 6: senses, not rewards)
 
-- **Creature scent, one field per kind** (or one field plus a relative level, card HU-d): emitted by each creature's body, spread and decayed
-  like food scent, blocked by walls (plan-sidescroller rung 1). The NPC reads its level and its
-  gradient per axis (1 + dims per kind). One field per kind is what later lets threat
-  assessment emerge (level 2) without a "danger" input.
+- **Creature scent, one field for all kinds** (card HU-d): emitted by each creature's body,
+  spread and decayed like food scent, blocked by walls (plan-sidescroller rung 1). The NPC reads
+  its strength and its gradient per axis (1 + dims inputs), whatever the number of kinds.
+- **Relative level** (card HU-d, 5zorro's idea: "a level 1 slime is low threat compared to a
+  level 80 wildebeast"): one input, the level of the creatures smelt here minus the NPC's own.
+  - A creature's **level** is computed from its stats, never set by hand, so it means the same
+    in every world and can be computed from a game's creature stats: in level 1,
+    log2((health x body) / (full NPC health x `npc_start_mass`)); level 2 adds the damage it
+    deals. The NPC's own level is the same formula on its own health and body. The exact form is
+    HU2's first task, written with its reason in `sim/config.py`.
+  - How "the creatures smelt here" is read without a radius: a second field, the scent weighted
+    by each emitter's level, spread and blocked exactly like the scent. Weighted / plain at the
+    NPC's cell is the mean level of what it smells (0 where the scent is below a floor).
+  - Why not one scent per kind: the inputs would grow with every kind and a new kind would be
+    unknown, while one level scale carries to kinds the net has never met. What a level means
+    for the NPC is still learned (rule 6 bans rewards, not senses).
 - **Throw line:** per axis direction, 1 - distance / `throw_range` to the nearest creature in
   that line (0 if none or a wall is first): 2 x dims inputs. It tells the net where a throw
   would land.
@@ -110,7 +122,7 @@ gets a prediction in `predictions.md` before its run.
 ### HU2: melee
 
 - **Changes:** the `strike` action (after `sandbox` in the action list, so older outputs keep
-  their index), `strike_damage`, `attack_effort`, the kill rule, the creature scent senses,
+  their index), `strike_damage`, `attack_effort`, the kill rule, the creature scent and relative-level senses,
   stats (strikes, refused strikes, kills per kind).
 - **Check:** tests (a scripted hunter kills a creature and its pack gains exactly the body; a
   strike at nothing costs effort; two hunters on one creature: the priority order decides);
@@ -141,22 +153,22 @@ gets a prediction in `predictions.md` before its run.
 - Record the hall, the relationships and the misses here, and decide level 2's rules with
   5zorro (sketch below).
 
-## Choices for 5zorro (cards HU-a to HU-d on the Shelf)
+## Choices (decided by 5zorro, 2026-12-08: "take the picks")
 
-| Card | Question | The AI-LLM's pick |
+| Card | Question | Decided |
 |---|---|---|
 | HU-a | Are level 1's creatures scripted bodies or forager nets? | scripted bodies now; forager nets later, when prey should learn to flee (level 2 or after) |
 | HU-b | How does a ranged attack aim? | one throw per axis direction, aimed by the net |
 | HU-c | What tells kinds A and B apart, and is wild food off for hunters? | A slow, B fast and flees; wild food off |
 | HU-d | Threat sense: one scent per kind, or one scent plus a game-style relative level? | one scent plus relative level |
 
-The full cards (options, facts, assumptions) are in `relay/shelf.md`.
+The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decided.
 
 ## Levels 2 and 3 (sketch, not planned)
 
 - **Level 2:** a megafauna kind that fights back (it strikes an NPC next to it; NPC health
   already exists) and has more health and body. Threat assessment needs only the threat sense
-  above (card HU-d). Open: damage to NPCs and what counts as a collapse from it; who shares a group kill;
+  above (card HU-d): a fighting creature's level counts its damage. Open: damage to NPCs and what counts as a collapse from it; who shares a group kill;
   whether "smells of weakness" (a wounded creature gives off more scent) is in.
 - **Level 3:** a predator kind that chases NPCs. Running needs it no faster than an NPC; a
   scripted chase can reuse `World.path_steps` (the wall-aware walk). Hiding needs cover that
@@ -171,4 +183,4 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md`.
 
 | Slice | State |
 |---|---|
-| HU1-HU5 | not started; waits on cards HU-a to HU-d |
+| HU1-HU5 | not started; cards HU-a to HU-d decided 2026-12-08; HU1 is next |
