@@ -3932,8 +3932,9 @@ senses 5zorro first proposed are deferred).
       `docs/plan-hunting.md` HU4).
     - **What the code means for it (read 2026-12-09):** `compost_holes` adds the `dig` output and
       no senses (`sim/config.py`), so a brain can't feel that it stands on a hole: "dig, then poop"
-      has to be carried by the bowel sense and memory alone. A "hole here" sense would make stage 2
-      learnable in one step (rule 6 allows senses); adding it is 5zorro's call. Digs are refused
+      has to be carried by the bowel sense and memory alone. **5zorro decided (2026-12-09): add a
+      "hole here" sense** (rule 6 allows senses), so stage 2 can be learned in one step; a world
+      rule in both engines like any sense, older pools widened at zero weight. Digs are refused
       within a post's area and where a hole is already open, so the gym has no posts. Accidents
       (bowel overflows) can't be buried and were more than half of all poops in D4 (~509 accidents
       against ~369 poop actions a race): the gym's ticks must end before a full bowel overflows, or
