@@ -184,6 +184,21 @@ def test_walls_are_drawn_and_named(tmp_path):
     assert "wall" not in view.tile_lines(sim, (2, 3))[-1][0]
 
 
+def test_creatures_are_drawn_named_and_hoverable(tmp_path):
+    """docs/plan-hunting.md HU1: a diamond per creature in its kind's colour, a legend row per
+    kind saying its script, and the hover lines read each creature's own body and health."""
+    shot = tmp_path / "creatures.png"
+    sim, _rec = view.main(["--world", "plain", "--set", "creature_counts=3+2", "--frames", "3",
+                           "--shot", str(shot)])
+    assert len(sim.creatures) == 5 and shot.stat().st_size > 0
+    labels = " | ".join(lab for _h, items in view.legend_sections(sim) for _s, lab in items)
+    assert "creature kind A: steps every 3 ticks" in labels and "creature kind B: steps every 1 tick, flees" in labels
+    c = sim.creatures[0]
+    assert f"creature {c.id} (kind A) body {c.body:.3f}" in view.tile_lines(sim, c.cell)[-1][0]
+    plain, _ = view.main(["--world", "plain", "--frames", "1"])
+    assert "creature" not in " | ".join(lab for _h, items in view.legend_sections(plain) for _s, lab in items)
+
+
 def test_time_runs_at_the_asked_rate_and_steps_through_the_rates():
     """Slower than one tick a frame works (the old floor), and the budget counts frames."""
     tc = view.TimeControl(2)

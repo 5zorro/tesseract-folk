@@ -198,6 +198,9 @@ CASES = {
     "walls, rooms, wide door, outhouses": dict(walls="rooms", wall_door_width=3, n_posts=3, workers_per_post=0,
                                                outhouses=True, wage_rule="meal", wage=1.5, day_length=40,
                                                shift_length=15),
+    "creatures (HU1)": dict(creature_counts="4+3"),
+    "creatures, 4d, rooms, all flee": dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms",
+                                         creature_counts="3+2", creature_move_every="2+1", creature_flees="1+1"),
     "trials, absolute": dict(hall_of_fame_trials=1, hall_of_fame_trial_passes=1,
                              hall_of_fame_trial_max_collapses=1, hall_of_fame_trial_parents=1),
 }
@@ -220,6 +223,8 @@ def snapshot(sim) -> dict:
         "filler": {k: list(r) for k, r in sim.filler.items()},
         "countup": {k: list(c) for k, c in sim.countup.items()},
         "posts": [(tuple(int(v) for v in c), int(t)) for c, t in sim.posts],
+        "creatures": [(c.id, c.kind, c.cell, c.body, c.health) for c in sim.creatures],
+        "next_creature_id": sim.next_creature_id,
     }
 
 

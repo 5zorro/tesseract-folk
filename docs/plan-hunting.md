@@ -1,6 +1,6 @@
 # Plan: hunting, level 1 (the apex predator)
 
-Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08). Nothing here is built. Its four choices
+Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08). HU1 is built (creatures exist); HU2-HU5 are not. Its four choices
 were decided by 5zorro on 2026-12-08 ("take the picks": cards HU-a to HU-d, "Choices" below);
 slice HU1 is next.
 
@@ -38,7 +38,7 @@ there points at the attack rules or the senses, not at fear or risk.
 ## Rules every slice keeps (AGENT_CONVENTIONS)
 
 - A world rule goes into both engines (`sim/simulation.py`, `sim/reference.py`), is **off by
-  default** (no creatures unless `creatures_per_kind` > 0), and gets a case in
+  default** (no creatures unless `creature_counts` is set), and gets a case in
   `tests/test_engines.py`. Off by default keeps `scripts/fingerprint.py`'s hashes unchanged.
 - **Mass (rule 1):** a creature's body is mass. It comes from the soil (`take_from_soil`) and
   leaves only into an NPC's pack or the poop field, as exact transfers. `Simulation.total_mass`
@@ -52,12 +52,15 @@ there points at the attack rules or the senses, not at fear or risk.
 ## The rules (the AI-LLM's proposal; vetoable)
 
 - **Creatures** (a new module `sim/creatures.py`, shared by both engines like `sim/sandbox.py`):
-  per world, arrays of kind, cell, body and health. `creatures_per_kind` sets each kind's target
-  count; the top-up runs once a tick, after all actions. If the soil can't pay for a body, the
+  per world, a list in id order of kind, cell, body and health. `creature_counts` sets each
+  kind's target count (one entry per kind joined by "+", as "6+6": commas already separate
+  `--set` overrides); the top-up runs once a tick, after all actions and the creatures' moves. If the soil can't pay for a body, the
   creature waits.
 - **Creature moves** (a script: they are the environment, not learners; card HU-a): after the
   NPCs' actions, each creature steps to a random open neighbour on its kind's schedule
-  (`creature_move_every`), and a kind with `creature_flees` steps away from an NPC next to it.
+  (`creature_move_every`: on ticks where tick + its id is a multiple, so a kind doesn't move in
+  lockstep), and a kind with `creature_flees` steps instead to the open neighbour with the fewest
+  NPC cells on or next to it.
   Walls block them as they block NPCs. Creatures don't eat, poop or age in level 1 (their body
   is fixed), so their only exit is a kill.
 - **When attacks land:** NPCs decide on the state at the start of the tick, and creatures move
@@ -110,14 +113,28 @@ gets a prediction in `predictions.md` before its run.
 
 ### HU1: creatures exist
 
-- **Changes:** `sim/creatures.py`; the config fields (`creatures_per_kind`, the per-kind move
-  schedule and flee flag, `creature_body`, `creature_health`); top-up from soil; scripted moves;
-  `total_mass` counts them; snapshot save and load; stats (creatures alive per kind, top-ups,
-  top-ups waiting on soil). Viewer (`scripts/view.py`): a colour per kind and a creature's
-  health in the panel.
+- **Changes:** `sim/creatures.py`; the config fields (`creature_counts`, `creature_move_every`,
+  `creature_flees`, `creature_body`, `creature_health`); top-up from soil; scripted moves;
+  `total_mass` counts them; snapshot save and load (checked as untrusted input); stats (counters
+  `creature_spawns`, `creature_spawns_waiting`, `creature_moves`, `creature_flights`, and the
+  creatures alive per kind in each sample row). Viewer (`scripts/view.py`): a diamond per
+  creature in its kind's colour, a legend row per kind naming its script, and the hover lines
+  list each creature on the cell with its body and health (the panel describes the clicked NPC,
+  so a creature's state lives in the hover lines).
 - **Check:** tests: mass is exact over 5,000 ticks with creatures at dims 2 and 4; the engines
   match; fingerprints unchanged; snapshot resume is bit-identical; moves respect walls.
 - **Why:** everything after it needs bodies to hunt.
+- **Done (2026-12-08, attended).** `tests/test_creatures.py` (top-up per kind with the body taken
+  from the soil, measured against a twin world without creatures; mass exact over 5,000 ticks in
+  2D and 2,000 in 4D with the plug off; a short soil makes spawns wait; moves stay on open cells,
+  one step, on the kind's schedule; a fleeing kind steps away and a non-fleeing one steps
+  anywhere; snapshot resume; bad saved creatures refused; bad settings refused);
+  `tests/test_engines.py` cases "creatures (HU1)" and "creatures, 4d, rooms, all flee"; a viewer
+  test. Full suite 932 passed, 1 skipped. Fingerprints: all six unchanged (2D/3D/4D, float64 and
+  float32). Cost (measured, one run each, `seed=7`, `hidden_units=8`): 2D size 32 1.51 ms a tick
+  without creatures, 1.91 with 6+6, 3.28 with 30+30; 4D size 10 3.03, 3.54, 4.72. About 0.03 ms
+  a creature a tick, from the per-creature keyed draws and the set of NPC cells; fine at level 1's
+  counts, worth vectorising if a world needs hundreds.
 
 ### HU2: melee
 
@@ -183,4 +200,5 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decid
 
 | Slice | State |
 |---|---|
-| HU1-HU5 | not started; cards HU-a to HU-d decided 2026-12-08; HU1 is next |
+| HU1 | done 2026-12-08 (creatures exist; this plan's HU1 "Done") |
+| HU2-HU5 | not started; HU2 (melee) is next |

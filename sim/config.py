@@ -430,6 +430,21 @@ class Config:
     # which pushes into a wall in its way: T1c, E1 and WL step 0 were measured with it. No effect without walls.
     walk_around_walls: bool = True
 
+    # --- creatures (docs/plan-hunting.md slice HU1; sim/creatures.py) --------
+    # Bodies that are not NPCs, for hunters to hunt (5zorro, 2026-12-08, cards HU-a to HU-d). One entry per
+    # kind, joined by "+" (commas separate --set overrides): creature_counts "6+6" keeps 6 of kind A and 6
+    # of kind B alive, topped up from the soil after each tick ("" = no creatures, the default). A creature steps to a random open neighbour on
+    # the ticks its kind's creature_move_every divides (counted from its id, so a kind doesn't move in step);
+    # a kind whose creature_flees is 1 steps away from NPCs next to it instead when it can. The defaults are
+    # card HU-c's kinds: A slow (every 3 ticks) and doesn't flee, B every tick and flees; the AI-LLM's starting
+    # values, for HU2's hunger ladder to tune. Body (mass, from the soil) and health are the same for every
+    # kind in level 1; level 2 makes them per kind.
+    creature_counts: str = ""
+    creature_move_every: str = "3+1"
+    creature_flees: str = "0+1"
+    creature_body: float = 1.0
+    creature_health: float = 1.0
+
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over
     stable_max_cv: float = 0.15           # population std / mean must stay below this

@@ -37,6 +37,8 @@ MEMORY_NET = 12  # a new memory net for a seeded pool brain that has none (keyed
 POST = 13        # where each occupation post is (tick 0, keyed by post index)
 CHIME = 14       # which station a sandbox chime names (keyed by post index; relay item G1)
 POST_MOVE = 15   # a post's next place when its shift ends (keyed by tick and post index; Config.post_moves, LW2)
+CREATURE_SPAWN = 16   # where a new creature appears (keyed by creature id; sim/creatures.py, HU1)
+CREATURE_MOVE = 17    # which open neighbour a creature steps to (keyed by creature id; sim/creatures.py)
 SCRIPT = 100     # measurement scripts' own draws (scripts/, never sim/)
 
 _GOLDEN = np.uint64(0x9E3779B97F4A7C15)

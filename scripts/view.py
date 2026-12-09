@@ -65,7 +65,8 @@ number, no bar). The filler (sandbox_filler, the always-ready task) is a green s
 filled while a press would pay (the clicked worker's wait; with nobody clicked, while the shift is on); a
 count-up (sandbox_countup) is a teal ring round its station, with the ticks to its target for the clicked
 worker or the count of open ones. The panel names each of the clicked worker's tasks. Compost holes as dark
-rings. NPC colours by state, first match wins:
+rings. Creatures (Config.creature_counts, docs/plan-hunting.md) as diamonds in their kind's colour (orange
+A, violet B); hovering a cell lists each creature there with its body and health. NPC colours by state, first match wins:
     red      collapsed within the last COLLAPSE_SHOW ticks
     magenta  its last chosen action was `sandbox`: tried, not done (the sim refuses it off the
              task's station or with no task open; a refusal can't be seen from here)
@@ -91,7 +92,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 import pygame  # noqa: E402
 
-from sim import Config, Simulation, sandbox, work  # noqa: E402
+from sim import Config, Simulation, creatures, sandbox, work  # noqa: E402
 from sim.config import parse_overrides  # noqa: E402
 from sim.nursery import load_brain_pool  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
@@ -447,6 +448,29 @@ def mark_secret(screen, c, r) -> None:
     pygame.draw.circle(screen, (255, 215, 0), c, r, 1)
 
 
+# One colour per creature kind (plan-hunting HU1), cycled past the last; a diamond, so a
+# creature never reads as an NPC's dot.
+CREATURE_COLOURS = ((255, 150, 40), (200, 100, 255), (255, 90, 120), (120, 255, 200))
+KIND_NAMES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def creature_colour(kind: int) -> tuple:
+    return CREATURE_COLOURS[kind % len(CREATURE_COLOURS)]
+
+
+def mark_creature(screen, c, r, rgb) -> None:
+    x, y = c
+    pygame.draw.polygon(screen, rgb, [(x, y - r), (x + r, y), (x, y + r), (x - r, y)])
+    pygame.draw.polygon(screen, (20, 20, 20), [(x, y - r), (x + r, y), (x, y + r), (x - r, y)], 1)
+
+
+def kind_label(cfg, kind: int) -> str:
+    """A kind's name and its script, from the config (sim/creatures.py kinds)."""
+    _, every, flees = creatures.kinds(cfg)[kind]
+    return f"creature kind {KIND_NAMES[kind]}: steps every {every} tick{'s' if every > 1 else ''}" + \
+        (", flees NPCs next to it" if flees else "")
+
+
 def mark_npc(screen, c, radius, rgb, elder: bool = False, selected_r: int | None = None) -> None:
     """An NPC: a dot in its state's colour, a grey rim if it is an elder, a white ring if selected."""
     pygame.draw.circle(screen, rgb, c, radius)
@@ -525,6 +549,12 @@ def draw_holes(screen, sim, view: Slice, cell: int) -> None:
     for c in sim.holes:
         if view.shown(c):
             mark_hole(screen, centre(view, c, cell), cell // 3)
+
+
+def draw_creatures(screen, sim, view: Slice, cell: int) -> None:
+    for c in sim.creatures:
+        if view.shown(c.cell):
+            mark_creature(screen, centre(view, c.cell, cell), cell // 3, creature_colour(c.kind))
 
 
 def draw_secrets(screen, sim, view: Slice, cell: int) -> None:
@@ -685,6 +715,8 @@ def legend_sections(sim) -> list[tuple[str, list]]:
     if cfg.compost_holes:
         marks.append((lambda s, r: (s.fill((60, 40, 20), r), mark_hole(s, r.center, 5)), "compost hole"))
     marks.append((at_centre(mark_secret, 5), "secret (S shows)"))
+    for k in range(len(creatures.kinds(cfg))):
+        marks.append((at_centre(mark_creature, 5, creature_colour(k)), kind_label(cfg, k)))
 
     shown = {"tried sandbox": bool(cfg.sandbox), "on shift": bool(sim.posts)}   # states this world can have
     npcs = [(at_centre(mark_npc, 5, COLOURS[state]), label) for state, label in STATE_LEGEND.items()
@@ -744,6 +776,7 @@ def draw(screen, font, sim, rec, view, cell, selected, tc, secrets, hover=None, 
     draw_shrines(screen, sim, view, cell)
     draw_work(screen, font, sim, view, cell, next((n for n in npcs if n.id == selected), None), npcs)
     draw_holes(screen, sim, view, cell)
+    draw_creatures(screen, sim, view, cell)
     if secrets:
         draw_secrets(screen, sim, view, cell)
     draw_npcs(screen, font, sim, rec, view, cell, selected, npcs, states)
@@ -1048,6 +1081,9 @@ def tile_lines(sim, pos) -> list[tuple]:
                     things.append(f"station {s} of post {k}" + (" (task open)" if open_here else ""))
     if pos in sim.holes:
         things.append(f"hole, closes at tick {sim.holes[pos]}")
+    for c in sim.creatures:          # their own state, read directly (sim/creatures.py)
+        if c.cell == pos:
+            things.append(f"creature {c.id} (kind {KIND_NAMES[c.kind]}) body {c.body:.3f} health {c.health:.3f}")
     here = sum(1 for n in sim.npcs if tuple(n.pos) == pos)
     if here:
         things.append(f"{here} NPC{'s' if here > 1 else ''}")

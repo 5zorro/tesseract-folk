@@ -7,6 +7,8 @@ import numpy as np
 
 from .npc import DAMAGE_CAUSES
 from .compost import COMPOST_COUNTERS
+from . import creatures
+from .creatures import CREATURE_COUNTERS
 from .sandbox import COUNTUP_COUNTERS, SANDBOX_COUNTERS
 from .work import WORK_COUNTERS
 
@@ -24,6 +26,7 @@ COUNTERS = [
     *COMPOST_COUNTERS,                            # compost holes (sim/compost.py)
     *SANDBOX_COUNTERS,                            # sandbox duties (sim/sandbox.py)
     *COUNTUP_COUNTERS,                            # the sandbox count-up (sim/sandbox.py "The count-up")
+    *CREATURE_COUNTERS,                           # creatures (sim/creatures.py, plan-hunting HU1)
 ] + [f"collapse_{c}" for c in CAUSES] + [f"death_{c}" for c in CAUSES]
 
 
@@ -115,6 +118,8 @@ class Stats:
         for name in COUNTERS:
             row[name] = self.window.get(name, 0)
         row["secrets_active"] = len(sim.deity.secrets)
+        if sim.cfg.creature_counts:                   # creatures alive per kind (plan-hunting HU1)
+            row["creatures"] = [sum(c.kind == k for c in sim.creatures) for k in range(len(creatures.kinds(sim.cfg)))]
         row["total_mass"] = sim.total_mass()
         self.history.append(row)
         self.window.clear()

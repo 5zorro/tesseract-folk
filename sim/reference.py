@@ -27,7 +27,7 @@ from .clock import SimClock
 from .config import Config
 from . import keyed
 from . import work
-from . import compost, sandbox
+from . import compost, creatures, sandbox
 from .deity import Deity
 from .npc import (NPC, build_actions, check_memory_settings, check_queue, checked_action, clear_slot,
                   memory_net_shape, queue_fill, random_memory_net, slot_inputs, write_slot)
@@ -73,6 +73,9 @@ class ReferenceSimulation:
         self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
         sandbox.check_settings(self.cfg)
         self.tasks = sandbox.fresh_tasks(self.cfg.n_posts)   # sandbox tasks per post (O5)
+        creatures.check_settings(self.cfg)
+        self.creatures: list = []                           # creatures in id order (plan-hunting HU1)
+        self.next_creature_id = 0
         self.sandbox_done: dict[int, int] = {}              # tasks done since last paid, by id
         self.chime_heard: dict[int, tuple] = {}             # the chime buffer: (tick heard, station) by id (G2b)
         self.npc_tasks: dict[int, list] = {}                # per-NPC task records by id (sandbox_per_npc, O5s)
@@ -141,6 +144,8 @@ class ReferenceSimulation:
         self.metabolize(order, aging)
 
         self.npcs = [n for n in self.npcs if n.alive] + births
+        if self.creatures or self.cfg.creature_counts:     # after every action (sim/creatures.py)
+            creatures.step(self, {n.pos for n in self.npcs})
         self._top_up()
         self.clock.consume_tick()
         self.stats.maybe_sample(self)
@@ -157,7 +162,7 @@ class ReferenceSimulation:
 
     def total_mass(self) -> float:
         carried = sum(n.body + n.bowel + float(n.inventory.sum()) for n in self.npcs)
-        return self.world.mass() + self.deity.mass() + carried
+        return self.world.mass() + self.deity.mass() + carried + creatures.mass(self)
 
     def is_stable(self) -> bool:
         return not self.stability_problems()

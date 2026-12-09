@@ -45,7 +45,7 @@ from .config import Config
 from .deity import Deity
 from .npc import (NPC, build_actions, check_memory_settings, check_queue, checked_action, clear_slot,
                   memory_net_shape, queue_fill, random_memory_net, slot_inputs, write_slot)
-from . import compost, sandbox
+from . import compost, creatures, sandbox
 from .population import NPCView, Population
 from .stats import Stats
 from .world import World, diffuse_mass, wrapped_delta
@@ -99,6 +99,9 @@ class Simulation:
         self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
         sandbox.check_settings(self.cfg)
         self.tasks = sandbox.fresh_tasks(self.cfg.n_posts)   # sandbox tasks per post (O5)
+        creatures.check_settings(self.cfg)
+        self.creatures: list = []                           # creatures in id order (plan-hunting HU1)
+        self.next_creature_id = 0
         self.sandbox_done: dict[int, int] = {}              # tasks done since last paid, by id
         self.chime_heard: dict[int, tuple] = {}             # the chime buffer: (tick heard, station) by id (G2b)
         self.npc_tasks: dict[int, list] = {}                # per-NPC task records by id (sandbox_per_npc, O5s)
@@ -198,6 +201,7 @@ class Simulation:
             work.check_work_settings(self.cfg)
             compost.check_settings(self.cfg)
             sandbox.check_settings(self.cfg)
+            creatures.check_settings(self.cfg)
         except ValueError:
             setattr(self.cfg, name, current)
             raise
@@ -229,7 +233,7 @@ class Simulation:
         f = np.float64                      # float32 arrays are summed in float64 too
         each = P.body[live].astype(f) + P.bowel[live].astype(f) + P.inventory[live].astype(f).sum(axis=1)
         carried = sum(each.tolist())        # one by one, in id order, like the reference
-        return self.world.mass() + self.deity.mass() + carried
+        return self.world.mass() + self.deity.mass() + carried + creatures.mass(self)
 
     def is_stable(self) -> bool:
         return not self.stability_problems()
@@ -893,6 +897,8 @@ class Batch:
             for child in children:
                 self.pop.add(child, i)
         for s in self.sims:
+            if s.creatures or s.cfg.creature_counts:        # after every action (sim/creatures.py)
+                creatures.step(s, {tuple(int(v) for v in p) for p in self.pop.pos[self.pop.live(s.index)]})
             s._top_up()
             if s.cfg.mass_plug_every > 0 and self.tick % s.cfg.mass_plug_every == 0:
                 s.plug_mass()

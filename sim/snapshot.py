@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import sandbox, work
+from . import creatures, sandbox, work
 from .clock import SimClock
 from .config import Config
 from .npc import NPC
@@ -49,6 +49,7 @@ LEGACY = {
     "sandbox_margin": 0,                  # 2026-12-06 (relay item LW1); off by default too
     "post_moves": False,                  # 2026-12-06 (relay item LW2); off by default too
     "post_far_pain": 0.0,                 # 2026-12-06 (relay item LW3); off by default too
+    "creature_counts": "",                # 2026-12-08 (plan-hunting HU1); off by default too
     "dole_satiation": 1.0,                # 2026-11-26: saved before the gate, the old rule
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06
@@ -88,6 +89,7 @@ def save_snapshot(sim: Simulation, path: str | Path) -> Path:
         "tick": sim.tick,
         "holes": [[*cell, end] for cell, end in sorted(sim.holes.items())],
         "sandbox": sandbox.to_state(sim) if sim.cfg.sandbox else None,
+        **({"creatures": creatures.to_state(sim)} if sim.cfg.creature_counts else {}),   # plan-hunting HU1
         **({"posts": [list(c) for c, _ in sim.posts]} if sim.cfg.post_moves else {}),   # LW2: they move
         "next_id": sim.next_id,
         "shrines": [list(s) for s in sim.world.shrines],
@@ -143,6 +145,9 @@ def load_snapshot(path: str | Path, log_every: int = 100) -> Simulation:
     sim.tick = state["tick"]
     sim.holes = {tuple(h[:-1]): h[-1] for h in state.get("holes", [])}   # open compost holes
     sandbox.from_state(sim, state.get("sandbox"))                          # sandbox tasks (O5)
+    if "creatures" in state and not sim.cfg.creature_counts:             # as sandbox: no state the rules can't make
+        raise ValueError("saved creatures in a world without creature_counts")
+    creatures.from_state(sim, state.get("creatures"))                      # plan-hunting HU1
     sim.next_id = state["next_id"]
     sim.clock = SimClock.from_dict(state["clock"])
     sim.deity.load_dict(state["deity"])
