@@ -1030,6 +1030,7 @@ SENSE_SOURCES = {
     "queue": ("npc", "pending actions, one-hot"),
     "slots": ("both", "memory slots: filled, direction from here, freshness, food"),
     "work": ("both", "post, shift, time, reach, frazzled, direction from here (+ sandbox task)"),
+    "creatures": ("both", "creature scent s / (s + half), its slope per axis, their level minus mine"),
 }
 SOURCE_COLOURS = {"tile": (150, 220, 150), "npc": (150, 180, 255), "both": (220, 200, 140), "const": (150, 150, 160)}
 

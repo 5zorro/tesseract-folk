@@ -1,6 +1,7 @@
 # Plan: hunting, level 1 (the apex predator)
 
-Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08). HU1 is built (creatures exist); HU2-HU5 are not. Its four choices
+Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08). HU1 is built (creatures exist); HU2's code is built (melee and
+the senses), its hunger ladder is not run; HU3-HU5 are not started. Its four choices
 were decided by 5zorro on 2026-12-08 ("take the picks": cards HU-a to HU-d, "Choices" below);
 slice HU1 is next.
 
@@ -146,6 +147,21 @@ gets a prediction in `predictions.md` before its run.
   then a **hunger ladder** (DESIGN.md: "each new stimulus gets a hunger ladder first as a smell
   test") with a forager pool warm-started into a melee-only world.
 - **Why:** melee is the simpler attack: no aim beyond standing next to the prey.
+- **Code done (2026-12-08, attended); the hunger ladder is not run yet.** `Config.hunting` (the
+  `strike` output, last; the creature senses, last), `strike_damage` 0.5, `attack_effort` 1.0,
+  `creature_scent_emission` 0.1 (the AI-LLM's starting values, `sim/config.py`); the rules in
+  `sim/creatures.py` "Hunting". The scent is two fields per world kept by the creatures module
+  (plain and level-weighted), spread and faded with food scent's settings. Older pool brains gain
+  the strike row and the creature inputs with zero weights (`sim/nursery.py`). Tests
+  (`tests/test_creatures.py`): two strikes kill and the pack gains exactly the body, split evenly
+  across the food types; what doesn't fit becomes poop; a strike at nothing is refused and still
+  costs; the weakest creature in reach is struck first; two hunters on one creature: the killing
+  blow takes the body; the scent points at the creature and the relative level reads its level
+  minus the NPC's; snapshot resume; engine cases "hunting (HU2)" and "hunting, 4d, rooms, queue,
+  memory". Fingerprints unchanged. Smoke run (one world, random brains, size 10, 20 NPCs, 4+3
+  creatures, 400 ticks): 189 strikes, 92 kills, 760 refused, both engines alike. The senses are
+  built one NPC at a time in the array engine (through the reference's helper, so the two match
+  exactly): vectorise if hunting worlds get large.
 
 ### HU3: ranged
 
@@ -201,4 +217,5 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decid
 | Slice | State |
 |---|---|
 | HU1 | done 2026-12-08 (creatures exist; this plan's HU1 "Done") |
-| HU2-HU5 | not started; HU2 (melee) is next |
+| HU2 | code done 2026-12-08; its hunger ladder (the smell test) is next |
+| HU3-HU5 | not started |

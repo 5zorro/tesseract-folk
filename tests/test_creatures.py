@@ -156,3 +156,136 @@ def test_no_creatures_by_default():
     sim = Simulation(Config(size=8, initial_npcs=4, seed=1))
     sim.run(5)
     assert sim.creatures == [] and creatures.kinds(sim.cfg) == []
+
+
+# ------------------------------------------------------------------ hunting (HU2)
+HUNT = dict(BASE, initial_npcs=1, min_population=0, creature_counts="1+0", hunting=True, creature_move_every="1000+1",
+            strike_damage=0.5, carry_capacity=10.0)
+
+
+class Do:
+    def __init__(self, name):
+        self.name = name
+
+    def decide(self, sim, npc, obs):
+        return sim.actions.index(self.name)
+
+
+def beside(sim):
+    """The one NPC, stood next to the first creature (after the first tick made it)."""
+    sim.step()
+    npc, c = sim.npcs[0], sim.creatures[0]
+    npc.pos = sim.world.adjacent(c.cell)[0]
+    return npc, c
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_two_strikes_kill_and_the_body_goes_into_the_pack(engine):
+    sim = engine(Config(**HUNT))
+    assert sim.actions[-1] == "strike"
+    npc, c = beside(sim)
+    body, pack, mass = c.body, float(np.sum(npc.inventory)), sim.total_mass()
+    each = np.array(npc.inventory, dtype=float)
+    sim.overrides = {npc.id: Do("strike")}
+    sim.step()
+    assert sim.creatures[0].health == pytest.approx(0.5) and sim.stats.window["strikes"] >= 1
+    sim.step()
+    npc = sim.npcs[0]
+    assert all(x.id != c.id for x in sim.creatures)                  # gone (a new one is topped up)
+    assert float(np.sum(npc.inventory)) - pack == pytest.approx(body, rel=1e-12)
+    assert np.allclose(np.asarray(npc.inventory) - each, body / each.size)   # split evenly across the food types
+    assert sim.stats.window["kills"] == 1 and sim.stats.window["kills_0"] == 1
+    assert sim.total_mass() == pytest.approx(mass, rel=1e-12)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_what_doesnt_fit_the_pack_becomes_poop(engine):
+    sim = engine(Config(**{**HUNT, "carry_capacity": 0.25, "strike_damage": 1.0}))
+    npc, c = beside(sim)
+    cell, poop, mass = c.cell, float(sim.world.poop[c.cell]), sim.total_mass()
+    sim.overrides = {npc.id: Do("strike")}
+    sim.step()
+    assert float(np.sum(sim.npcs[0].inventory)) == pytest.approx(0.25)
+    assert sim.stats.window["kill_poop"] == pytest.approx(0.75)
+    assert sim.total_mass() == pytest.approx(mass, rel=1e-12)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_strike_at_nothing_is_refused_and_still_costs(engine):
+    sim = engine(Config(**{**HUNT, "attack_effort": 3.0}))
+    npc, c = beside(sim)
+    npc.pos = tuple((v + 4) % sim.cfg.size for v in c.cell)          # far from it
+    before = np.array(sim.npcs[0].nutrients, dtype=float)
+    sim.overrides = {npc.id: Do("strike")}
+    sim.step()
+    assert sim.stats.window["strikes_refused"] == 1 and sim.creatures[0].health == sim.cfg.creature_health
+    spent = before - np.asarray(sim.npcs[0].nutrients)
+    assert np.all(spent >= 3.0 * sim.cfg.nutrient_decay - 1e-12)     # the effort, on top of the tick's decay
+
+
+def test_the_weakest_creature_in_reach_is_struck_first():
+    sim = Simulation(Config(**{**HUNT, "creature_counts": "2+0"}))
+    npc, a = beside(sim)
+    b = sim.creatures[1]
+    b.cell, b.health = npc.pos, 0.4                                   # on the NPC's own cell, weaker
+    sim.overrides = {npc.id: Do("strike")}
+    sim.step()
+    assert all(x.id != b.id for x in sim.creatures) and a.health == sim.cfg.creature_health
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_the_scent_and_relative_level_point_at_creatures(engine):
+    sim = engine(Config(**HUNT))
+    npc, c = beside(sim)
+    sim.overrides = {npc.id: Do("stay")}                              # no strikes: the creature stays level 0
+    for _ in range(20):
+        sim.step()
+    npc = sim.npcs[0]
+    npc.pos = tuple((v + 3) % sim.cfg.size if i == 0 else v for i, v in enumerate(sim.creatures[0].cell))
+    layout = Simulation(Config(**HUNT)).sense_layout()["creatures"]
+    s = creatures.sense(sim, npc)
+    assert s.size == layout.stop - layout.start == 2 + sim.cfg.dims
+    assert 0 < s[0] < 1                                               # smells something
+    assert s[1] < 0                                                   # axis 0: stronger toward -1 (the creature)
+    own = creatures.level(sim.cfg, npc.health, npc.body)
+    assert s[-1] == pytest.approx(0.0 - own)                         # default creature: level 0
+
+
+def test_level_is_log2_of_health_times_body():
+    cfg = Config(**HUNT)
+    assert creatures.level(cfg, 1.0, 1.0) == 0.0 and creatures.level(cfg, 1.0, 4.0) == 2.0
+    assert creatures.level(cfg, 0.0, 1.0) == pytest.approx(np.log2(creatures.LEVEL_FLOOR))
+
+
+def test_hunting_needs_creatures_and_is_off_by_default():
+    with pytest.raises(ValueError, match="needs creatures"):
+        Simulation(Config(size=8, initial_npcs=2, hunting=True))
+    plain = Simulation(Config(**{**BASE, "hunting": False}))
+    assert "strike" not in plain.actions and plain.creature_scent is None
+    assert Simulation(Config(**HUNT)).n_inputs == Simulation(Config(**{**HUNT, "hunting": False})).n_inputs + 2 + 2
+
+
+def test_hunting_resumes_from_a_snapshot(tmp_path):
+    sim = Simulation(Config(**{**HUNT, "initial_npcs": 6, "creature_counts": "3+2"}))
+    sim.run(30)
+    save_snapshot(sim, tmp_path / "s")
+    back = load_snapshot(tmp_path / "s")
+    assert np.array_equal(back.creature_scent, sim.creature_scent)
+    sim.run(40)
+    back.run(40)
+    assert back.creatures == sim.creatures and np.array_equal(back.creature_scent, sim.creature_scent)
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_two_hunters_on_one_creature_the_killing_blow_takes_the_body(engine):
+    sim = engine(Config(**{**HUNT, "initial_npcs": 2}))
+    sim.step()
+    c = sim.creatures[0]
+    a, b = sim.npcs[0], sim.npcs[1]
+    a.pos, b.pos = sim.world.adjacent(c.cell)[0], sim.world.adjacent(c.cell)[1]
+    packs = {n.id: float(np.sum(n.inventory)) for n in (a, b)}
+    sim.overrides = {a.id: Do("strike"), b.id: Do("strike")}
+    sim.step()                                          # 0.5 + 0.5: the second strike in priority order kills
+    gains = sorted(float(np.sum(n.inventory)) - packs[n.id] for n in sim.npcs)
+    assert sim.stats.window["kills"] == 1 and sim.stats.window["strikes"] == 2
+    assert gains[0] == pytest.approx(0.0, abs=1e-12) and gains[1] == pytest.approx(sim.cfg.creature_body)

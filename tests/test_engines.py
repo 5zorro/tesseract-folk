@@ -201,6 +201,10 @@ CASES = {
     "creatures (HU1)": dict(creature_counts="4+3"),
     "creatures, 4d, rooms, all flee": dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms",
                                          creature_counts="3+2", creature_move_every="2+1", creature_flees="1+1"),
+    "hunting (HU2)": dict(creature_counts="5+4", hunting=True, eat_pack_action=True, carry_capacity=2.0),
+    "hunting, 4d, rooms, queue, memory": dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms", creature_counts="3+3",
+                                              hunting=True, reaction_queue=2, memory_slots=2, memory_write_start=0.3,
+                                              strike_damage=1.0, carry_capacity=0.5),
     "trials, absolute": dict(hall_of_fame_trials=1, hall_of_fame_trial_passes=1,
                              hall_of_fame_trial_max_collapses=1, hall_of_fame_trial_parents=1),
 }
@@ -225,6 +229,7 @@ def snapshot(sim) -> dict:
         "posts": [(tuple(int(v) for v in c), int(t)) for c, t in sim.posts],
         "creatures": [(c.id, c.kind, c.cell, c.body, c.health) for c in sim.creatures],
         "next_creature_id": sim.next_creature_id,
+        "creature_scent": None if sim.creature_scent is None else sim.creature_scent.tobytes(),
     }
 
 

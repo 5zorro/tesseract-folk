@@ -20,19 +20,51 @@ The rules (the AI-LLM's, recorded in the plan's "The rules"):
   cells on or next to it (ties drawn the same way). NPC cells are a set, so the order of
   `sim.npcs` doesn't matter (rule 7).
 - Creatures don't eat, poop, age or block anyone in level 1: a body stays as it was made, and the
-  only way out will be a kill (slice HU2).
+  only way out is a kill.
+
+**Hunting** (`Config.hunting`, slice HU2; off by default): NPCs gain the `strike` action and the
+creature senses.
+- **Strike** resolves in the last phase (with `dig` and `sandbox`), one NPC at a time in the tick's
+  priority order. Every strike costs `attack_effort` extra ticks of `nutrient_decay` at once, done
+  or refused, as a sandbox press does (attacking at nothing hurts; no reward for hunting, rule 6).
+  It hits one creature on the NPC's cell or next to it, the lowest health first, then the lowest
+  id, for `strike_damage`. Nothing in reach: refused (counted).
+- **The kill:** at health 0 or below, the body goes to the NPC whose strike killed it, into its
+  pack, split evenly across the food types ("every kill gives all 3 nutrients", 5zorro
+  2026-11-29), up to its carry room (`work.carry_room`). What doesn't fit becomes poop on the
+  creature's cell, as a dead NPC's body does. Each part is an exact transfer: the body loses what
+  the receiver gained (rule 1).
+- **The scent** (card HU-d): two fields per world, `sim.creature_scent` = (plain, level-weighted).
+  Each creature emits `creature_scent_emission` a tick into the plain field and that times its
+  level into the other; both spread and fade with food scent's `scent_diffusion` and `scent_decay`,
+  and walls hold none (as `World.step` does for food scent). Updated after the creatures' moves and
+  top-up, so the senses read where the creatures are now.
+- **The senses** (2 + dims, after every other sense): the scent's strength s / (s + scent_half);
+  its gradient per axis, relative like food scent's (it points uphill at any distance); and the
+  **relative level**: the mean level of what the NPC smells (weighted / plain at its cell) minus
+  its own, 0 where the scent is below SCENT_FLOOR.
+- **Level** (card HU-d: computed from stats, never set by hand): log2(health x body / (full health
+  x npc_start_mass)), for a creature and for an NPC alike, so a default creature and a newborn NPC
+  are both level 0 and each doubling of health x body is one level. Level 2 adds the damage a
+  creature deals.
 
 State per world, shared by both engines through these helpers: `sim.creatures` (a list in id
-order) and `sim.next_creature_id`. `mass(sim)` is counted in each engine's `total_mass`.
+order), `sim.next_creature_id` and, with hunting, `sim.creature_scent`. `mass(sim)` is counted
+in each engine's `total_mass`.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 
-from . import keyed
+import numpy as np
 
-CREATURE_COUNTERS = ("creature_spawns", "creature_spawns_waiting", "creature_moves", "creature_flights")
+from . import keyed, work
+
+CREATURE_COUNTERS = ("creature_spawns", "creature_spawns_waiting", "creature_moves", "creature_flights",
+                     "strikes", "strikes_refused", "kills", "kill_packed", "kill_poop")   # the last two: mass
+SCENT_FLOOR = 1e-9     # below this the scent says nothing, so the relative level reads 0 (no 0/0)
+LEVEL_FLOOR = 1e-3     # health x body below this counts as this (log2 of 0 is -inf); about level -10
 
 
 @dataclass
@@ -77,10 +109,97 @@ def check_settings(cfg) -> None:
         raise ValueError(f"creature_move_every must be >= 1, got {cfg.creature_move_every!r}")
     if any(f not in (0, 1) for f in flees):
         raise ValueError(f"creature_flees must be 0 or 1 per kind, got {cfg.creature_flees!r}")
-    for name in ("creature_body", "creature_health"):
+    for name in ("creature_body", "creature_health", "strike_damage"):
         value = getattr(cfg, name)
         if not (math.isfinite(value) and value > 0):
             raise ValueError(f"{name} must be a number > 0, got {value!r}")
+    for name in ("attack_effort", "creature_scent_emission"):
+        value = getattr(cfg, name)
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be a number >= 0, got {value!r}")
+
+
+def check_hunting(cfg) -> None:
+    """Hunting needs creatures to hunt; called with check_settings by both engines."""
+    if cfg.hunting and not kinds(cfg):
+        raise ValueError("hunting needs creatures (Config.creature_counts)")
+
+
+def inputs(cfg) -> int:
+    """The creature senses' size: strength, gradient per axis, relative level."""
+    return 2 + cfg.dims if cfg.hunting else 0
+
+
+def level(cfg, health: float, body: float) -> float:
+    return math.log2(max(float(health) * float(body), LEVEL_FLOOR) / cfg.npc_start_mass)
+
+
+def fresh_scent(sim) -> np.ndarray | None:
+    return np.zeros((2,) + sim.world.food.shape[1:]) if sim.cfg.hunting else None
+
+
+def _update_scent(sim) -> None:
+    cfg, w, field = sim.cfg, sim.world, sim.creature_scent
+    for c in sim.creatures:
+        field[(0,) + c.cell] += cfg.creature_scent_emission
+        field[(1,) + c.cell] += cfg.creature_scent_emission * level(cfg, c.health, c.body)
+    field += cfg.scent_diffusion * (w._spread_mean(field, first_axis=1) - field)
+    field *= 1.0 - cfg.scent_decay
+    if w.wall is not None:
+        field[:, w.wall] = 0.0
+
+
+def sense(sim, npc) -> np.ndarray:
+    """The creature senses of one NPC (both engines call this, so they match exactly)."""
+    cfg, w, field = sim.cfg, sim.world, sim.creature_scent
+    p = tuple(int(v) for v in npc.pos)
+    here, weighted = float(field[(0,) + p]), float(field[(1,) + p])
+    s = field[0].reshape(-1)[w.flat_neighbors(p)]
+    s_plus, s_minus = s[0::2], s[1::2]
+    grad = (s_plus - s_minus) / (s_plus + s_minus + (1e-12 + cfg.scent_floor))
+    rel = weighted / here - level(cfg, npc.health, npc.body) if here > SCENT_FLOOR else 0.0
+    return np.concatenate([[here / (here + cfg.scent_half)], grad, [rel]])
+
+
+def strike(sim, npc) -> bool:
+    """The `strike` action (see the module docstring)."""
+    cfg = sim.cfg
+    if cfg.attack_effort:
+        npc.nutrients[:] = np.maximum(npc.nutrients - cfg.attack_effort * cfg.nutrient_decay, 0.0)
+    p = tuple(int(v) for v in npc.pos)
+    reach = {p, *sim.world.adjacent(p)}
+    targets = [c for c in sim.creatures if c.cell in reach]
+    if not targets:
+        sim.stats.count("strikes_refused")
+        return False
+    c = min(targets, key=lambda c: (c.health, c.id))
+    c.health -= cfg.strike_damage
+    sim.stats.count("strikes")
+    if c.health <= 0.0:
+        _kill(sim, npc, c)
+    return True
+
+
+def _kill(sim, npc, c: Creature) -> None:
+    cfg, inv = sim.cfg, npc.inventory
+    room = max(work.carry_room(cfg, npc.body) - float(inv.sum()), 0.0)
+    share = min(c.body, room) / inv.size
+    packed = 0.0
+    for t in range(inv.size):                   # exact: the body loses what the pack gained
+        before = float(inv[t])
+        inv[t] += share
+        gained = float(inv[t]) - before
+        c.body -= gained
+        packed += gained
+    before = float(sim.world.poop[c.cell])
+    sim.world.poop[c.cell] += c.body
+    gained = float(sim.world.poop[c.cell]) - before
+    c.body -= gained
+    sim.creatures.remove(c)
+    sim.stats.count("kills")
+    sim.stats.count(f"kills_{c.kind}")
+    sim.stats.count("kill_packed", packed)
+    sim.stats.count("kill_poop", gained)
 
 
 def mass(sim) -> float:
@@ -118,6 +237,8 @@ def step(sim, npc_cells: set) -> None:
         c.cell = options[int(draw.integers(0, len(options)))]
         sim.stats.count("creature_moves")
     _top_up(sim, spec)
+    if sim.cfg.hunting:
+        _update_scent(sim)
 
 
 def _top_up(sim, spec) -> None:
@@ -138,13 +259,16 @@ def _top_up(sim, spec) -> None:
 
 
 def to_state(sim) -> dict:
-    return {"next_id": sim.next_creature_id,
-            "creatures": [[c.id, c.kind, *c.cell, c.body, c.health] for c in sim.creatures]}
+    out = {"next_id": sim.next_creature_id,
+           "creatures": [[c.id, c.kind, *c.cell, c.body, c.health] for c in sim.creatures]}
+    if sim.cfg.hunting:
+        out["scent"] = sim.creature_scent.tolist()
+    return out
 
 
 def from_state(sim, state: dict | None) -> None:
     """A shared snapshot is untrusted input (docs/SAFETY.md section 4): every field is checked."""
-    sim.creatures, sim.next_creature_id = [], 0
+    sim.creatures, sim.next_creature_id, sim.creature_scent = [], 0, fresh_scent(sim)
     if not state:
         return
     n_kinds, dims = len(kinds(sim.cfg)), sim.cfg.dims
@@ -167,6 +291,13 @@ def from_state(sim, state: dict | None) -> None:
             if not 0 <= cid < next_id or (loaded and cid <= loaded[-1].id):
                 raise ValueError("creature ids must rise and stay below next_id")
             loaded.append(Creature(cid, kind, cell, body, health))
+        scent = None
+        if sim.cfg.hunting:
+            scent = np.asarray(state["scent"], dtype=float)
+            if scent.shape != sim.creature_scent.shape or not np.isfinite(scent).all():
+                raise ValueError("the saved creature scent doesn't fit this world")
     except (KeyError, TypeError) as e:
         raise ValueError(f"saved creatures are malformed: {e}") from None
     sim.creatures, sim.next_creature_id = loaded, next_id
+    if scent is not None:
+        sim.creature_scent = scent

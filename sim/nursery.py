@@ -14,7 +14,7 @@ import json
 import math
 from pathlib import Path
 
-from . import keyed, sandbox
+from . import creatures, keyed, sandbox
 from .brain import Brain
 from .npc import NPC, random_memory_net, slot_inputs
 from .work import work_inputs
@@ -22,7 +22,7 @@ from .work import work_inputs
 # Outputs added after the base actions, newest last (eat_pack 2026-11-20, dig 2026-11-26,
 # sandbox 2026-11-29): a brain from before them gains each missing one as a row with
 # zero weights and the low new_output_bias.
-TRAILING_ACTIONS = ("eat_pack", "dig", "sandbox")
+TRAILING_ACTIONS = ("eat_pack", "dig", "sandbox", "strike")
 
 
 def queue_start(sim) -> int:
@@ -129,7 +129,7 @@ def seed_brains(sim, pool: list[dict]) -> None:
     # from a sandbox world without the chime seeds a chime world (review 2026-12-01).
     extra = sandbox.input_groups(sim.cfg) if sim.cfg.n_posts else ()
     groups = [g for g in (sim.cfg.reaction_queue * sim.n_actions, slot_inputs(sim.cfg),
-                          work_inputs(sim.cfg) - sum(extra), *extra) if g]
+                          work_inputs(sim.cfg) - sum(extra), *extra, creatures.inputs(sim.cfg)) if g]
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]

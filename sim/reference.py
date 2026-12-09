@@ -42,7 +42,7 @@ SOCIAL_PHASE = 2
 DIG_PHASE = 4               # after every poop of the tick (sim/compost.py)
 _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
            "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE,
-           "sandbox": DIG_PHASE}
+           "sandbox": DIG_PHASE, "strike": DIG_PHASE}   # strike: sim/creatures.py
 
 
 def action_phase(name: str) -> int:
@@ -61,7 +61,7 @@ class ReferenceSimulation:
         self.stats = Stats(log_every)
         self.actions = build_actions(self.cfg.dims, self.cfg.two_eat_actions, self.cfg.actions_off,
                                      self.cfg.extra_stay_actions, self.cfg.eat_pack_action,
-                                     self.cfg.compost_holes, self.cfg.sandbox)
+                                     self.cfg.compost_holes, self.cfg.sandbox, self.cfg.hunting)
         self.n_actions = len(self.actions)
         self._phase = [action_phase(a) for a in self.actions]
         self._stay = queue_fill(self.actions, self.cfg.reaction_queue)
@@ -76,6 +76,8 @@ class ReferenceSimulation:
         creatures.check_settings(self.cfg)
         self.creatures: list = []                           # creatures in id order (plan-hunting HU1)
         self.next_creature_id = 0
+        creatures.check_hunting(self.cfg)
+        self.creature_scent = creatures.fresh_scent(self)       # with hunting (HU2)
         self.sandbox_done: dict[int, int] = {}              # tasks done since last paid, by id
         self.chime_heard: dict[int, tuple] = {}             # the chime buffer: (tick heard, station) by id (G2b)
         self.npc_tasks: dict[int, list] = {}                # per-NPC task records by id (sandbox_per_npc, O5s)
@@ -208,7 +210,7 @@ class ReferenceSimulation:
         queue = c.reaction_queue * self.n_actions
         return (n + 4 + t + t + d * t + 1 + d + 1 + t + 2
                 + 1 + d + d + 1 + 1 + m + 1 + scent + craving + mate + queue + slot_inputs(c)
-                + work.work_inputs(c))
+                + work.work_inputs(c) + creatures.inputs(c))
 
     def brain_spec(self) -> tuple:
         """What every brain here must look like: Brain.check's arguments."""
@@ -306,6 +308,8 @@ class ReferenceSimulation:
             parts.append(work.sense(cfg, self.tick, npc, self.posts))
             if cfg.sandbox:
                 parts.append(sandbox.sense(self, npc))      # O5: the open task's "smell"
+        if cfg.hunting:
+            parts.append(creatures.sense(self, npc))        # HU2: creature scent and relative level
         obs = np.concatenate(parts, dtype=float)
         assert obs.size == self.n_inputs, (obs.size, self.n_inputs)
         return obs
@@ -477,6 +481,8 @@ class ReferenceSimulation:
             did = compost.dig(self, npc.pos)
         elif name == "sandbox":
             did = sandbox.act(self, npc)
+        elif name == "strike":
+            did = creatures.strike(self, npc)
         elif name == "pray":
             result = self.deity.pray(npc, self.tick)
             self.stats.count({"answered": "prayers_answered", "silent": "prayers_silent",

@@ -120,6 +120,7 @@ class Stats:
         row["secrets_active"] = len(sim.deity.secrets)
         if sim.cfg.creature_counts:                   # creatures alive per kind (plan-hunting HU1)
             row["creatures"] = [sum(c.kind == k for c in sim.creatures) for k in range(len(creatures.kinds(sim.cfg)))]
+            row["kills_by_kind"] = [self.window.get(f"kills_{k}", 0) for k in range(len(creatures.kinds(sim.cfg)))]
         row["total_mass"] = sim.total_mass()
         self.history.append(row)
         self.window.clear()

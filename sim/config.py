@@ -444,6 +444,17 @@ class Config:
     creature_flees: str = "0+1"
     creature_body: float = 1.0
     creature_health: float = 1.0
+    # Hunting (docs/plan-hunting.md HU2; sim/creatures.py "Hunting"): the `strike` output (the last action)
+    # and the creature senses (the last inputs: scent strength, its slope per axis, the relative level, card
+    # HU-d). Needs creature_counts. A strike hits a creature on the NPC's cell or next to it for
+    # strike_damage (0.5: two strikes kill a default creature) and costs attack_effort extra ticks of
+    # nutrient_decay, done or refused (as sandbox_effort; 1.0, the AI-LLM's starting value). Each creature
+    # emits creature_scent_emission a tick (0.1: about a full food cell's food scent, scent_emission x
+    # food_capacity), spread and faded with food scent's scent_diffusion and scent_decay. Off by default.
+    hunting: bool = False
+    strike_damage: float = 0.5
+    attack_effort: float = 1.0
+    creature_scent_emission: float = 0.1
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

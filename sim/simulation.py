@@ -57,12 +57,13 @@ SOCIAL_PHASE = 2
 DIG_PHASE = 4               # after every poop of the tick (sim/compost.py)
 _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
            "give": SOCIAL_PHASE, "mate": SOCIAL_PHASE, "share": SOCIAL_PHASE, "dig": DIG_PHASE,
-           "sandbox": DIG_PHASE}
+           "sandbox": DIG_PHASE, "strike": DIG_PHASE}   # strike: sim/creatures.py
 
 # Settings that shape arrays, actions or senses: equal within a batch.
 STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts", "worker_net",
               "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision",
-              "eat_pack_action", "compost_holes", "sandbox", "sandbox_chime", "sandbox_chime_memory", "sandbox_per_npc", "sandbox_filler", "sandbox_countup", "walls", "wall_door_width")
+              "eat_pack_action", "compost_holes", "sandbox", "sandbox_chime", "sandbox_chime_memory", "sandbox_per_npc", "sandbox_filler", "sandbox_countup", "walls", "wall_door_width",
+              "hunting")
 PRECISIONS = {"float64": np.float64, "float32": np.float32}
 # World arrays stacked by a batch (each World keeps a view of its row).
 WORLD_ARRAYS = ("soil", "food", "poop", "stink", "scent", "capacity", "zones", "need_distance", "profiles",
@@ -87,7 +88,7 @@ class Simulation:
         self.stats = Stats(log_every)
         self.actions = build_actions(self.cfg.dims, self.cfg.two_eat_actions, self.cfg.actions_off,
                                      self.cfg.extra_stay_actions, self.cfg.eat_pack_action,
-                                     self.cfg.compost_holes, self.cfg.sandbox)
+                                     self.cfg.compost_holes, self.cfg.sandbox, self.cfg.hunting)
         self.n_actions = len(self.actions)
         self._stay = queue_fill(self.actions, self.cfg.reaction_queue)
         check_memory_settings(self.cfg)
@@ -102,6 +103,8 @@ class Simulation:
         creatures.check_settings(self.cfg)
         self.creatures: list = []                           # creatures in id order (plan-hunting HU1)
         self.next_creature_id = 0
+        creatures.check_hunting(self.cfg)
+        self.creature_scent = creatures.fresh_scent(self)       # with hunting (HU2)
         self.sandbox_done: dict[int, int] = {}              # tasks done since last paid, by id
         self.chime_heard: dict[int, tuple] = {}             # the chime buffer: (tick heard, station) by id (G2b)
         self.npc_tasks: dict[int, list] = {}                # per-NPC task records by id (sandbox_per_npc, O5s)
@@ -278,7 +281,7 @@ class Simulation:
         queue = c.reaction_queue * self.n_actions
         return (n + 4 + t + t + d * t + 1 + d + 1 + t + 2
                 + 1 + d + d + 1 + 1 + m + 1 + scent + craving + mate + queue + slot_inputs(c)
-                + work.work_inputs(c))
+                + work.work_inputs(c) + creatures.inputs(c))
 
     def brain_spec(self) -> tuple:
         """What every brain here must look like: Brain.check's arguments."""
@@ -322,6 +325,8 @@ class Simulation:
             parts += [("slots", slot_inputs(c))]
         if c.n_posts:                 # after the slots (occupations, O1)
             parts += [("work", work.work_inputs(c))]
+        if c.hunting:                 # last (docs/plan-hunting.md HU2), so older brains widen by appending
+            parts += [("creatures", creatures.inputs(c))]
         out, at = {}, 0
         for name, size in parts:
             out[name] = slice(at, at + size)
@@ -1116,6 +1121,9 @@ class Batch:
                                         axis=2).reshape(n, -1))
         if self.n_posts:              # occupations (O1): see work.sense
             parts.append(self._work_senses(slots, wn, half))
+        if self.sims[0].cfg.hunting:  # HU2, one NPC at a time through the reference's helper (exact)
+            parts.append(np.array([creatures.sense(self.sims[w], NPCView(P, s))
+                                   for s, w in zip(slots.tolist(), wn.tolist())]).reshape(n, -1))
         obs = np.concatenate(parts, axis=1, dtype=self.float)
         assert obs.shape == (n, self.sims[0].n_inputs), obs.shape
         return obs
@@ -1372,12 +1380,20 @@ class Batch:
             did[rest] = self._rest(order[rest], actions[rest])
         dig = phase == DIG_PHASE
         if dig.any():                 # one NPC at a time, in priority order
-            did[dig] = [sandbox.act(self.sims[int(P.world[slot])], NPCView(P, slot))
-                        if self.actions[int(a)] == "sandbox" else compost.dig(self.sims[int(P.world[slot])], P.pos[slot])
+            did[dig] = [self._last_phase(slot, self.actions[int(a)])
                         for slot, a in zip(order[dig].tolist(), actions[dig].tolist())]
         P.moved_last[order] = moved
         busy = moved | (did & self._p("busy_resets_idle", P.world[order]))
         P.idle_streak[order] = np.where(busy, 0, P.idle_streak[order] + 1)
+
+    def _last_phase(self, slot: int, name: str) -> bool:
+        """One last-phase action (dig, sandbox, strike) for one NPC, as the reference does it."""
+        sim = self.sims[int(self.pop.world[slot])]
+        if name == "sandbox":
+            return sandbox.act(sim, NPCView(self.pop, slot))
+        if name == "strike":
+            return creatures.strike(sim, NPCView(self.pop, slot))
+        return compost.dig(sim, self.pop.pos[slot])
 
     def _moves(self, slots: np.ndarray, actions: np.ndarray) -> np.ndarray:
         """Move these slots one cell; returns which moved (a move into a wall is refused)."""
