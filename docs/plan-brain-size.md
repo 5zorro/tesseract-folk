@@ -72,7 +72,8 @@ tick is measured too (a wider net is slower; AGENT_CONVENTIONS: lean defaults).
 ## Not in this test
 
 - Subnets with only their own senses (a hunter or potty net fed only its inputs): a design change
-  5zorro may choose after this result (openitems "Brain size against today's inputs").
+  5zorro (2026-12-09): "it would be interesting after we have working brains to see what redesigning the
+  subnets would do, but that is not my first step" (openitems "Brain size against today's inputs").
 - Shrinking the reaction queue's one-hots.
 
 ## Status
