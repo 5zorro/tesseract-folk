@@ -413,8 +413,9 @@ class Config:
     #            extra cell on the + side; it must fit inside the border, e.g. at most 15 at size 32)
     # A random placement (spawns, collapse respawns, shrines, posts, secrets) that lands on a wall moves
     # to the next open cell in flat order (so the cells just after a run of wall are a little likelier).
-    # Not wall-aware yet: every direction sense and the fallback walk still point the wrap-around way
-    # (Shelf card T1-a), and the approach statistic's need_distance measures straight through walls. Sandbox stations sit at fixed offsets from their
+    # Not wall-aware: every direction sense still points the wrap-around way (Shelf card T1-a, decided:
+    # brains learn it), and the approach statistic's need_distance measures straight through walls; the
+    # posts' scripted walks go around walls (walk_around_walls, below). Sandbox stations sit at fixed offsets from their
     # post and may land in a wall (not handled yet); outhouses move to an open neighbour of the post
     # (sim/work.py outhouse_cell). Fields reflect at walls: a cell next to a wall
     # spreads as if the wall held the cell's own value, so nothing crosses.
@@ -422,6 +423,12 @@ class Config:
     # The rooms doorway's width in cells (5zorro, 2026-12-06: "start the rooms pattern gentle and make it more
     # harsh as the brains adapt"; a one-cell door was "really harsh"). 1 = T1's pattern, as measured in T1c.
     wall_door_width: int = 1
+    # The posts' scripted walks (a late worker to its post, an urgent one to its outhouse; sim/work.py
+    # walk_action) step along the shortest path around the walls, and the outhouse's urgency counts that
+    # path's length (5zorro, 2026-12-08, Shelf card E1-b option b; relay item WL step 0 measured the
+    # straight walk causing 81% of the rooms world's extra founder collapses). False = the straight walk,
+    # which pushes into a wall in its way: T1c, E1 and WL step 0 were measured with it. No effect without walls.
+    walk_around_walls: bool = True
 
     # --- stability (run_headless.py --until-stable; ROADMAP M3) ------------
     stable_window: int = 10               # stats samples to judge over

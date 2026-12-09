@@ -9,6 +9,10 @@ breed differently crowd their worlds differently, so only the founders compare o
 
     python scripts/t1_walls.py --out runs/relay-T1/walls-2d-x06.json        (the recorded run, 2026-12-05)
     python scripts/t1_walls.py --report-only --out runs/relay-T1/walls-2d-x06.json
+
+Card E1-b option b (2026-12-08): the posts' walk goes around walls by default since then
+(Config.walk_around_walls); `--set walk_around_walls=false` measures the straight walk, as T1c, E1 and
+WL step 0 did. `--walls rooms border` limits the arms.
 """
 from __future__ import annotations
 
@@ -27,16 +31,16 @@ WALLS = ("", "border", "rooms")
 
 
 def one(task: tuple) -> dict:
-    """One clonal world: (pool, entry, walls, seed, ticks, scale, founders) -> its counts."""
+    """One clonal world: (pool, entry, walls, seed, ticks, scale, founders[, overrides]) -> its counts."""
     import o5b_calibrate
     import z_calibrate
     from m3_ladder import ROOT
     from o2_race import clonal_world
     from sim.nursery import load_brain_pool
-    pool, k, walls, seed, ticks, scale, founders = task
+    pool, k, walls, seed, ticks, scale, founders, *extra = task
     d = o5b_calibrate.parser().parse_args([])   # the measured world's defaults, as the viewer builds it
     d.wage = d.base_wage
-    rules = {**z_calibrate.world(2, d, scale), "walls": walls}
+    rules = {**z_calibrate.world(2, d, scale), "walls": walls, **(extra[0] if extra else {})}
     brain = load_brain_pool(ROOT / pool)[k]["brain"]
     sim = clonal_world(rules, seed, founders if founders else d.founders, brain, log_every=ticks + 1)
     P = sim.pop
@@ -95,6 +99,9 @@ def main(argv=None) -> None:
                     "collapses to compare; measured in a pilot)")
     ap.add_argument("--founders", type=int, default=0, help="0: o5b_calibrate's default")
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--walls", nargs="+", default=list(WALLS), metavar="W",
+                    help="the walls arms to run ('' or none for no walls)")
+    ap.add_argument("--set", default="", metavar="K=V,...", help="Config overrides for every world")
     ap.add_argument("--out", required=True)
     ap.add_argument("--report-only", action="store_true")
     a = ap.parse_args(argv)
@@ -104,8 +111,11 @@ def main(argv=None) -> None:
             sys.exit(f"no results at {out}: run without --report-only first")
         print(report(json.loads(out.read_text(encoding="utf-8"))["rows"]))
         return
-    tasks = [(a.pool, k, walls, seed, a.ticks, a.scale, a.founders)
-             for walls in WALLS for k in range(a.entries) for seed in range(a.seeds)]
+    from sim.config import parse_overrides
+    extra = parse_overrides(a.set)
+    arms = ["" if w == "none" else w for w in a.walls]
+    tasks = [(a.pool, k, walls, seed, a.ticks, a.scale, a.founders, extra)
+             for walls in arms for k in range(a.entries) for seed in range(a.seeds)]
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         rows = list(ex.map(one, tasks))
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -362,7 +362,8 @@ class ReferenceSimulation:
             for i, npc in enumerate(order):
                 target = work.walk_target(self, npc, self.posts)
                 if target is not None:
-                    out[i] = work.walk_action(self._act_index, npc.pos, target, cfg.size)
+                    out[i] = work.walk_action(self._act_index, npc.pos, target, cfg.size,
+                                              work.walk_steps(self, target))
                     if cfg.reaction_queue:
                         npc.queue = np.full(cfg.reaction_queue, self._stay, dtype=np.int64)
                     self.stats.count("work_outhouse_walk_ticks" if npc.to_outhouse else "work_walk_ticks")

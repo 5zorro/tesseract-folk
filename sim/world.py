@@ -100,6 +100,7 @@ class World:
         self.wall_share = (None if self.wall is None else
                            self._neighbor_mean(self.wall.astype(float)))
         self.open = None if self.wall is None else ~self.wall
+        self._paths: dict[Pos, np.ndarray] = {}            # path_steps' cache (walls don't move; not saved)
         self.soil = np.full(self.shape, cfg.initial_soil_per_cell, dtype=float)
         self.patch_centers: list[list[Pos]] = []          # per food type
         self.zones = np.empty(0)                           # set by _make_capacity
@@ -296,6 +297,28 @@ class World:
         in flat order (the same draws either way, so the keyed streams don't shift)."""
         pos = tuple(int(v) for v in rng.integers(0, self.cfg.size, self.cfg.dims))
         return pos if self.wall is None or not self.wall[pos] else self.open_cell(pos)
+
+    def path_steps(self, target) -> np.ndarray:
+        """Steps from every cell to `target` through open cells (wrapping where no wall stops it;
+        -1 on walls and where the target can't be reached). Needs walls. Walls don't move, so each
+        target's map is built once and cached (Config.walk_around_walls; sim/work.py walk_action)."""
+        target = tuple(int(v) for v in target)
+        if target not in self._paths:
+            steps = np.full(self.shape, -1, dtype=np.int32)
+            steps[target] = 0
+            front = np.zeros(self.shape, dtype=bool)
+            front[target] = True
+            d = 0
+            while front.any():                         # breadth first, one ring of cells at a time
+                d += 1
+                ring = np.zeros(self.shape, dtype=bool)
+                for axis in range(self.cfg.dims):
+                    for shift in (1, -1):
+                        ring |= np.roll(front, shift, axis=axis)
+                front = ring & self.open & (steps < 0)
+                steps[front] = d
+            self._paths[target] = steps
+        return self._paths[target]
 
     def open_cell(self, pos: Pos) -> Pos:
         """`pos`, or the next cell after it in flat order (wrapping) that isn't a wall."""

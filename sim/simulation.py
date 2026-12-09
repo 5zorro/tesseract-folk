@@ -1337,7 +1337,8 @@ class Batch:
                 slot = order[i]
                 cells = self._toilet_cell if toilet[i] else self._post_cell
                 cell = cells[int(P.world[slot]), P.post[slot]]
-                actions[i] = work.walk_action(self._act_index, P.pos[slot], cell, self.size)
+                actions[i] = work.walk_action(self._act_index, P.pos[slot], cell, self.size,
+                                              work.walk_steps(self.sims[int(P.world[slot])], cell))
                 if self.queue_len:
                     P.queue[slot] = self._stay
             self._count("work_outhouse_walk_ticks", P.world[order[walkers[toilet[walkers]]]])

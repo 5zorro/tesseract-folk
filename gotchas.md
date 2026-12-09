@@ -94,7 +94,9 @@ Traps that already bit us, by area. Add to this when something surprises you.
   walls: it steps straight along the wrapped difference toward the post, so in walled worlds it makes most
   blocked moves (70-95% on one world per pool, the fresh review of 2026-12-06). Wall skill is blocked moves per
   move the brains chose, with the walk's moves left out (`runs/relay-E1/proxy/probe_brainmoves.py`).
-  Status: noted, no guard in code; the walk itself is Shelf card E1-b.
+  Status: noted, no guard in code for chosen vs taken. The walk goes around walls since 2026-12-08
+  (`Config.walk_around_walls`, card E1-b option b; `docs/plan-sidescroller.md` rung 1), so it now makes
+  few bumps; earlier walled results (T1c, E1, WL step 0) were measured with the straight walk.
   Found in: the private predictions log, 2026-12-06, "item E1 proxy search", checks C and D (probes in
   `runs/relay-E1/proxy/`).
 - **With `sandbox_per_npc`, the per-post task records stay idle (found 2026-12-06).** Each worker's task lives

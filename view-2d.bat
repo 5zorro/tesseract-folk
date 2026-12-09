@@ -84,10 +84,10 @@ echo    4  effort 1.0         g2a-effort-best-2d: past the threshold, jobs fall
 echo                         taught: press only where it pays, when every press costs hunger (full cost)
 echo    5  effort 0.5         g2a-effort05-best-2d: the safe side of the threshold
 echo                         taught: the same at half the cost per press
-echo    6  border wall        z3-best-2d at hunger x0.6: collapses rise 8x
+echo    6  border wall        z3-best-2d at hunger x0.6: founders' collapses rise 1.5x
 echo                         tests, no training: workers raised in an open wrap-around world meet an edge;
 echo                         can they still get to work and stay fed without bumping it?
-echo    7  rooms              z3-best-2d at hunger x0.6: collapses rise about 10x
+echo    7  rooms              z3-best-2d at hunger x0.6: founders' collapses rise 1.8x
 echo                         tests, no training: the same workers in two rooms joined by a one-cell door;
 echo                         can they cross through the door? (try extra rules wall_door_width=5: the numbers are a 1-cell door's)
 echo    8  lopsided food      (solved) plain world, seed 0: food type 2 has 0.61 of type 0's
@@ -100,7 +100,7 @@ echo   11  breeders           e1-border-best-2d at hunger x0.6: trained with a b
 echo                         taught: get to work and stay fed in a world with a border; selection kept breeders instead
 echo   12  chime, costly      g3-buffer-best-2d: every press costs hunger, the chime still goes unheard
 echo                         taught: case 3's chime and buffer, but every press costs hunger (effort 0.5)
-echo  The decisions on these are relay Shelf cards LW-a (9, 10), E1-a (11), G3-a (12), E1-b (6, 7): relay\shelf.md.
+echo  The decisions on these are relay Shelf cards LW-a (9, 10), E1-a (11), G3-a (12), T1-a and E1-b (6, 7): relay\shelf.md.
 echo  (solved) = decided, kept to compare against: its Watch line gives the decision.
 set "C=1"
 set /p "C=  Choose [1]: "
@@ -111,8 +111,8 @@ if "%C%"=="2" (set "P=3" & set "WATCH=the chime names a station for one tick; it
 if "%C%"=="3" (set "P=4" & set "WATCH=the chime is held in a 12-tick scripted buffer the brain reads. Measured: still no brain uses it. Source: MR3, G2b")
 if "%C%"=="4" (set "P=5" & set "WATCH=every press costs hunger. Measured: jobs score 0.33, mean of rounds 1-5; about 1,100 refused presses per race world. Source: MR3, Smaller effort")
 if "%C%"=="5" (set "P=6" & set "WATCH=effort 0.5. Measured: jobs score 0.45, mean of rounds 1-5; about 2,430 refused presses per race world. Source: MR3, Smaller effort")
-if "%C%"=="6" (set "WATCH=red = collapsed. The border ends the wrap-around, but directions still point the wrap way. Measured: 8.0 vs 1.0 collapses per 1,000 NPC-ticks, partly the posts' walk script, which can't see walls. Source: plan-sidescroller rung 1, cards T1-a and E1-b" & goto :walls)
-if "%C%"=="7" (set "WATCH=red = collapsed. Measured by T1c, before outhouses moved off walls: 11.3 vs 1.0 collapses per 1,000 NPC-ticks. Since then, in this world: founders' collapses per 1,000 founder-ticks 9.46 with the posts' walk as it is, 2.57 with a walk around the walls, 0.99 with no walls, all with outhouses on: the posts' walk script, which can't see walls, causes 81 percent of the extra. Source: plan-sidescroller rung 1, T1c and WL step 0; cards T1-a and E1-b" & goto :walls)
+if "%C%"=="6" (set "WATCH=red = collapsed. The border ends the wrap-around, but the brains' directions still point the wrap way; the posts' walk goes around walls since card E1-b. Measured: founders' collapses per 1,000 founder-ticks 1.48 vs 0.99 with no walls; 8.01 with the old straight walk, extra rule walk_around_walls=false. Source: plan-sidescroller rung 1, cards T1-a and E1-b" & goto :walls)
+if "%C%"=="7" (set "WATCH=red = collapsed. The posts' walk goes around walls since card E1-b; what is left is the brains' own bumps and the door. Measured, outhouses on: founders' collapses per 1,000 founder-ticks 1.80 vs 0.99 with no walls; 9.46 with the old straight walk, extra rule walk_around_walls=false. Source: plan-sidescroller rung 1, WL step 0 and the walk around walls; cards T1-a and E1-b" & goto :walls)
 if "%C%"=="8" (set "WATCH=blue, food type 2, holds 0.61 of type 0's food: its patches overlap. Type another seed to compare. Measured 2026-12-05 for seed 0; over 400 seeds the types even out; the cause: sim/world.py divides each type's patches by their own peak. Solved (5zorro, 2026-12-05): left as is, since every trainer races many seeds" & goto :plain)
 if "%C%"=="9" (set "POOL=g2a-effort05-best-2d" & set "WATCH=white square = a post; it jumps to its next place when its shift ends. Off shift, a post holder is hurt more than 8 steps from that place and also inside its work area; the band between is safe. Hurt NPCs turn blue, whatever hurt them. Measured over 20 entries x 4 seeds: 0.90 of off-shift moves go one way; off-shift time 0.80 far, 0.16 in the band, 0.04 in the area. Source: plan-occupations O5L, LW6" & goto :loiter)
 if "%C%"=="10" (set "POOL=lw-c6-best-2d" & set "WATCH=compare with case 9, same world. Measured: 0.45 of off-shift moves go one way; off-shift time 0.55 far, 0.27 in the band, 0.18 in the area: they head for the next place but don't stop at the area's edge. Source: plan-occupations O5L, LW6; card LW-a" & goto :loiter)

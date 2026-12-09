@@ -159,6 +159,22 @@ not before (except the sight card, which rung 1 needs now).
     1,000 NPC-ticks 103 vs 20. So the walk causes 81% of the rooms world's extra collapses; with it
     fixed, rooms cost the brains 2.6x the no-wall rate. The ladder would mostly train around the
     script, so it waits on card E1-b option b (a wall-aware walk in both engines).
+  - **The walk goes around walls (5zorro, 2026-12-08, card E1-b option b; attended).** Built in both
+    engines: `Config.walk_around_walls` (on by default; no effect without walls). The posts' scripted
+    walks (a late worker to its post, an urgent one to its outhouse) step to the neighbour nearest the
+    target by the path around the walls (`World.path_steps`, a breadth-first distance map per target,
+    cached since walls don't move; `sim/work.py` `walk_action`, the probe's tie rule: the straight step
+    if it is one of the nearest). The outhouse's urgency counts the path's length, not the straight way.
+    The brains' direction senses still wrap (card T1-a). Checks: `tests/test_walk.py` (the map against a
+    plain search in 2D and 4D, shortest paths with no bumps, a late worker walked past the rooms wall in
+    both engines), the engine-parity cases with walls, and `scripts/fingerprint.py` unchanged. Measured
+    (rule on vs off, `scripts/t1_walls.py --walls rooms border [--set walk_around_walls=false]`): founders' collapses per 1,000 founder-ticks (`scripts/t1_walls.py`, Z3's hall, x0.6, outhouses on, 8 entries x 5 seeds x 3,000 ticks): rooms 9.46 -> 1.80, border 8.01 -> 1.48, against 0.99 with no walls; blocked moves per 1,000 NPC-ticks rooms 103 -> 20, border 88 -> 12.
+    With the rule off, the rooms rows equal WL step 0's row for row; with the rule on but the urgency
+    left straight, they equal the probe's 2.57. So the walk takes rooms 9.46 -> 2.57 and the urgency
+    2.57 -> 1.80: a worker who set off on the straight way's timing overflowed on the way round, and an
+    accident's stink and pain cost health (predictions.md, 2026-12-08, card E1-b). What walls still cost
+    the brains: 0.81 per 1,000 in rooms, 0.49 on the border. T1c, E1 and WL step 0 were measured with
+    the straight walk; `--set walk_around_walls=false` reproduces them.
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),

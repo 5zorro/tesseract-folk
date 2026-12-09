@@ -174,14 +174,18 @@ def quiet_mask(cfg, posts, wall: np.ndarray | None = None) -> np.ndarray | None:
     return mask
 
 
-def urgent(cfg, npc, toilet) -> bool:
+def urgent(cfg, npc, toilet, steps: np.ndarray | None = None) -> bool:
     """Just in time: the ticks until the bowel overflows (at this body's rate)
-    are no more than the way to the outhouse plus outhouse_margin."""
+    are no more than the way to the outhouse plus outhouse_margin. The way is the
+    walk's: the path around walls when `steps` is given (walk_steps), else straight."""
     rate = cfg.metabolism_rate * float(npc.body)
     if rate <= 0:
         return False
     left = (cfg.bowel_capacity - float(npc.bowel)) / rate
     way = int(np.abs(wrapped_delta(npc.pos, toilet, cfg.size)).sum())
+    if steps is not None:
+        path = int(steps[tuple(int(v) for v in npc.pos)])
+        way = path if path >= 0 else way                 # unreachable: the straight way, as before
     return left <= way + cfg.outhouse_margin
 
 
@@ -192,7 +196,7 @@ def toilet_visit(sim, npc, posts) -> None:
     toilet = outhouse_cell(posts[npc.post][0], cfg.size, sim.world.wall)
     if npc.to_outhouse and float(npc.bowel) <= 1e-12:    # an accident on the way emptied it
         npc.to_outhouse = False
-    if not npc.to_outhouse and float(npc.bowel) > 1e-12 and urgent(cfg, npc, toilet):
+    if not npc.to_outhouse and float(npc.bowel) > 1e-12 and urgent(cfg, npc, toilet, walk_steps(sim, toilet)):
         npc.to_outhouse = True
     if npc.to_outhouse and tuple(int(v) for v in npc.pos) == toilet:
         sim.world.poop[toilet] += npc.bowel
@@ -294,12 +298,41 @@ def at_post(cfg, pos, post) -> bool:
     return within_reach(pos, post, cfg.size) or bool(cfg.sandbox and sandbox.in_area(cfg, pos, post))
 
 
-def walk_action(action_index: dict, pos, post, size: int) -> int:
-    """One step of the fallback walk: along the axis with the farthest to go
-    (the lowest such axis on a tie), toward the post."""
+def walk_steps(sim, target) -> np.ndarray | None:
+    """The distance map the scripted walks follow to `target` (World.path_steps), or None for
+    the straight walk: no walls, or Config.walk_around_walls off. Both engines call it."""
+    if sim.world.wall is None or not sim.cfg.walk_around_walls:
+        return None
+    return sim.world.path_steps(target)
+
+
+def walk_action(action_index: dict, pos, post, size: int, steps: np.ndarray | None = None) -> int:
+    """One step of the fallback walk toward the post: along the axis with the farthest to go
+    (the lowest such axis on a tie). With `steps` (walk_steps: walls, Config.walk_around_walls),
+    a step to the neighbour nearest the post by the path around the walls instead: the straight
+    step if it is one of the nearest, else the first in action order (the rule relay item WL's
+    step 0 measured: docs/plan-sidescroller.md rung 1). If no neighbour can reach the post,
+    the straight step."""
     delta = wrapped_delta(pos, post, size)
     axis = int(np.argmax(np.abs(delta)))
-    return action_index[f"move{'+' if delta[axis] > 0 else '-'}{axis}"]
+    straight = action_index[f"move{'+' if delta[axis] > 0 else '-'}{axis}"]
+    if steps is None:
+        return straight
+    here = [int(v) for v in pos]
+    best, nearest = [], None
+    for ax in range(len(here)):
+        for sign, step in (("+", 1), ("-", -1)):
+            cell = list(here)
+            cell[ax] = (cell[ax] + step) % size
+            d = int(steps[tuple(cell)])
+            if d < 0:
+                continue
+            act = action_index[f"move{sign}{ax}"]
+            if nearest is None or d < nearest:
+                best, nearest = [act], d
+            elif d == nearest:
+                best.append(act)
+    return straight if not best or straight in best else min(best)
 
 
 def worker_in_charge(tick, start, day_length, shift_length, lead):
