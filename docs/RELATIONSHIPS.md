@@ -48,8 +48,8 @@ open any section a line here names.
 | Hunger distance: births stop when the median random walk between foods costs ~0.14 of a hunger clock (0.12-0.16 in 2D-4D) | hint | plan-m2 R11 "Hunger distance" |
 | Collapses rise linearly with hunger past the fertile range: ~3.4 per 1x in 2D/3D, ~4.6 in 4D | hint | plan-m2 R11 |
 | Satiation caps any eater's refill at ~0.0047 a nutrient a tick; an idle 2D NPC (decay x2.5 = 0.0075) starves however it is fed | model, from the rules; matches measured idle starving | plan-occupations "The dole fix" |
-| The starving ceiling is set by the collapse rule: a never-eater starves at most 25 / (25 + 0.3 / `nutrient_decay`) of the time (20% 2D, 8.3% 4D); naive pools reach about half | finding | plan-occupations O2 "Grid results" |
-| Shortfall normalises hunger and rewards: collapses ~ 27 x starving share - 0.6 per 1,000 (R^2 0.97 over hunger x1-x3 and food x0.02-x0.01) | finding (2D) | plan-occupations O2 "Shortfall" |
+| The starving ceiling is set by the collapse rule: a never-eater starves at most 25 / (25 + 0.3 / `nutrient_decay`) of the time (20% 2D, 8.3% 4D); naive pools reach about half | finding; the collapse-floor cause is model (arithmetic, untested) | plan-occupations O2 "Grid results" |
+| Shortfall normalises hunger and rewards: collapses ~ 27 x starving share - 0.6 per 1,000 (R^2 0.97 over hunger x1-x3 and food x0.02-x0.01), but reward cuts (/1.25 to /2) land +4% to +18% off the line | finding (2D) | plan-occupations O2 "Shortfall" |
 | Hunger and rewards don't trade 1:1: cutting food and wage by k is much gentler than hunger x k | finding (2D) | plan-occupations O2 "Equivalence" |
 | Idle hunger (0.5x-4x) moves nothing: brains are idle past the grace in <= 1% of NPC-ticks | finding (1D-4D) | plan-m3 "Stink decay and idle hunger"; relay item H |
 | 4D needs `food_patch_radius` 2.0: at 4.0 every 4D cell grows every food and foraging is trivial | finding | gotchas.md; plan-m1 |
@@ -148,4 +148,6 @@ an older note, means that section of the file at that commit:
 | the handoff's history | `handoff.md` | "Status (2026-11-02)" and the old "Where to pick up" entries removed | `git show 75554f6:handoff.md` |
 
 Section names inside a plan (R14, S3b, O5s3, "Item Z" and so on) are its headings or bold
-slice names; search for them in the file the command prints.
+slice names; search for them in the file the command prints. For a shrunk plan, a section that
+isn't in today's file is in the 75554f6 version. Pointers to `openitems.md` and to Shelf cards
+name the maintainer's private notes, not in the public repository.

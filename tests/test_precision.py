@@ -1,4 +1,4 @@
-"""Config.precision (plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans) D2): the array engine at float32."""
+"""Config.precision (plan-gpu-backend (archived; docs/RELATIONSHIPS.md) D2): the array engine at float32."""
 import numpy as np
 import pytest
 

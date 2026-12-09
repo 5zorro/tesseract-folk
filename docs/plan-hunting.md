@@ -1,6 +1,6 @@
 # Plan: hunting, level 1 (the apex predator)
 
-Status: **draft** (by the AI-LLM for 5zorro, 2026-12-08); where each slice stands is the Status table
+Written by the AI-LLM for 5zorro, 2026-12-08; where each slice stands is the Status table
 at the end (its one home). The four choices were decided by 5zorro on 2026-12-08 ("take the picks":
 cards HU-a to HU-d, "Choices" below).
 

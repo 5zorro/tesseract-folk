@@ -5,7 +5,7 @@ For every (dims, hidden_units) pair it trains nurseries under harsh rules, then
 starts play worlds from each nursery and from scratch, and checks the M1/M2
 goals. Worlds are matched across dimensions: ~1,000 cells, and a patch radius
 that lets 45% of cells hold a bite of each food, as in 2D
-(plan-m2 (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), slice 3d).
+(plan-m2 (archived; docs/RELATIONSHIPS.md), slice 3d).
 
     python scripts/ladder.py                      # everything, ~45-60 min on 16 cores
     python scripts/ladder.py --dims 3 --hidden 8 16

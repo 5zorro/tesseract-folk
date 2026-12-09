@@ -1,7 +1,7 @@
 # Plan: a side-scroller world
 
-Status: **draft** (relay item SC1, 2026-12-05, by the AI-LLM for 5zorro). Nothing here is built
-yet. Rung 1 is relay item T1.
+Written by the AI-LLM for 5zorro (relay item SC1, 2026-12-05). Where each rung stands is the
+Status table at the end (its one home).
 
 ## Goal (5zorro, 2026-12-05)
 

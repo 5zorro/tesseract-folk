@@ -112,13 +112,13 @@ skill-gym exception, above).
 |---|---|
 | O0 decisions | done 2026-11-18 ("Use the defaults") |
 | O1 posts, shifts, the fallback walk | done 2026-11-18 |
-| O2 work feeds them, then the support comes off | done: the attendance criterion failed in 2D's rung C (relay item C, 2026-11-28); 5zorro's discriminating test, item Z, passed in 2D and, with the ladder started higher, 4D (Z5, 2026-11-29) |
-| O3 two nets (O3a, O3b, O3c) | done 2026-11-29; the manager net waits on card O3c-m |
+| O2 work feeds them, then the support comes off | superseded by item Z: O2's attendance criterion failed in 2D's rung C (relay item C, 2026-11-28); 5zorro's discriminating test, item Z, passed in 2D and, with the ladder started higher, 4D (Z5, 2026-11-29) |
+| O3 two nets (O3a, O3b, O3c) | waiting on 5zorro (card O3c-m, the manager net's memory); O3a-O3c done 2026-11-29 |
 | O4 switch events and controller assignment | not started |
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
 | O5s step 4 training rounds | waiting on 5zorro (card O5s-a) |
-| O5L the loiter world (LW1-LW6) | done 2026-12-06; owners loitering waits on 5zorro (card LW-a) |
+| O5L the loiter world (LW1-LW6) | waiting on 5zorro (card LW-a); LW1-LW6 done 2026-12-06 |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
-| The potty gym and its "hole here" sense | decided 2026-12-09; not started, not queued |
+| The potty gym and its "hole here" sense | not started (decided 2026-12-09; relay item PG, which 5zorro queues) |
 | Compost holes | done 2026-11-28 |

@@ -235,7 +235,7 @@ class World:
         scale = np.minimum(1.0, avail / np.maximum(total, 1e-12))
         growth *= scale[None]
         # Exact transfers: the giver loses what the receiver actually gained after
-        # rounding (a small step into a big pool can round away; plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans)).
+        # rounding (a small step into a big pool can round away; plan-gpu-backend (archived; docs/RELATIONSHIPS.md)).
         before = self.food.copy()
         self.food += growth
         self.soil -= (self.food - before).sum(axis=0)

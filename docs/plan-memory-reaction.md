@@ -22,11 +22,11 @@ The memory net is separate because "im afraid of what would happen if we try
 to split the 'move and eat and avoid stink' net to also have another axis to
 manage inputs" (catastrophic forgetting: teaching a trained net a new job
 wrecks old skills; modular nets forget less, Ellefsen, Mouret & Clune 2015,
-from memory). The single-brain version is kept as the comparison (MR4).
+from memory). The single-brain version was to be the comparison (MR4, superseded by plan-occupations O3).
 
 A research plan, not a milestone. It feeds M4 (trade needs memories of where
 and who) and the game layer (the queue is where the LLM pawn or an
-occupation takes over; see "The LLM pawn").
+occupation takes over; see "The AI-model pawn").
 
 ## Open work
 
@@ -117,7 +117,7 @@ What this means for MR1-MR4:
 | MR2c sparse-food world | parked by 5zorro 2026-11-18 |
 | MR3 G1a the chime gym | done 2026-11-30 (no skill) |
 | MR3 G2 sandboxing first, then the chime; effort | done 2026-12-05 (no skill) |
-| MR3 G3 the scripted chime where guessing costs | done 2026-12-06 (no skill); next waits on 5zorro (card G3-a) |
+| MR3 G3 the scripted chime where guessing costs | waiting on 5zorro (card G3-a); G3 done 2026-12-06 (no skill) |
 | MR3 G1b the manager net's memory options | waiting on 5zorro (card O3c-m) |
 | The obstruction gym | not started (needs a sight model) |
 | MR4 one brain vs two nets | superseded by plan-occupations O3 (one brain vs two on a real second job) |

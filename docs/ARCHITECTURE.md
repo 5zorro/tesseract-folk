@@ -12,7 +12,8 @@ trusted on its own. When the code changes, update the row here in the same commi
 **Terms.**
 - **Built**: the rule is in the code and has tests.
 - **Default**: what a plain `Config()` does. "Off" means the rule exists but a world only
-  has it when a setting turns it on.
+  has it when a setting turns it on. Numbers in this column were copied from `sim/config.py`
+  on 2026-12-09; where they differ, `sim/config.py` is right.
 - **Both engines**: the array engine (`sim/simulation.py`, which every run uses) and the
   reference engine (`sim/reference.py`, the rules one NPC at a time, used only as the test
   oracle) follow the rule, and `tests/test_engines.py` checks that they agree exactly.
@@ -22,11 +23,16 @@ trusted on its own. When the code changes, update the row here in the same commi
   number. Their comments there say what each does and who chose it.
 - **Plan or evidence**: plan-m1, plan-m2, plan-m3 and plan-gpu-backend are deleted, and the
   finished parts of plan-occupations and plan-memory-reaction removed; every such pointer
-  opens from git as `docs/RELATIONSHIPS.md` "Archived plans" says.
+  opens from git as `docs/RELATIONSHIPS.md` "Archived plans" says. Pointers to
+  `openitems.md` and to Shelf cards name the maintainer's private notes (not in the public
+  repository); the fact itself is in the row.
 
 ## The layers
 
-Each layer has one job. A layer may read the layers above it, never the ones below.
+Each layer has one job. The numbering is a reading order, not an import rule (checked
+2026-12-09): `sim/world.py` imports only `sim/config.py`, the world-rule modules import the world
+and keyed randomness but never an engine, and the engines (layer 6) tie everything together;
+`sim/npc.py` holds the brain fields too, so it imports `sim/brain.py`.
 
 | Layer | Its one job | Where |
 |---|---|---|
@@ -35,7 +41,7 @@ Each layer has one job. A layer may read the layers above it, never the ones bel
 | 3. Brain | Turn senses into one action a tick | `sim/brain.py`, `sim/npc.py`, both engines |
 | 4. World-rule modules | Extra rules a world can switch on: work, sandbox, holes, creatures, the deity | `sim/work.py`, `sim/sandbox.py`, `sim/compost.py`, `sim/creatures.py`, `sim/deity.py` |
 | 5. Selection | Who gets copied: hall of fame, top-ups, trials, mutation | both engines, `sim/trials.py`, `sim/nursery.py` |
-| 6. Engines and determinism | Run the tick the same way every time, on any backend | `sim/simulation.py`, `sim/reference.py`, `sim/keyed.py`, `sim/population.py` |
+| 6. Engines and determinism | Run the tick the same way every time, on any backend; count what happened | `sim/simulation.py`, `sim/reference.py`, `sim/keyed.py`, `sim/population.py`, `sim/stats.py` |
 | 7. Training tools | Breed and test brains: nurseries, races, ladders, gyms | `scripts/` |
 | 8. Viewer | Show a world and every number in it | `scripts/view.py`, `view-2d.bat` |
 | 9. Native core | The brain's forward pass in C++, for the game port | `core/` |
@@ -127,7 +133,7 @@ All are off by default and in both engines unless the row says otherwise.
 | Array engine (struct of arrays; many worlds at once, `Batch`) | yes | the engine every run uses | | `sim/simulation.py`, `sim/population.py` | `test_simulation.py`, `test_tick_rules.py` |
 | Reference engine (one NPC at a time; the spec and test oracle) | yes | tests only | | `sim/reference.py` | `test_engines.py` |
 | Keyed randomness: every draw a function of (seed, tick, id, purpose) | yes | always | | `sim/keyed.py` | `test_keyed.py`, `test_tick_rules.py` |
-| Fingerprints: hashes of short 2D-4D runs that a speed change must keep | yes | | | `scripts/fingerprint.py` | run by hand before and after a change |
+| Fingerprints: hashes of short 2D-4D runs that a speed change must keep | yes (a tool, not a rule) | | | `scripts/fingerprint.py` | none: run by hand before and after a change |
 | float32 arrays and the rounding plug | yes, array engine only | float64, plug off | `precision`, `mass_plug_every`, `mass_plug_max` | `sim/simulation.py` | `test_precision.py` |
 | Snapshots (`world.npz` + `state.json`), resume, size limits | yes | | `SIZE_LIMITS`, `MAX_CELLS` in `sim/config.py` | `sim/snapshot.py` | `test_resume.py`, `test_snapshot_checks.py` |
 | No outside I/O in `sim/` | yes | always | | | `test_safety.py` |

@@ -1,6 +1,6 @@
 """The reference engine: the tick rules written one NPC at a time.
 
-This is G1 of plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), kept as the readable spec of the
+This is G1 of plan-gpu-backend (archived; docs/RELATIONSHIPS.md), kept as the readable spec of the
 rules (and of the C++ port) and as the test oracle for the array engine in
 simulation.py: tests/test_engines.py runs both and expects identical worlds.
 Any rule change goes into both. Nothing outside the tests runs it.

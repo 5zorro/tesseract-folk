@@ -18,7 +18,7 @@ loop. It runs in N dimensions (2D now, 4D later) and is meant to be ported to a 
 | What is built, its settings, modules and tests | `docs/ARCHITECTURE.md` |
 | What was measured (relationships, with pointers to the evidence) | `docs/RELATIONSHIPS.md` (its "Archived plans" opens deleted plans from git) |
 | The design and its reasons | `docs/DESIGN.md` |
-| Milestones | `docs/ROADMAP.md` (M0-M3 done; M11 step 1, the native core, done) |
+| Milestones | `docs/ROADMAP.md` |
 | Where a step of work stands | the Status table at the end of its plan, `docs/plan-*.md` |
 | What waits on 5zorro | the open cards in `relay/shelf.md` (private) |
 | What the relay runs, in which order, and whether it runs | `relay/goal.md` (private): Status line and Items |
@@ -36,14 +36,14 @@ plans are deleted; their lasting results are in ARCHITECTURE and RELATIONSHIPS.
   deleted; the occupations and memory plans were cut to their open work; this handoff was cut
   to the current state. Every older pointer still opens through RELATIONSHIPS "Archived
   plans".
-- **The relay is PAUSED** (`relay/goal.md`) until 5zorro sets it RUNNING. Its items marked
-  "todo" are the work 5zorro decided on 2026-12-09 that nothing had queued yet (the hunter
-  gym, the potty gym with its "hole here" sense, the brain-size test, the wall sense, H1's
-  stub-host check); 5zorro orders them.
+- **The relay is PAUSED** (`relay/goal.md`) until 5zorro sets it RUNNING. The items added
+  2026-12-09 for work 5zorro decided but nothing had queued are "not started" there until
+  5zorro queues them, in their order.
 - **Waiting on 5zorro:** the open Shelf cards.
-- **Status words**, the same in every plan and the relay: not started, queued, in progress,
-  waiting on 5zorro (card X), done (nothing waiting), parked, superseded by X. A step is
-  "done" only when no card waits on it.
+- **Status words**, the same in every plan and the relay: not started; queued (the relay
+  writes `todo`: a leg takes the first one); in progress; waiting on 5zorro (card X); done
+  (nothing waiting); parked (5zorro's call); skipped (its condition doesn't hold); superseded
+  by X. A step is "done" only when no card waits on it.
 - Snapshots (`snapshots/`) are local only and gitignored; a plan names the ones it uses.
   Retrain nurseries with the commands in `scripts/run_headless.py`'s docstring.
 

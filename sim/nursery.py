@@ -3,7 +3,7 @@
 Selection needs deaths, but in play young NPCs must not die (DESIGN pillar 4).
 So brains evolve offline under harsh rules (e.g. a big collapse_age_penalty),
 get saved as a snapshot, and new worlds start from that snapshot's best
-brains under the gentle play rules. See plan-m1 (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), slice 4b.
+brains under the gentle play rules. See plan-m1 (archived; docs/RELATIONSHIPS.md), slice 4b.
 
 A brain pool is a list of hall-of-fame entries ({"fitness", "generation", "rate",
 "lineage", the track-record fields, "brain"}), best first by fitness.

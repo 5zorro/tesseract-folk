@@ -1,6 +1,6 @@
 """The array engine (simulation.py) against the per-NPC reference engine
 (reference.py): same seed, same rules, so every number must match exactly
-(plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), G2). Worlds are small and lives short, so births,
+(plan-gpu-backend (archived; docs/RELATIONSHIPS.md), G2). Worlds are small and lives short, so births,
 deaths, collapses, top-ups, prayers and shared secrets all happen."""
 import numpy as np
 import pytest

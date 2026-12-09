@@ -12,7 +12,7 @@ prototype without scripting the behaviors directly. Then move toward 4D Miner.
 ## M1: Survival ✅ (2026-11-02)
 Done through the nursery: brains evolve offline under harsh rules, and play
 worlds start from them. Nursery brains halve collapses vs scratch in 2D
-(0.9 vs 1.8) and 4D (0.6 vs 1.4). Details: plan-m1 (archived: `docs/RELATIONSHIPS.md`, "Archived plans").
+(0.9 vs 1.8) and 4D (0.6 vs 1.4). Details: plan-m1 (archived; docs/RELATIONSHIPS.md).
 
 **Pass:** collapses per NPC fall over generations; NPCs keep nutrients up
 without help. Watch `clpse` and `gen` in the headless table.
@@ -21,7 +21,7 @@ Likely work: tune hunger/food numbers, maybe start brains with a mild
 
 ## M2: Diet drives travel ✅ (2026-11-07)
 Passed in 2D, 3D and 4D (4D's diet goal is 0.8, 5zorro 2026-11-07); the record is
-plan-m2 (archived: `docs/RELATIONSHIPS.md`, "Archived plans"), the relationships it found are in `docs/RELATIONSHIPS.md`.
+plan-m2 (archived; docs/RELATIONSHIPS.md), the relationships it found are in `docs/RELATIONSHIPS.md`.
 Where to dig if a 4D diet of 0.9 matters again (none built; from plan-m2 R15):
 1. The selection signal: at 0.36x hunger almost nothing collapses, so selection on not
    collapsing barely sees diet; score brains in a harsher test world where a poor diet
@@ -41,9 +41,9 @@ Closed with populations that hold on their own births but cycle (boom and
 bust on stink) instead of settling: 5zorro, "i don't care too much about
 trying to make it perfectly even and at equilibrium... Lets mark it done and
 move on." The steadiness criterion below was not met in M3's band; what
-holds and what cycles is in plan-m3 S3c (archived: `docs/RELATIONSHIPS.md`, "Archived plans").
+holds and what cycles is in plan-m3 S3c (archived; docs/RELATIONSHIPS.md).
 Rewritten 2026-11-08 (5zorro: "m3 was written a long time ago. is it still
-relevant?"); plan: plan-m3 (archived: `docs/RELATIONSHIPS.md`, "Archived plans").
+relevant?"); plan: plan-m3 (archived; docs/RELATIONSHIPS.md).
 **Pass,** in 2D, 3D and 4D, play worlds started from each dimension's M2
 nursery at its M2 hunger (2D 1x, 3D 0.9x, 4D 0.36x), several seeds, judged
 over the second half of each run:
@@ -96,5 +96,5 @@ Same rules, nicer visuals, playable deity.
 5. Ship a baseline snapshot with the mod.
 
 Not on this path: a GPU backend (stage G4 of the archived GPU plan) was parked by 5zorro on
-2026-11-06: sweeps already meet the 5-minute goal on the CPU (40 runs x 10,000 ticks: ~75 s in
-2D, ~3 min in 4D), and the mod will likely run the sim on the CPU.
+2026-11-06: sweeps already meet the 5-minute goal on the CPU (`docs/RELATIONSHIPS.md`,
+"Engines, speed and the port"), and the mod will likely run the sim on the CPU.

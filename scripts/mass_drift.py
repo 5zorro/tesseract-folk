@@ -3,7 +3,7 @@
 Runs one world per (dims, precision) and prints total mass relative to the
 start at checkpoints. With --ledger, also books the mass change of every phase
 of a tick (summed in float64 around each phase), to find where a leak comes
-from. Findings so far (plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), "float32 measured"): float64
+from. Findings so far (plan-gpu-backend (archived; docs/RELATIONSHIPS.md), "float32 measured"): float64
 drifts ~1e-14 per 100,000 ticks; float32 ~5e-5, almost all from the world
 step's growth transfer; the rounding plug (Config.mass_plug_every) holds
 float32 to its ledger.

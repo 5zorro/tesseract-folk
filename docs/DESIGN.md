@@ -57,7 +57,7 @@ an economy emerging from a thermodynamic resource loop.
 - **Mutation size** (2026-11-04): 30 mutated weights per child at any
   brain size, scaled 1/4x-4x by the lineage's collapse rate relative to the
   population's (5zorro's lineage-adaptive rule): struggling lineages explore more,
-  thriving ones less. Measured in plan-m2 (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), slices R1-R4.
+  thriving ones less. Measured in plan-m2 (archived; docs/RELATIONSHIPS.md), slices R1-R4.
 - Hall of fame: if population falls below a minimum, spawn mutated
   copies of the best brains seen. **Track record**
   (`hall_of_fame_track_record`, 5zorro 2026-11-04): entries are judged by their own
@@ -67,7 +67,7 @@ an economy emerging from a thermodynamic resource loop.
 - **Instinct vs. learning.** Some behaviors can run on hard-coded
   decision trees (genetic or scripted). Instincts cost less compute and less
   hunger, but only learning can discover hidden secrets. `ScriptedController`
-  in `sim/controllers.py` is the starting point. A gene could set how much an
+  in `sim/controllers.py` is the starting point. **[idea]** A gene could set how much an
   NPC relies on instinct, making it an evolvable tradeoff.
 
 ### Senses (inputs)
@@ -305,7 +305,7 @@ re-derive. So:
   C/C++ memory safety and for game modding (5zorro).
 - **Precision (5zorro, 2026-12-04):** mass in integer units (fixed point) in the native core, so
   rule 1 holds exactly at any width on any machine (measured: float32 with exact transfers still
-  drifts ~5e-5 of all mass per 100,000 ticks, plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans)); float64 for everything
+  drifts ~5e-5 of all mass per 100,000 ticks, plan-gpu-backend (archived; docs/RELATIONSHIPS.md)); float64 for everything
   else, matching the Python oracle; float32 brains only as an optional speed mode, measured first
   (float32 gave the same verdicts in all 6 rows of the M2 re-check). No promise of bit-identical
   results across platforms: with the server running the sim, only one machine's numbers count
