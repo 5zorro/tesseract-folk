@@ -179,6 +179,37 @@ not before (except the sight card, which rung 1 needs now).
     accident's stink and pain cost health (predictions.md, 2026-12-08, card E1-b). What walls still cost
     the brains: 0.81 per 1,000 in rooms, 0.49 on the border. T1c, E1 and WL step 0 were measured with
     the straight walk; `--set walk_around_walls=false` reproduces them.
+  - **WL step 1, the adaptive door (relay leg-20261208-220433).** Built in `scripts/o2_race_loop.py`
+    (a script, no `sim/` change): `--door 15 9 5 3 1` sets each round's `wall_door_width` (structural,
+    so per round; `--set` must hold `walls=rooms`). After each round the brains arm's kept pool takes a
+    door check: raced on fresh scenarios (not the ones it was selected on, so selection's luck doesn't
+    flatter it) in the round's world and in a comparison world (`--door-base`, default no walls, the
+    item's proposal). The width narrows one step when the pool's founders' collapses per 1,000
+    founder-ticks on the current width are at most 1.25x the comparison's (`door_passes`), and stays
+    otherwise; the loop stops when the last width passes or after 3 rounds stuck at one width
+    (`door_next`). Checked by `tests/test_research_scripts.py` (the step rule, the widths, fresh seeds,
+    walls=rooms required) and a smoke run (the widths reach the nurseries; a rerun resumes).
+  - **Calibration before step 2: the door costs nothing; the border costs everything.** In the loop's
+    own race world (E1's round-0 world, Z's zero-food world at hunger x0.2, and x0.35), Z3's hall
+    (20 entries x 8 seeds x 1,200 ticks, 30 founders; the walk goes around walls), founders' collapses
+    per 1,000 founder-ticks (`runs/relay-WL/calibrate_door.py`, local; standard errors by entry):
+
+    | world | x0.2 | x0.35 |
+    |---|---|---|
+    | no walls | 0.010 (0.004) | 0.099 (0.017) |
+    | border | 0.941 (0.079) | 1.128 (0.089) |
+    | rooms, door 15 / 9 / 5 / 3 / 1 | 1.07 / 1.00 / 1.04 / 1.02 / 0.96 | 1.22 / 1.20 / 1.21 / 1.26 / 1.18 |
+
+    Every door width costs what the border alone costs (within 13%, no trend), and the border costs
+    ~95x the no-walls rate at x0.2, 11x at x0.35. Of the border world's collapses (every NPC) 88% are
+    stink at x0.2 (no walls: 222 collapses in 160 worlds, border 7,673). A probe of where
+    (`runs/relay-WL/probe_border_stink.py`, local) found 51% of the border world's NPC-ticks pressed
+    against the wall (15% on the same lines with no walls), with twice the stink there, though the
+    collapses themselves are spread over the box. Reading (model, untested): the brains' direction
+    senses wrap (card T1-a), so NPCs heading the wrap way stand at the wall and poop there. So the door
+    ladder has no gradient to climb: against no walls no width can pass (the border is in every
+    rung), and against the border every width would pass at once. Step 2 waits on 5zorro (Shelf card
+    WL-a); predictions C1-C5 in the private predictions log, "item WL step 1".
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),

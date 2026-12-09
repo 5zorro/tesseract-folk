@@ -626,6 +626,50 @@ def test_race_loop_round_schedules():
     assert loop.round_overrides(rules, 2, {"hunger": None, "mutations": None}) == {}
     assert loop.round_overrides(rules, 3, {"cue": [1.0, 0.5, 0.25, 0.0]}) == {"sandbox_chime_cue": 0.0}   # G2b
     assert loop.at_round([1, 2], 1) == 2 and loop.at_round(None, 3) is None
+    assert loop.round_overrides(rules, 4, {"door": 9}) == {"wall_door_width": 9}              # WL
+
+
+def test_race_loop_door_step_rule():
+    """Relay item WL: the door narrows one step when the kept pool passes (collapses on the width at
+    most DOOR_RATIO x the comparison world's), stays otherwise, and the ladder stops when the last
+    width passes or after DOOR_STUCK rounds stuck at one width."""
+    import scripts.o2_race_loop as loop
+    r = loop.DOOR_RATIO
+    assert loop.door_passes(1.0 * r, 1.0) and not loop.door_passes(1.01 * r, 1.0)
+    assert loop.door_passes(0.0, 0.0) and not loop.door_passes(0.1, 0.0)
+    assert not loop.door_passes(float("nan"), 1.0) and not loop.door_passes(1.0, float("nan"))
+    widths = [15, 9, 5, 3, 1]
+
+    def check(w, ok):
+        return {"width": w, "passed": ok}
+    assert loop.door_next(widths, []) == (15, None)
+    assert loop.door_next(widths, [check(15, True)]) == (9, None)
+    assert loop.door_next(widths, [check(15, True), check(9, False)]) == (9, None)
+    assert loop.door_next(widths, [check(15, True), check(9, False), check(9, True)]) == (5, None)
+    stuck = [check(15, True)] + [check(9, False)] * loop.DOOR_STUCK
+    w, why = loop.door_next(widths, stuck)
+    assert w == 9 and "stuck at width 9" in why
+    # a pass resets the count: failures before it at another width don't add up
+    assert loop.door_next(widths, [check(15, False), check(15, True), check(9, False), check(9, False)]) == (9, None)
+    w, why = loop.door_next(widths, [check(x, True) for x in widths])
+    assert w == 1 and "last width" in why
+    assert loop.door_widths(None) is None and loop.door_widths([15, 9.0, 1]) == [15, 9, 1]
+    for bad in ([9, 15], [5, 5], [3, 0], [2.5, 1]):
+        with pytest.raises(SystemExit):
+            loop.door_widths(bad)
+    # the door check races fresh scenarios, never the round's own race scenarios
+    for rnd in range(12):
+        assert not set(loop.door_seeds(rnd, 8)) & {s for k in range(12) for s in loop.scenario_seeds(k, 8)}
+
+
+def test_race_loop_door_needs_rooms(monkeypatch, tmp_path):
+    """--door refuses a world without the rooms pattern before any training starts."""
+    import sys
+    import scripts.o2_race_loop as loop
+    monkeypatch.setattr(sys, "argv", ["o2_race_loop.py", "--door", "5", "3", "--set", "walls=border",
+                                      "--csv", str(tmp_path / "x.json"), "--out", str(tmp_path / "out")])
+    with pytest.raises(SystemExit, match="walls=rooms"):
+        loop.main()
 
 
 def test_z_calibrate_ends():
