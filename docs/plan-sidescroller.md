@@ -200,7 +200,7 @@ not before (except the sight card, which rung 1 needs now).
     | border | 0.941 (0.079) | 1.128 (0.089) |
     | rooms, door 15 / 9 / 5 / 3 / 1 | 1.07 / 1.00 / 1.04 / 1.02 / 0.96 | 1.22 / 1.20 / 1.21 / 1.26 / 1.18 |
 
-    Every door width costs what the border alone costs (within 13%, no trend), and the border costs
+    Every door width costs what the border alone costs (within 14%, no trend), and the border costs
     ~95x the no-walls rate at x0.2, 11x at x0.35. Of the border world's collapses (every NPC) 88% are
     stink at x0.2 (no walls: 222 collapses in 160 worlds, border 7,673). A probe of where
     (`runs/relay-WL/probe_border_stink.py`, local) found 51% of the border world's NPC-ticks pressed

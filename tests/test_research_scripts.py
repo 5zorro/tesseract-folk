@@ -658,6 +658,8 @@ def test_race_loop_door_step_rule():
         with pytest.raises(SystemExit):
             loop.door_widths(bad)
     # the door check races fresh scenarios, never the round's own race scenarios
+    with pytest.raises(ValueError):
+        loop.door_seeds(0, loop.DOOR_SEED_OFFSET + 1)
     for rnd in range(12):
         assert not set(loop.door_seeds(rnd, 8)) & {s for k in range(12) for s in loop.scenario_seeds(k, 8)}
 
@@ -706,9 +708,11 @@ def test_hu2_ladder_tiny_run(tmp_path):
     import json
     import scripts.hu2_ladder as hu
     out = tmp_path / "l.json"
-    hu.main(["--hunger", "1", "--creatures", "2+2", "--seeds", "1", "--ticks", "40", "--jobs", "1", "--out", str(out)])
+    # 300 ticks: past LOG_EVERY, so the late half has a stats window and the summing code runs
+    hu.main(["--hunger", "1", "--creatures", "2+2", "--seeds", "1", "--ticks", "300", "--jobs", "1", "--out", str(out)])
     rows = json.loads(out.read_text())["rows"]
     assert len(rows) == 2 * len(hu.NURSERIES[2])
     for r in rows:
         assert {"starving", "fed", "collapses", "strikes", "refused_share", "kills", "kills_A", "kills_B",
                 "pop_mean"} <= set(r)
+        assert r["npc_ticks"] > 0 and r["collapses"] >= 0 and r["kills"] == pytest.approx(r["kills_A"] + r["kills_B"])

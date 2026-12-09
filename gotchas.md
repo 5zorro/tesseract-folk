@@ -117,6 +117,12 @@ Traps that already bit us, by area. Add to this when something surprises you.
   only while a task was open. Status: guarded in `o5s_test.py` (the script eats for itself); o5b_calibrate is
   an open item. Found in: the private predictions log, "item O5s step 3", S0-S2.
 
+- **Hunting worlds' stats windows hold lists (found 2026-12-08).** `sim.stats.history` entries carry
+  `kills_by_kind` (one count per creature kind) and `creatures` as lists, so a script that sums every key
+  over the windows raises "unsupported operand ... 'int' and 'list'". Sum those elementwise; take the kind
+  count from `creatures.kinds(cfg)`, since a run shorter than `log_every` has no window at all. Status:
+  guarded in `scripts/hu2_ladder.py`. Found in: relay item HU2L's first timing run.
+
 ## Time and aging
 - **Collapses add `collapse_age_penalty` of age** (300 since 2026-11-02, 600 in
   the nursery). A few collapses can use up most of the 1,500 years before

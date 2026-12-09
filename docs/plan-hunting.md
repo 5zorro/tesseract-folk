@@ -187,8 +187,8 @@ gets a prediction in `predictions.md` before its run.
   top-ups), at every hunger and with twice the creatures: about one strike in 15,000 NPC-ticks
   lands, nearly all strikes are swung at nothing, and a kill comes once in ~40,000 NPC-ticks. The
   ladder has no step where selection starts to grip: there is nothing to select between. The
-  starving share stays low only because NPCs collapse (no food mass comes in) before their nutrients
-  run down; fed to mate is the measure that reads it. Both predictions HIT (the private predictions
+  starving share stays low, likely because NPCs collapse (no food mass comes in) before their
+  nutrients run down (model: collapse causes weren't counted); fed to mate is the measure that reads it. Both predictions HIT (the private predictions
   log, "item HU2L"). What next (a higher starting bias for the strike, a food ladder from the plain
   world down to none, or waiting for HU3's throws before HU4) is 5zorro's call (Shelf card HU2L-a).
 

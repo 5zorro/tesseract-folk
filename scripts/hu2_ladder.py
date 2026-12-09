@@ -3,7 +3,8 @@ HU2L, 5zorro 2026-12-08: "WL and HU2 ladder"; DESIGN.md: "each new stimulus gets
 first as a smell test: where selection starts pressuring and where rewards get traction").
 
 The 2D M2 forager pools (m3_ladder.NURSERIES[2], as o2_calibrate loads them) warm-started into a
-melee world (sim/nursery.py gives the `strike` row and the creature inputs zero weights): creatures
+melee world (sim/nursery.py gives the `strike` row zero weights and the starting bias `new_output_bias`, -2,
+and the creature inputs zero weights): creatures
 (`creature_counts`), `hunting` and `eat_pack_action` on, wild food off (`food_growth_rate` 0,
 `initial_food_fraction` 0, as the zero-food world), no posts. Arms: hunger (2D `nutrient_decay`
 0.003 x k, as o2_calibrate scales it) crossed with the creature counts, plus an anchor arm with
@@ -41,16 +42,16 @@ from o2_step0 import Intake  # noqa: E402
 from sweep import Run  # noqa: E402
 
 LOG_EVERY = 250
-MIN_TICKS = 50         # Shortfall's shortest life counted per life (as o2_calibrate's default)
+MIN_TICKS = 0          # Shortfall's shortest life for its per-life measures, which this script doesn't report
 
 
 # ================================================================ pure parts (tested)
-def arms(hungers: list[float], creatures: list[str], anchor: bool = True) -> list[dict]:
+def arms(hungers: list[float], counts: list[str], anchor: bool = True) -> list[dict]:
     """The ladder's arms: every hunger x creature count with wild food off, then the anchor
     (wild food on, hunger x1, the first creature count)."""
-    out = [{"hunger": float(h), "creatures": c, "food": 0.0} for h in hungers for c in creatures]
+    out = [{"hunger": float(h), "creatures": c, "food": 0.0} for h in hungers for c in counts]
     if anchor:
-        out.append({"hunger": 1.0, "creatures": creatures[0], "food": 1.0})
+        out.append({"hunger": 1.0, "creatures": counts[0], "food": 1.0})
     return out
 
 
@@ -90,7 +91,8 @@ def run_arm(task: tuple) -> list[dict]:
     for seed, r, sh, i in zip(seeds, runs, shorts, intakes):
         late = [h for h in r.sim.stats.history if h["tick"] > ticks // 2]
         total = lambda k: sum(h.get(k, 0) for h in late)  # noqa: E731
-        per_k = lambda k: 1000 * total(k) / sh.ticks if sh.ticks else float("nan")  # noqa: E731
+        rate = lambda n: 1000 * n / sh.ticks if sh.ticks else float("nan")  # noqa: E731
+        per_k = lambda k: rate(total(k))  # noqa: E731
         tried = total("strikes") + total("strikes_refused")
         by_kind = np.zeros(len(creatures.kinds(r.sim.cfg)))                  # one per kind, A first
         for h in late:
@@ -100,8 +102,7 @@ def run_arm(task: tuple) -> list[dict]:
                     "collapses": per_k("collapses"), "strikes": per_k("strikes"),
                     "refused_share": total("strikes_refused") / tried if tried else float("nan"),
                     "kills": per_k("kills"),
-                    **{f"kills_{chr(65 + j)}": 1000 * float(n) / sh.ticks if sh.ticks else float("nan")
-                       for j, n in enumerate(by_kind)},
+                    **{f"kills_{chr(65 + j)}": rate(float(n)) for j, n in enumerate(by_kind)},   # kinds A, B..
                     "npc_ticks": sh.ticks, "pop_mean": sh.ticks / max(ticks - ticks // 2, 1)})
     return out
 

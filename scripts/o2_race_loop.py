@@ -40,12 +40,16 @@ sandbox tasks done per round and arm (measured, never scored; `JOBS_DONE` is G2a
 Relay item WL (5zorro 2026-12-06: "start the rooms pattern gentle and make it more harsh as the brains
 adapt"): --door W1 W2 ... is an adaptive ladder on the rooms doorway's width (`wall_door_width`,
 structural, so set per round, never mid-run; --set must hold walls=rooms). Round 0 uses W1. After
-each round the brains arm's kept pool takes the door check: raced on DOOR_SEEDS fresh scenarios (not
+each round the brains arm's kept pool takes the door check: raced on --scenarios fresh scenarios (`door_seeds`, not
 the ones it was selected on, so the winner's curse doesn't flatter it) in the round's world and in
 the comparison world (--door-base, rule overrides; default: no walls, the item's proposal); the
 width narrows one step when its founders' collapses per 1,000 founder-ticks are at most DOOR_RATIO
 times the comparison's (`door_passes`), and stays put otherwise. The loop stops when the last width
 passes or after DOOR_STUCK rounds stuck at one width (`door_next`); the reason is saved and reported.
+Every arm (brains, halls, control) trains at the width the brains arm's check sets. Against the
+default comparison (no walls) no width can pass in Z's zero-food world, because the border alone costs
+~95x there: such a run stops "stuck" after DOOR_STUCK rounds (docs/plan-sidescroller.md rung 1,
+"Calibration before step 2"). The check adds two races of the kept pool per round (not timed).
 
 Results go to --csv after every round; a rerun with the same settings picks up
 after the last round saved. Nurseries are saved under --out and reused only
@@ -141,6 +145,8 @@ def door_widths(values: list[float] | None) -> list[int] | None:
 
 def door_seeds(rnd: int, n: int) -> list[int]:
     """The door check's scenarios: new each round, never the round's race scenarios."""
+    if n > DOOR_SEED_OFFSET:
+        raise ValueError(f"door_seeds: {n} scenarios would overlap the race's (at most {DOOR_SEED_OFFSET})")
     return [s + DOOR_SEED_OFFSET for s in scenario_seeds(rnd, n)]
 
 
@@ -411,10 +417,13 @@ def door_check(record: dict, a, pool: list[dict], ex: ProcessPoolExecutor) -> di
     base = {**world, **parse_overrides(a.door_base)}
     seeds = door_seeds(record["round"], a.scenarios)
     out = {"width": int(world["wall_door_width"])}
-    for name, w in (("walls", world), ("base", base)):
-        parts = ex.map(race_children, [(f"door {name} r{record['round']} {i}", [e["brain"]], w, seeds,
-                                        a.race_ticks, a.founders) for i, e in enumerate(pool)])
-        out[name] = float(np.mean([b["collapses"] for part in parts for b in brain_means(part)]))
+    worlds = (("walls", world), ("base", base))
+    tasks = [(f"door {name} r{record['round']} {i}", [e["brain"]], w, seeds, a.race_ticks, a.founders)
+             for name, w in worlds for i, e in enumerate(pool)]
+    parts = list(ex.map(race_children, tasks))              # both worlds in one map: no idle tail between
+    for j, (name, _) in enumerate(worlds):
+        mine = parts[j * len(pool):(j + 1) * len(pool)]
+        out[name] = float(np.mean([b["collapses"] for part in mine for b in brain_means(part)]))
     out["passed"] = door_passes(out["walls"], out["base"])
     return out
 
@@ -628,7 +637,7 @@ def main() -> None:
                          "passes the door check (needs walls=rooms in --set)")
     ap.add_argument("--door-base", default="walls=", metavar="K=V,...",
                     help="with --door: the door check's comparison world, as rule overrides on the round's world "
-                         "(default: no walls)")
+                         "(default: no walls, which no width passes in Z's zero-food world: plan-sidescroller rung 1)")
     ap.add_argument("--out", default="snapshots/o2-loop")
     ap.add_argument("--csv", default="runs/o2-loop.json")
     ap.add_argument("--jobs", type=int, default=None)
@@ -686,6 +695,10 @@ def main() -> None:
             if widths and "door" not in record:
                 record["door"] = door_check(record, a, pools["brains"]["pool"], ex)
                 print(f"round {rnd} door check: {record['door']}", flush=True)
+                if rnd == a.rounds - 1:                # the last round: record a finished ladder too
+                    stop = door_next(widths, [r["door"] for r in saved["rounds"]] + [record["door"]])[1]
+                    if stop:
+                        saved["door_stop"] = stop
             if rnd >= len(saved["rounds"]):
                 saved["rounds"].append(record)
                 csv.parent.mkdir(parents=True, exist_ok=True)
