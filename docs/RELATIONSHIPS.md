@@ -1,0 +1,129 @@
+# Relationships: what the measurements say
+
+5zorro's standing priority is relationships over single results: what changes with what,
+and roughly how much. This file collects them, one or two lines each, grouped by the
+layers of `docs/ARCHITECTURE.md`. Each line points to where the table, the command and
+the caveats live. To check a line, rerun the script that section names (keyed
+randomness reproduces it); run outputs in `runs/` are local, not published.
+
+**Labels.**
+- **law**: repeated across dimensions, sizes or runs.
+- **finding**: one setup, enough seeds or brains to trust within it.
+- **hint**: one run, few seeds, or noisy.
+- **model**: the AI-LLM's reading or arithmetic, a hypothesis until tested. Only the
+  lines marked law, finding or hint are measured.
+
+Where an entry says "x0.6" it means hunger at 0.6 times `nutrient_decay`'s default.
+"Per 1,000" means per 1,000 NPC-ticks unless it says founder-ticks.
+
+Compiled 2026-12-09 by the AI-LLM from the plans, `docs/research-tuning.md` "Relationships
+we measured" (the M2-O2 rows in long form) and the relay's results. The long form of
+the older rows stays in research-tuning.md until the documentation cleanup's phase 2
+replaces it with a pointer here.
+
+## World and population
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| Stink sets the density ceiling: K (where births minus deaths turns negative) is 0.03-0.32 NPCs a cell with stink on; ~3x higher with it off and food depleting, ~30x with food refilled | finding | plan-m3 "What limits each world" |
+| K rises with stink decay about in proportion or faster: decay x8 (0.025 -> 0.2) gives K ~10x (3D L=10, 4D L=6) to ~32x (3D L=8) | finding (3 seeds) | plan-m3 "K against stink decay"; relay item A |
+| K rises with the stink threshold: x4 (0.25 -> 1.0) gives K ~5.6x-10x; K ~ threshold x decay holds within a bin in most stink-bound tiles | finding (3 seeds) | plan-m3 "K against the stink threshold"; relay item B |
+| Stink decay is the strongest population lever: 0.0125 -> 0.2 gives elasticity up to 1.5 (3D L=8, 30 -> 259 NPCs) | finding | plan-m3 "Stink decay and idle hunger" |
+| Holes, even when used, raise K at most ~1 bin: a hand-built digger lifts population (4D L=7 160 -> 520) but stink stays 54-100% of deaths | finding | plan-m3 (relay item I) |
+| Enriching food lowers 4D's population (paradox of enrichment): more growth, patches or soil give a hump with deepening swings; smooth with stink off. Stink is a delayed regulator that overshoots | finding | plan-m3 "Lever ladder results" |
+| Population scales with cells, not food: 4D sizes 6/7/8 hold ~0.05-0.065 NPCs a cell at equal total food, but small worlds cycle (stink 89-99% of deaths) | finding | plan-m3 (carrying capacity) |
+| Big tiles are reach-limited: past a tile side (1D 1024, 2D 24, 3D 13) worlds starve before breeding even with full food and no stink | finding | plan-m3 "What limits each world" |
+| An Allee threshold near 0.005-0.01 NPCs a cell: below it births are 0 in every condition; populations are bistable (cap or floor) | finding | plan-m3; plan-m2 R12 |
+| Soil mining: NPCs eat in rich cores and poop everywhere, so cores lose their soil; soil diffusion 0.03-0.1 ends it (cores hold ~0.6-0.75 soil), poop diffusion alone does nothing | finding | plan-m3 S3b |
+| Mates within reach ~ N (1 + 2d) / cells: NPCs sit as if scattered at random | law (2D-4D) | plan-m2 R9 |
+| Smell reach shrinks with dimension in the code, harmlessly | finding | research-tuning §4; plan-m2 R2 |
+| A food type's total over a world = 603 / the peak of its overlapping patches, so types get unequal totals per seed (even over 400 seeds); 5zorro: leave it, keep trainers multi-seed | finding | handoff 2026-12-05; openitems "Food types get unequal totals per seed" |
+
+## Body, hunger and dimension
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| Random-walk search time per extra dimension grows ~0.7 x width / target size | law | research-tuning §4b; plan-m2 R6 |
+| The last fertile hunger falls ~0.6x per dimension (2D 1.0-1.2x, 3D 0.6x, 4D 0.35-0.4x); chosen working hunger 2D 1x, 3D 0.9x, 4D 0.36x | hint (2 seeds); decision 5zorro 2026-11-07 | plan-m2 R11, R12 |
+| Hunger distance: births stop when the median random walk between foods costs ~0.14 of a hunger clock (0.12-0.16 in 2D-4D) | hint | plan-m2 R11 "Hunger distance" |
+| Collapses rise linearly with hunger past the fertile range: ~3.4 per 1x in 2D/3D, ~4.6 in 4D | hint | plan-m2 R11 |
+| Satiation caps any eater's refill at ~0.0047 a nutrient a tick; an idle 2D NPC (decay x2.5 = 0.0075) starves however it is fed | model, from the rules; matches measured idle starving | research-tuning, "Satiation caps" |
+| The starving ceiling is set by the collapse rule: a never-eater starves at most 25 / (25 + 0.3 / `nutrient_decay`) of the time (20% 2D, 8.3% 4D); naive pools reach about half | finding | research-tuning, "The starving ceiling" |
+| Shortfall normalises hunger and rewards: collapses ~ 27 x starving share - 0.6 per 1,000 (R^2 0.97 over hunger x1-x3 and food x0.02-x0.01) | finding (2D) | plan-occupations O2 "Shortfall" |
+| Hunger and rewards don't trade 1:1: cutting food and wage by k is much gentler than hunger x k | finding (2D) | plan-occupations O2 "Equivalence" |
+| Idle hunger (0.5x-4x) moves nothing: brains are idle past the grace in <= 1% of NPC-ticks | finding (1D-4D) | plan-m3 "Stink decay and idle hunger"; relay item H |
+| 4D needs `food_patch_radius` 2.0: at 4.0 every 4D cell grows every food and foraging is trivial | finding | gotchas.md; plan-m1 |
+| With lives ending only at old age, a steady population needs ~2 children a life | finding (11 sources) | plan-m3 S1 |
+
+## Brain
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| The forager's move and eat rules are products (need x what is there): no linear brain does it; one hidden layer can | finding | plan-m2 R8 |
+| The senses carry enough for the diet goals in 2D-4D: a sense-only forager passes, even right only 30% of the time | finding | plan-m2 R8 |
+| Ticks for a nursery to reach its knee ~ weights^0.5 (2D and 3D) | law (5 sizes) | plan-m2 R7 |
+| Brain size 8-32 doesn't change 4D's ceiling at 0.36x; 4D diet (~0.77-0.80) is flat across mutation size, brain size and selection noise | finding | plan-m2 R15 |
+| Today's saved forager shapes (inputs-hidden-outputs): Z3 2D 99-16-17, G3 2D 110-16-18, Z5 4D 131-16-21; the reaction queue's one-hots are 45 of Z3's 99 inputs; the hidden layer is narrower than the output layer | measured (read from the saved halls) | openitems "Brain size against today's inputs"; the test is plan-brain-size |
+| A reaction delay of up to 5 ticks is free (Q = 1, 3, 5 score as Q = 0 within seed noise, 2D and 4D) | finding | plan-memory-reaction MR1 |
+| Recurrent memory is a short echo plus a set-point (r ~0.6 at lag 1, 0 by 10); clamping it changes foraging less than seed noise in most nurseries | finding | plan-memory-reaction MR0 |
+| Foraging in today's worlds needs neither memory nor food scent; food scent pays off only through the nursery | finding | plan-memory-reaction "After MR2"; handoff Status |
+| No brain has used the chime (a one-tick cue to remember), with learned memory or a scripted buffer, with free or costly presses (gym lift -0.002 at delay 2) | finding (G1, G2, G3) | plan-memory-reaction MR3 "G1a" to "G3" |
+| A subnet from another hall needs its own memory: an assembled 4D NPC attends 0.571 (fed 0.983) with its worker net's memory clamped vs 0.353 unclamped, because the worker read memory only the forager writes | finding | plan-occupations O3 "O3c" |
+
+## Selection
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| One life is a noisy score: a hall's own merit ranks brains no better than chance against a shared-scenario race (rank correlation ~0) | finding | plan-m2 R14 |
+| Brain differences in a hall shrink ~100x in the first ~100k ticks while luck shrinks ~10x, so luck's share of a score rises to 50-80% | hint | plan-m2 R14 |
+| Shared scenarios needed for a 0.8-reliable rank: attendance < 1, fed < 1, collapses ~2-4 | finding | plan-occupations O2 "Race results" |
+| Squared weight norm grows as neutral drift: start + mutations/child x scale^2 x generations | law (4D, 3 sizes) | plan-m2 R10 |
+| Mutation size is an inverted U centred on 0.3; the textbook 1/L rule (1 mutation a child) loses here | finding | plan-m2 R15; research-tuning §1 |
+| A child keeps its parents' attending at 30 or 120 mutations (120 minus 30: -0.007, SE 0.004) | finding | plan-occupations "Item Z" Z4 |
+| A crossover child breaks when its parents' weights are far apart: within relative distance 0.8 it races like them; beyond 1.0 every 4D child loses | finding | research-tuning, "A crossover child breaks" |
+| A nursery selects only where lives differ in collapses: an easy end where nobody collapses leaves it nothing to rank (Z3 4D merit spread 0.007-0.03 vs Z5's 0.08-0.37) | finding | plan-occupations "Item Z" Z5 "Why it worked" |
+| A hunger ladder started where non-attenders collapse beats fixed hunger: 4D hard-end race attends 0.819 vs 0.637, collapses 0.18 vs 0.44 per 1,000 | finding | plan-occupations "Item Z" Z5 |
+| A nursery that rewards not collapsing selects mating away where a child costs body; scoring births in the race restores it | finding | plan-m3 S1b, S3 |
+| Unavoidable deaths select for breeding: border-trained founders choose "mate" on 282 of 1,000 ticks vs 24 (no-walls run) and have 3.75 vs 1.12 children per 1,000 | finding; the life-history reading is model | plan-sidescroller rung 1 "E1" |
+
+## Work, wages and occupations
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| Lateness is nearly free to selection: with posts on, untrained and trained brains alike are on time ~0.5% and leave 7-13 times a shift | finding | plan-occupations O1 |
+| Selection follows what an activity passes on: attendance climbs only where attending changes what a life leaves (4D n100: attenders have 1.7x the offspring) | finding | plan-occupations O2 |
+| The wage must be a big enough share of a life's food: halving 2D wild food turned selection on attendance on | finding | plan-occupations O2 ladder |
+| Attending pays and is selected, but doesn't respond: positive selection differential in every nursery, yet 60k ticks moved attendance ~0 | finding | plan-occupations O2 rung A |
+| In a zero-food world (every bite is wage) attendance goes with fed (Spearman +0.84 to +1.00) and race selection raises it | finding | plan-occupations "5zorro's zero-food world" |
+| In a zero-food world the body is the pantry: 4D's body holds 1 / `metabolism_rate` = 278 ticks of intake, 2D's 100, against a 200-tick off shift | finding; the arithmetic is model | plan-occupations "5zorro's zero-food world" |
+| Two nets vs one brain: most of the two-net pool's lead is protection (the frozen forager keeps its skills), not new learning by the worker net | finding (O3b) | plan-occupations O3, "Most of the lead is protection, not new learning" |
+| Sandboxing at the post cuts collapses several times over for those who do it (2D x0.6: hand-built sandboxers 1.68 vs 9.32 per 1,000 founder-ticks for the others) | finding | plan-occupations O5 "O5b" |
+| Costly presses: jobs hold up to `sandbox_effort` 0.5 and fall by 1.0 (a threshold between) | finding | plan-memory-reaction MR3 "Smaller effort" |
+| On the three-task world a hand-built script does 0.945 of its countdowns and 0.730 of its count-ups; untrained brains 0.121 and 0.006 | finding | plan-occupations O5 "O5s3" |
+| A far-from-post pain of 0.02 halves one-way walking off shift (0.90 -> 0.45) but the freed time goes into the work area as much as into the band round it | hint (one world) | plan-occupations O5 "O5L" "LW6" |
+| Potty pain and race rounds didn't train burying (0.2% of poop actions); knocking out `dig` in the burying brains costs nothing (fed -0.0003, SE 0.0022): not selected for itself | finding | plan-occupations "Potty rounds"; relay items D3, D4 |
+
+## Walls
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| Warm brains meeting walls for the first time: collapses per 1,000 rise from 0.99 to 8.02 (border) and 11.29 (rooms) | finding (8 entries x 5 seeds) | plan-sidescroller rung 1 "Result (T1a-T1c)" |
+| The posts' straight walk caused 81% of the rooms world's extra founder collapses; walking around walls takes rooms 9.46 -> 1.80 and the border 8.01 -> 1.48 per 1,000 founder-ticks (no walls 0.99) | finding | plan-sidescroller rung 1 "The walk goes around walls" |
+| Border-trained brains bump walls less with their own moves (rooms 44% fewer, border 16% fewer) but collapse more and breed 2-3x | finding | plan-sidescroller rung 1 "E1" |
+| The doorway's width costs nothing; the border costs nearly everything: every width from 15 to 1 costs what the border alone costs (within 14%), and the border ~95x the no-walls rate at x0.2, 11x at x0.35; 88% of border deaths are stink | finding | plan-sidescroller rung 1 "Calibration before step 2" |
+| On the border, 51% of NPC-ticks are pressed against the wall (15% on the same lines without walls), with twice the stink there; the reading that wrapping direction senses cause it is model, untested | finding; cause model | plan-sidescroller rung 1 "Calibration before step 2"; Shelf WL-a |
+
+## Hunting
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| Untrained forager brains don't hunt at any hunger: about one kill in 40,000 NPC-ticks, 9 strikes in 10 at nothing, fed to mate under 0.001; flat with twice the prey | finding | plan-hunting HU2 "The hunger ladder" |
+| The creature senses cost +51% a tick at 60 NPCs (one NPC at a time in the array engine) | measured | plan-hunting HU2 |
+
+## Engines, speed and the port
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| float32 with exact transfers and the rounding plug keeps every M2 verdict; drift ~1e-12 at plug ticks | law | plan-gpu-backend "float32 measured" |
+| Sweeps meet the 5-minute goal on the CPU: 40 runs x 10,000 ticks ~75 s in 2D, ~3 min in 4D | measured (2026-11-06) | plan-gpu-backend Status |
+| The C++ core matches the Python brain: weights and arithmetic bit-exact on two paths; the NumPy path within 4.3e-14 | measured | `core/README.md` |
