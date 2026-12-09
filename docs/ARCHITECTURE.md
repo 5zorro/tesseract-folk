@@ -20,6 +20,9 @@ trusted on its own. When the code changes, update the row here in the same commi
   `sim/creatures.py`, `sim/deity.py`) are called by both engines.
 - **Settings**: fields of `Config` in `sim/config.py`, the one home of every tunable
   number. Their comments there say what each does and who chose it.
+- **Plan or evidence**: plan-m1, plan-m2, plan-m3 and plan-gpu-backend are deleted, and the
+  finished parts of plan-occupations and plan-memory-reaction removed; every such pointer
+  opens from git as `docs/RELATIONSHIPS.md` "Archived plans" says.
 
 ## The layers
 
@@ -128,7 +131,36 @@ All are off by default and in both engines unless the row says otherwise.
 | float32 arrays and the rounding plug | yes, array engine only | float64, plug off | `precision`, `mass_plug_every`, `mass_plug_max` | `sim/simulation.py` | `test_precision.py` |
 | Snapshots (`world.npz` + `state.json`), resume, size limits | yes | | `SIZE_LIMITS`, `MAX_CELLS` in `sim/config.py` | `sim/snapshot.py` | `test_resume.py`, `test_snapshot_checks.py` |
 | No outside I/O in `sim/` | yes | always | | | `test_safety.py` |
-| A GPU backend (stage G4) | **no**, parked by 5zorro 2026-11-06 | | | | plan-gpu-backend |
+| A GPU backend (stage G4) | **no**, parked by 5zorro 2026-11-06 | | | | ROADMAP M11 |
+
+### The tick rules
+
+Both engines follow these, and the C++ port is to state them in its comments. They were
+adopted with one re-baseline of every result (5zorro, 2026-11-05, decision D1 of the GPU
+plan; the re-check gave M2's verdicts within seed noise).
+
+1. **Sense and decide together.** Every NPC senses the world as it was at the start of the
+   tick and picks one action (its brain, or its controller in `sim.overrides`).
+2. **Resolve in fixed phases**, in this order: moves (with secret claims and the approach
+   measure); eats and pick-ups; give, mate, share; poop, pray, worship and the rest;
+   metabolism; deaths, collapses and births.
+3. **Conflicts go by priority.** Each NPC gets a fresh keyed priority each tick; where NPCs
+   compete (several eaters on a cell, two NPCs picking the same partner) the higher goes
+   first. Eaters on one cell resolve in rounds (every cell's first eater, then its
+   second...), so arrays reproduce the one-at-a-time result exactly.
+4. **Keyed randomness.** Every draw after the world is built is a hash of (seed, tick, NPC
+   id, purpose), in integer arithmetic that gives the same bits on any backend. World
+   creation uses `default_rng(seed)`.
+
+With the reaction queue on, step 2 resolves the action decided Q ticks earlier instead of
+this tick's; nothing else changes.
+
+Other settled choices (5zorro, 2026-11-05): the reference engine stays as the test oracle
+and readable spec (each rule change is made twice; `tests/test_engines.py` catches a
+disagreement); snapshots from before these rules can seed brains but can't be resumed;
+`sim/` takes no GPU library (any would live in `scripts/`). Precision: `Config()` defaults
+to float64, while `scripts/sweep.py` and `ladder.py` run research at float32 with the
+rounding plug every 100 ticks (`RESEARCH_DEFAULTS`), which kept every M2 verdict.
 
 ## 7. Training tools
 

@@ -469,7 +469,7 @@ class Config:
     # --- numbers -----------------------------------------------------------
     # Width of the engine's floating-point arrays: "float64" (the reference
     # engine's, and every result so far) or "float32" (half the memory traffic;
-    # being measured, docs/plan-gpu-backend.md D2). Only the array engine reads it.
+    # being measured, plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans) D2). Only the array engine reads it.
     precision: str = "float64"
     # The rounding plug (5zorro's idea, 2026-11-06): every `mass_plug_every` ticks
     # (0 = off), the array engine compares total mass with the true total (kept

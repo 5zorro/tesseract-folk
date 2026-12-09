@@ -60,7 +60,7 @@ def cause_line(label: str, prefix: str, history: list[dict]) -> str:
 
 def print_summary(sim) -> None:
     """The M1 readout (what knocks NPCs down, whether later generations
-    collapse less often) and M2's travel line (docs/plan-m2-diet-travel.md)."""
+    collapse less often) and M2's travel line (plan-m2 (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans))."""
     print(cause_line("Collapse causes", "collapse", sim.stats.history))
     print(cause_line("Death causes", "death", sim.stats.history))
     rates = sim.stats.collapse_rate_by_generation()

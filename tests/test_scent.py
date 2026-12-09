@@ -116,7 +116,7 @@ def make_format_1(path):
 
 def test_pre_scent_snapshots_seed_brains_but_dont_resume(tmp_path):
     """Snapshots from before the G1 tick rules (format < 4) can't be resumed
-    (docs/plan-gpu-backend.md, D5), but their brains still seed new worlds."""
+    (plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), D5), but their brains still seed new worlds."""
     a = Simulation(Config(**SMALL, food_scent=False), log_every=1000)
     a.run(60)
     path = save_snapshot(a, tmp_path / "old")

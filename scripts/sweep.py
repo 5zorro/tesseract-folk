@@ -41,7 +41,7 @@ from sim.world import wrapped_delta  # noqa: E402
 
 # Settings research runs use unless overridden (both here and in ladder.py):
 # float32, since it ran the M2 ladder to the same verdicts 1.5x faster in 4D
-# (docs/plan-gpu-backend.md, D2). `--set precision=float64` for the old width.
+# (plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), D2). `--set precision=float64` for the old width.
 # With the rounding plug every 100 ticks, so float32 runs keep their mass.
 RESEARCH_DEFAULTS = {"precision": "float32", "mass_plug_every": 100}
 

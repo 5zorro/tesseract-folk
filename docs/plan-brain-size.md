@@ -7,7 +7,7 @@ measured relationships and this file is deleted (git keeps it).
 ## Why (measured 2026-12-09, from the saved halls; openitems "Brain size against today's inputs")
 
 - Every net has `hidden_units` 16 (`sim/config.py`), chosen in M2 when the forager had ~47 inputs and
-  one job (`docs/plan-m2-diet-travel.md`, width sweep: 4-8 enough; 16 = 8 once mutations per child were
+  one job (plan-m2 (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), width sweep: 4-8 enough; 16 = 8 once mutations per child were
   held equal).
 - Today's foragers, inputs-hidden-outputs: Z3 2D 99-16-17, G3 2D 110-16-18, Z5 4D 131-16-21. The
   hidden layer is narrower than the output layer.

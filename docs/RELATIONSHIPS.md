@@ -16,10 +16,10 @@ randomness reproduces it); run outputs in `runs/` are local, not published.
 Where an entry says "x0.6" it means hunger at 0.6 times `nutrient_decay`'s default.
 "Per 1,000" means per 1,000 NPC-ticks unless it says founder-ticks.
 
-Compiled 2026-12-09 by the AI-LLM from the plans, `docs/research-tuning.md` "Relationships
-we measured" (the M2-O2 rows in long form) and the relay's results. The long form of
-the older rows stays in research-tuning.md until the documentation cleanup's phase 2
-replaces it with a pointer here.
+Compiled 2026-12-09 by the AI-LLM from the plans, the table "Relationships we measured"
+that `docs/research-tuning.md` held until then (the M2-O2 rows in long form), and the
+relay's results. Finished plans were then deleted; "Archived plans" at the end says how to
+open any section a line here names.
 
 ## World and population
 
@@ -36,7 +36,7 @@ replaces it with a pointer here.
 | An Allee threshold near 0.005-0.01 NPCs a cell: below it births are 0 in every condition; populations are bistable (cap or floor) | finding | plan-m3; plan-m2 R12 |
 | Soil mining: NPCs eat in rich cores and poop everywhere, so cores lose their soil; soil diffusion 0.03-0.1 ends it (cores hold ~0.6-0.75 soil), poop diffusion alone does nothing | finding | plan-m3 S3b |
 | Mates within reach ~ N (1 + 2d) / cells: NPCs sit as if scattered at random | law (2D-4D) | plan-m2 R9 |
-| Smell reach shrinks with dimension in the code, harmlessly | finding | research-tuning §4; plan-m2 R2 |
+| Smell reach shrinks with dimension in the code, harmlessly | finding | plan-m2 R2; research-tuning §4 |
 | A food type's total over a world = 603 / the peak of its overlapping patches, so types get unequal totals per seed (even over 400 seeds); 5zorro: leave it, keep trainers multi-seed | finding | handoff 2026-12-05; openitems "Food types get unequal totals per seed" |
 
 ## Body, hunger and dimension
@@ -47,8 +47,8 @@ replaces it with a pointer here.
 | The last fertile hunger falls ~0.6x per dimension (2D 1.0-1.2x, 3D 0.6x, 4D 0.35-0.4x); chosen working hunger 2D 1x, 3D 0.9x, 4D 0.36x | hint (2 seeds); decision 5zorro 2026-11-07 | plan-m2 R11, R12 |
 | Hunger distance: births stop when the median random walk between foods costs ~0.14 of a hunger clock (0.12-0.16 in 2D-4D) | hint | plan-m2 R11 "Hunger distance" |
 | Collapses rise linearly with hunger past the fertile range: ~3.4 per 1x in 2D/3D, ~4.6 in 4D | hint | plan-m2 R11 |
-| Satiation caps any eater's refill at ~0.0047 a nutrient a tick; an idle 2D NPC (decay x2.5 = 0.0075) starves however it is fed | model, from the rules; matches measured idle starving | research-tuning, "Satiation caps" |
-| The starving ceiling is set by the collapse rule: a never-eater starves at most 25 / (25 + 0.3 / `nutrient_decay`) of the time (20% 2D, 8.3% 4D); naive pools reach about half | finding | research-tuning, "The starving ceiling" |
+| Satiation caps any eater's refill at ~0.0047 a nutrient a tick; an idle 2D NPC (decay x2.5 = 0.0075) starves however it is fed | model, from the rules; matches measured idle starving | plan-occupations "The dole fix" |
+| The starving ceiling is set by the collapse rule: a never-eater starves at most 25 / (25 + 0.3 / `nutrient_decay`) of the time (20% 2D, 8.3% 4D); naive pools reach about half | finding | plan-occupations O2 "Grid results" |
 | Shortfall normalises hunger and rewards: collapses ~ 27 x starving share - 0.6 per 1,000 (R^2 0.97 over hunger x1-x3 and food x0.02-x0.01) | finding (2D) | plan-occupations O2 "Shortfall" |
 | Hunger and rewards don't trade 1:1: cutting food and wage by k is much gentler than hunger x k | finding (2D) | plan-occupations O2 "Equivalence" |
 | Idle hunger (0.5x-4x) moves nothing: brains are idle past the grace in <= 1% of NPC-ticks | finding (1D-4D) | plan-m3 "Stink decay and idle hunger"; relay item H |
@@ -80,7 +80,7 @@ replaces it with a pointer here.
 | Squared weight norm grows as neutral drift: start + mutations/child x scale^2 x generations | law (4D, 3 sizes) | plan-m2 R10 |
 | Mutation size is an inverted U centred on 0.3; the textbook 1/L rule (1 mutation a child) loses here | finding | plan-m2 R15; research-tuning §1 |
 | A child keeps its parents' attending at 30 or 120 mutations (120 minus 30: -0.007, SE 0.004) | finding | plan-occupations "Item Z" Z4 |
-| A crossover child breaks when its parents' weights are far apart: within relative distance 0.8 it races like them; beyond 1.0 every 4D child loses | finding | research-tuning, "A crossover child breaks" |
+| A crossover child breaks when its parents' weights are far apart: within relative distance 0.8 it races like them; beyond 1.0 every 4D child loses | finding | plan-occupations "O2: rung B again and rung C"; `o2_race_loop.cross_by_distance` |
 | A nursery selects only where lives differ in collapses: an easy end where nobody collapses leaves it nothing to rank (Z3 4D merit spread 0.007-0.03 vs Z5's 0.08-0.37) | finding | plan-occupations "Item Z" Z5 "Why it worked" |
 | A hunger ladder started where non-attenders collapse beats fixed hunger: 4D hard-end race attends 0.819 vs 0.637, collapses 0.18 vs 0.44 per 1,000 | finding | plan-occupations "Item Z" Z5 |
 | A nursery that rewards not collapsing selects mating away where a child costs body; scoring births in the race restores it | finding | plan-m3 S1b, S3 |
@@ -127,3 +127,25 @@ replaces it with a pointer here.
 | float32 with exact transfers and the rounding plug keeps every M2 verdict; drift ~1e-12 at plug ticks | law | plan-gpu-backend "float32 measured" |
 | Sweeps meet the 5-minute goal on the CPU: 40 runs x 10,000 ticks ~75 s in 2D, ~3 min in 4D | measured (2026-11-06) | plan-gpu-backend Status |
 | The C++ core matches the Python brain: weights and arithmetic bit-exact on two paths; the NumPy path within 4.3e-14 | measured | `core/README.md` |
+
+## Archived plans
+
+5zorro's rule: a plan is deleted once it is finished, and only the working products remain
+(`docs/ARCHITECTURE.md`, this file) with pointers to the evidence. The deleted and shrunk
+files below are whole in git at commit **75554f6** (2026-12-09). A pointer such as
+"plan-m2 R14" or "plan-occupations O5 'O5s3'", in this file, in a script's docstring or in
+an older note, means that section of the file at that commit:
+
+| Name in pointers | File | What happened (2026-12-09) | Open it with |
+|---|---|---|---|
+| plan-m1 | `docs/plan-m1-survival.md` | deleted (M1 done 2026-11-02) | `git show 75554f6:docs/plan-m1-survival.md` |
+| plan-m2 | `docs/plan-m2-diet-travel.md` | deleted (M2 passed 2026-11-07; its revisit hints are in ROADMAP M2) | `git show 75554f6:docs/plan-m2-diet-travel.md` |
+| plan-m3 | `docs/plan-m3-births.md` | deleted (M3 closed 2026-11-09) | `git show 75554f6:docs/plan-m3-births.md` |
+| plan-gpu-backend | `docs/plan-gpu-backend.md` | deleted (G0-G3 done; G4 parked, ROADMAP); the tick rules are in ARCHITECTURE §6 | `git show 75554f6:docs/plan-gpu-backend.md` |
+| plan-occupations | `docs/plan-occupations.md` | shrunk to its open work; finished slices (O1-O3, O5a-O5s, LW, item Z, item D, compost holes) removed | `git show 75554f6:docs/plan-occupations.md` |
+| plan-memory-reaction | `docs/plan-memory-reaction.md` | shrunk to its open work; MR0-MR2 and G1-G3 removed | `git show 75554f6:docs/plan-memory-reaction.md` |
+| research-tuning's table | `docs/research-tuning.md` | its "Relationships we measured" table replaced by this file | `git show 75554f6:docs/research-tuning.md` |
+| the handoff's history | `handoff.md` | "Status (2026-11-02)" and the old "Where to pick up" entries removed | `git show 75554f6:handoff.md` |
+
+Section names inside a plan (R14, S3b, O5s3, "Item Z" and so on) are its headings or bold
+slice names; search for them in the file the command prints.

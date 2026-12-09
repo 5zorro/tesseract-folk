@@ -1,4 +1,4 @@
-"""M3 ladder (docs/plan-m3-births.md, slice S1): does each dimension's play
+"""M3 ladder (plan-m3 (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), slice S1): does each dimension's play
 world hold a steady population from its own births?
 
 Play worlds start from each dimension's M2 nursery at its M2 hunger (2D 1x, 3D

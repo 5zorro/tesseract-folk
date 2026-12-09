@@ -4,8 +4,10 @@ Working rules for anyone changing this repo, human or coding agent.
 
 Read `handoff.md` first instead of searching around, and `gotchas.md` before
 measuring anything. Stray ideas go in a private notes file, not into the current
-plan. Feature plans live in `docs/plan-*.md` (current:
-`docs/plan-occupations.md` (draft), `docs/plan-sidescroller.md` (draft), `docs/plan-hunting.md` (draft), `docs/plan-memory-reaction.md`, `docs/plan-m3-births.md` (closed), and `docs/plan-gpu-backend.md` for speed, `docs/plan-brain-size.md` (draft)).
+plan. Feature plans live in `docs/plan-*.md`; each ends with a Status table, the one home of where
+its steps stand, and is deleted when finished. What is built is in `docs/ARCHITECTURE.md`,
+what was measured in `docs/RELATIONSHIPS.md`; `handoff.md` says where every other kind of
+fact lives.
 
 - The maintainer (5zorro) does all git pushes. Agents may commit locally.
 - No Co-Authored-By or other AI attribution lines in commits or PRs. In public
@@ -66,4 +68,4 @@ for the full design and `docs/ROADMAP.md` for milestones.
    integration, a file format, or a release pipeline.
 
 ## Current state
-See `handoff.md` (Status) and the current plan.
+See `handoff.md` "Pick up here" and each plan's Status table.

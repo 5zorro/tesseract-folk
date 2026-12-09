@@ -1,13 +1,13 @@
 """The reference engine: the tick rules written one NPC at a time.
 
-This is G1 of docs/plan-gpu-backend.md, kept as the readable spec of the
+This is G1 of plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), kept as the readable spec of the
 rules (and of the C++ port) and as the test oracle for the array engine in
 simulation.py: tests/test_engines.py runs both and expects identical worlds.
 Any rule change goes into both. Nothing outside the tests runs it.
 
 The tick loop: senses -> tiny brain -> action -> metabolism.
 
-The tick rules (docs/plan-gpu-backend.md, G1): every NPC senses the world as it
+The tick rules (docs/ARCHITECTURE.md §6, "The tick rules"): every NPC senses the world as it
 was at the start of the tick and decides; then the chosen actions resolve in
 fixed phases (moves; eats and pick-ups; give, mate, share; the rest), then
 everyone's metabolism, then deaths and collapses. Within a phase NPCs go in priority order, a fresh keyed draw each

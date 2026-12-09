@@ -1,4 +1,4 @@
-"""The G1 tick rules (docs/plan-gpu-backend.md): decide together from the
+"""The tick rules (docs/ARCHITECTURE.md §6): decide together from the
 start-of-tick world, resolve in phases by priority, keyed randomness."""
 import numpy as np
 import pytest

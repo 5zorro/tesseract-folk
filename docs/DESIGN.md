@@ -5,8 +5,9 @@ A living society for a 4D voxel game, where every NPC has a tiny neural net
 and where an economy emerges from a conserved flow of matter instead of
 hand-tuned prices.
 
-Status markers: **[built]** exists in the Python prototype, **[partial]** has a
-stub or simplified version, **[idea]** is design only.
+What is built, with its settings, modules and tests, is in `docs/ARCHITECTURE.md` (its one
+home); this file keeps the design and its reasons. **[idea]** marks design that nothing in the
+code implements yet.
 
 ---
 
@@ -49,21 +50,21 @@ an economy emerging from a thermodynamic resource loop.
 
 ## 3. NPC brains
 
-- **[built]** Feedforward net, one hidden layer (default 16 units, tanh), plus 2
+- Feedforward net, one hidden layer (default 16 units, tanh), plus 2
   recurrent memory units fed back as inputs. ~900 weights in 2D, ~1,100 in 4D.
-- **[built]** Plain arrays, JSON-serializable, no ML framework, so a C++ port is trivial.
-- **[built]** Neuroevolution: children get crossed-over, mutated parent weights.
-- **[built] Mutation size** (2026-11-04): 30 mutated weights per child at any
+- Plain arrays, JSON-serializable, no ML framework, so a C++ port is trivial.
+- Neuroevolution: children get crossed-over, mutated parent weights.
+- **Mutation size** (2026-11-04): 30 mutated weights per child at any
   brain size, scaled 1/4x-4x by the lineage's collapse rate relative to the
   population's (5zorro's lineage-adaptive rule): struggling lineages explore more,
-  thriving ones less. Measured in `docs/plan-m2-diet-travel.md`, slices R1-R4.
-- **[built]** Hall of fame: if population falls below a minimum, spawn mutated
-  copies of the best brains seen. **[built, off by default] Track record**
+  thriving ones less. Measured in plan-m2 (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans), slices R1-R4.
+- Hall of fame: if population falls below a minimum, spawn mutated
+  copies of the best brains seen. **Track record**
   (`hall_of_fame_track_record`, 5zorro 2026-11-04): entries are judged by their own
   life and their copies' lives, so lucky single lives sink. Fitness = offspring and lifetime, minus collapses.
   Deliberately does *not* reward trading directly; trade should emerge.
 - **[idea]** Lifetime learning (Hebbian or reward-modulated) on top of inherited weights.
-- **[partial] Instinct vs. learning.** Some behaviors can run on hard-coded
+- **Instinct vs. learning.** Some behaviors can run on hard-coded
   decision trees (genetic or scripted). Instincts cost less compute and less
   hunger, but only learning can discover hidden secrets. `ScriptedController`
   in `sim/controllers.py` is the starting point. A gene could set how much an
@@ -76,14 +77,14 @@ piety, smite, known-secret direction, nearest-shrine direction, moved-last-tick,
 memory, bias, and food scent per type (level here and which way it's stronger).
 Input size scales with dimensions automatically.
 
-- **[built] Food scent** (`Config.food_scent`): each food type has a smell that
+- **Food scent** (`Config.food_scent`): each food type has a smell that
   spreads farther than stink, so an NPC short on a nutrient can follow the smell
   of the food that has it. The brain gets raw scents; linking them to its own
   deficits is left to evolution.
-- **[built, off by default] Meal scent** (`Config.scent_min_food`): only food
+- **Meal scent** (`Config.scent_min_food`): only food
   beyond a set amount smells, so crumbs are silent. Tested alone in M2 slice 3f
   with no effect; meant to pair with brain-chosen eating.
-- **[built, off by default] Two eat actions** (5zorro, 2026-11-04;
+- **Two eat actions** (5zorro, 2026-11-04;
   `Config.two_eat_actions`): `eat_most` (biggest bite) and `eat_need` (best for
   deficits), so the brain, not an instinct, chooses.
 
@@ -93,17 +94,17 @@ mate, pray, worship, share (a secret).
 
 ## 4. Aging, time, and death
 
-- **[built] Activity-gated aging.** Age only advances while the player is
+- **Activity-gated aging.** Age only advances while the player is
   active (not AFK), or when the player deliberately **turns the clock**
   (fast-forward). Gives the player a godlike "skip a generation" power.
-- **[built] Open question as a config flag:** `freeze_all_when_afk`. False means
+- **Open question as a config flag:** `freeze_all_when_afk`. False means
   only aging pauses (NPCs keep living daily life); true freezes everything.
-- **[built] Young NPCs collapse instead of dying.** They drop what they carry,
+- **Young NPCs collapse instead of dying.** They drop what they carry,
   wake up elsewhere, and suffer an age penalty. Bad brains age out fast; that is
   the selection pressure.
-- **[built] Elders die permanently.** Health declines past `old_age`. The body
+- **Elders die permanently.** Health declines past `old_age`. The body
   becomes poop (stinks, then fertilizes), returning its mass to the loop.
-- **[built, off by default] Occupations (docs/plan-occupations.md, O1).**
+- **Occupations (docs/plan-occupations.md, O1).**
   `n_posts` posts per world with shifts on a `day_length` clock; adults take
   free posts. Volunteer first, script as the fallback (5zorro, 2026-11-03):
   a worker not at its post when the shift starts, or who leaves it, is
@@ -111,7 +112,7 @@ mate, pray, worship, share (a secret).
   noisier choices); a clean shift earns a small wage taken from the soil.
   Rule 6 holds: the script only guarantees the post is filled. O1 found
   evolution doesn't learn punctuality under these costs.
-- **[built, off by default] Work feeds them (plan-occupations O2, 5zorro
+- **Work feeds them (plan-occupations O2, 5zorro
   2026-11-18/19).** Work is how they forage: food is the only reward, no
   task score. Shared workplaces (`workers_per_post` 0), the walk only for
   the first `forced_share` of a shift, the wage graded by ticks at the post
@@ -147,19 +148,19 @@ mate, pray, worship, share (a secret).
 
 ## 5. Entropy and the economy
 
-- **[built] Hunger with nutrients.** Each food type is rich in one nutrient.
+- **Hunger with nutrients.** Each food type is rich in one nutrient.
   NPCs track deficits, so they need a balanced diet, which pulls goods across regions.
-- **[built] Same-food penalty.** Satiation per food type reduces how much
+- **Same-food penalty.** Satiation per food type reduces how much
   nutrition repeat meals give. For foragers only in spirit: 5zorro
   (2026-11-20), "occupations generally should not be rewarding 'requiring
   long distance travel'"; instead (5zorro's idea, built 2026-11-20, off by
   default) the wage can go into the backpack (`wage_rule` "pack": the foods
   rich in the two lowest nutrients) and one output, `eat_pack`, eats from it
   even on a cell with food.
-- **[built] Idle penalty.** Doing nothing beyond a grace period makes hunger rise
+- **Idle penalty.** Doing nothing beyond a grace period makes hunger rise
   faster. Moving, or an action that changes something (eating, giving, a birth…),
   counts as busy (`busy_resets_idle`, 5zorro 2026-11-02).
-- **[built] Food zones.** Each food type grows only in its own patches (no thin
+- **Food zones.** Each food type grows only in its own patches (no thin
   layer everywhere since 2026-11-02), and food scent leads NPCs to them. The
   world keeps a zone map (patch cores) so travel between zones can be measured
   (M2). In 4D at size 10, use `food_patch_radius=2.0`, or patches cover everything.
@@ -168,17 +169,17 @@ mate, pray, worship, share (a secret).
   (a measurement control) grows every food in the same patches.
 - **[idea] Biomes:** named, separated zones (food 1 in "mountains", food 2 on
   "beaches"), readable to players and matching 4D Miner's own biomes.
-- **[built] Poop and stink.** Digestion fills the bowel; pooping (or an
+- **Poop and stink.** Digestion fills the bowel; pooping (or an
   "accident") drops waste that emits stink. Stink diffuses, fades, and hurts above
   a threshold, so NPCs learn to move away from it.
-- **[built] Poop becomes fertilizer.** Poop decomposes into soil, and food grows
+- **Poop becomes fertilizer.** Poop decomposes into soil, and food grows
   from soil. Farming near the smell is a real tradeoff.
-- **[built] Give action** as the seed of trade. **[idea]** Explicit exchange,
+- **Give action** as the seed of trade. **[idea]** Explicit exchange,
   reciprocity memory, and prices emerging from scarcity.
 
 ## 6. Conservation of mass
 
-- **[built]** Total mass across soil, food, poop, secret caches, and NPC
+- Total mass across soil, food, poop, secret caches, and NPC
   bodies, bowels, and inventories is constant. Tests enforce this.
 - **[idea] Renewable vs. finite items.** Items are either renewable (generated)
   or finite.
@@ -189,18 +190,18 @@ mate, pray, worship, share (a secret).
 
 ## 7. The deity, prayer, and secrets
 
-- **[built] Secrets** are hidden food caches pulled from the soil. They **go
+- **Secrets** are hidden food caches pulled from the soil. They **go
   stale**: unclaimed secrets dissolve back into soil after a while.
-- **[built] Prayer** reveals the nearest secret's direction to the NPC. It
+- **Prayer** reveals the nearest secret's direction to the NPC. It
   requires both **piety** (above a threshold) and a low **"not smited" score**
   (smite below a threshold), plus a cooldown.
-- **[built] Smiting.** Praying while unqualified (including spamming) raises the
+- **Smiting.** Praying while unqualified (including spamming) raises the
   smite score; crossing the threshold damages health. Smite decays over time.
   **Off by default for now** (`Config.smiting = False`, since 2026-11-02): with
   random brains it caused ~70% of collapses and hid the hunger problem. It comes
   back once a snapshot survives on hunger alone.
-- **[built] Worship** at shrines raises piety (costs time and travel).
-- **[built] Share** passes a known secret to nearby NPCs, so information spreads
+- **Worship** at shrines raises piety (costs time and travel).
+- **Share** passes a known secret to nearby NPCs, so information spreads
   and can become an economic good.
 - **[idea]** Sacrifices (offering food for piety), lying about secrets,
   information brokers emerging, deity "moods."
@@ -212,7 +213,7 @@ mate, pray, worship, share (a secret).
 Safety rules for everything in this section (no tools beyond in-game actions,
 validated replies, key handling, spending caps): `docs/SAFETY.md` §5.
 
-- **[partial]** `LLMController` stub and `describe_observation()` in
+- `LLMController` stub and `describe_observation()` in
   `sim/controllers.py`; `sim.overrides[npc_id]` lets any controller drive one NPC.
 - The LLM pawn gets the same senses and actions as everyone else (fair
   comparison with tiny brains), replies with one action as JSON.
@@ -252,15 +253,18 @@ validated replies, key handling, spending caps): `docs/SAFETY.md` §5.
 Infinitely configurable worlds tend to end up samey and are expensive to
 re-derive. So:
 
-- **[built]** Run the world without players until the population stabilizes
+- Run the world without players until the population stabilizes
   (`run_headless.py --until-stable --save snapshots/baseline`).
-- **[built]** Save it as a snapshot; new players boot from that snapshot.
+- Save it as a snapshot; new players boot from that snapshot.
   Snapshots resume deterministically.
-- **[built] Nursery** (`sim/nursery.py`): brains evolve offline under harsh rules
+- **Nursery** (`sim/nursery.py`): brains evolve offline under harsh rules
   (deaths drive selection), then fresh worlds under the gentle play rules start
   from the best of them (`run_headless.py --brains-from`). Pretrained brains
   generalize to new maps, collapse ~28% less, and raise births ~7× (M1 plan,
   slice 4b). The shipped baseline should come from the nursery.
+  Decided (5zorro, 2026-11-02): play-world hunger stays easy (`nutrient_decay` 0.003) and
+  young NPCs can't die in play (pillar 4); harshness, like food scarcity, belongs in the
+  nursery, where evolution's deaths happen.
 - **[idea]** Keep play worlds from drifting: in gentle worlds, generations
   slowly lose the nursery's advantage. Re-seed periodically, mutate less in
   play, or keep mild selection.
@@ -301,7 +305,7 @@ re-derive. So:
   C/C++ memory safety and for game modding (5zorro).
 - **Precision (5zorro, 2026-12-04):** mass in integer units (fixed point) in the native core, so
   rule 1 holds exactly at any width on any machine (measured: float32 with exact transfers still
-  drifts ~5e-5 of all mass per 100,000 ticks, `docs/plan-gpu-backend.md`); float64 for everything
+  drifts ~5e-5 of all mass per 100,000 ticks, plan-gpu-backend (archived at 75554f6; docs/RELATIONSHIPS.md, Archived plans)); float64 for everything
   else, matching the Python oracle; float32 brains only as an optional speed mode, measured first
   (float32 gave the same verdicts in all 6 rows of the M2 re-check). No promise of bit-identical
   results across platforms: with the server running the sim, only one machine's numbers count

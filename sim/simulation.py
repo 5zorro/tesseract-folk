@@ -1,6 +1,6 @@
 """The core tick loop, as array operations over every NPC of many worlds at once.
 
-The tick rules (docs/plan-gpu-backend.md, G1): every NPC senses the world as it
+The tick rules (docs/ARCHITECTURE.md §6, "The tick rules"): every NPC senses the world as it
 was at the start of the tick and decides; then the chosen actions resolve in
 fixed phases (moves; eats and pick-ups; give, mate, share; the rest), then
 everyone's metabolism, then deaths and collapses. Within a phase NPCs go in
