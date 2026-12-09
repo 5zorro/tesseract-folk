@@ -422,8 +422,21 @@ def worker_tasks(sim, npc) -> dict:
     if cfg.sandbox_filler and sandbox.on_shift(sim, npc):
         f = sim.filler.get(int(npc.id))
         wait = 0 if f is None else max(f[sandbox.FILLER_NEXT] - sim.tick, 0)
-        out["filler"] = (wait == 0, wait)
+        out["filler"] = (sandbox.filler_ready(sim, npc), wait)       # the sim's own rule for "ready"
     return out
+
+
+def post_task_counts(sim, k: int, npcs) -> tuple[list[int], list[int]]:
+    """Post k's workers with a countdown open, and with a count-up open, per task station (the map's
+    numbers and the panel's post line both read this)."""
+    counts = ([0] * sandbox.N_STATIONS, [0] * sandbox.N_STATIONS)
+    for n in npcs:
+        if n.post == k:
+            w = worker_tasks(sim, n)
+            for i, kind in enumerate(("countdown", "countup")):
+                if w[kind] is not None:
+                    counts[i][w[kind][0]] += 1
+    return counts
 
 
 def mark_hole(screen, c, r) -> None:
@@ -477,14 +490,8 @@ def draw_work(screen, font, sim, view: Slice, cell: int, npc=None, npcs=()) -> N
         mine = npc is not None and npc.post == k
         own = worker_tasks(sim, npc) if mine else None
         # with nobody of this post clicked: per station, how many of its workers have each kind open
-        counts = [[0] * sandbox.N_STATIONS, [0] * sandbox.N_STATIONS]
-        if not mine and (cfg.sandbox_per_npc or cfg.sandbox_countup):
-            for n in npcs:
-                if n.post == k:
-                    w = worker_tasks(sim, n)
-                    for i, kind in enumerate(("countdown", "countup")):
-                        if w[kind] is not None:
-                            counts[i][w[kind][0]] += 1
+        counts = (post_task_counts(sim, k, npcs) if not mine and (cfg.sandbox_per_npc or cfg.sandbox_countup)
+                  else ([0] * sandbox.N_STATIONS, [0] * sandbox.N_STATIONS))
         for s in range(sandbox.N_STATIONS):
             st = sandbox.station_cell(cfg, post, s)
             if not view.shown(st):
@@ -585,7 +592,7 @@ def panel_lines(sim, rec: Recorder, view: Slice, selected, npcs, states) -> list
             t = sim.tasks[k]
             task = f"; task at station {t[sandbox.STATION]}" if t[sandbox.STATION] >= 0 else "; no task"
         elif cfg.sandbox:             # per-post records are idle in this mode (gotchas.md): count the workers'
-            open_ = sum(worker_tasks(sim, n)["countdown"] is not None for n in npcs if n.post == k)
+            open_ = sum(post_task_counts(sim, k, npcs)[0])
             task = f"; {open_} workers' tasks open"
         lines.append((f"post {k}: shift {when}{task}", dim))
     if cfg.compost_holes:
@@ -673,7 +680,7 @@ def legend_sections(sim) -> list[tuple[str, list]]:
             marks.append((lambda s, r: (mark_station(s, r.center, 5, False), mark_countup(s, r.center, 5)),
                           "count-up open (press on its tick)"))
         if cfg.sandbox_filler:
-            marks.append((at_centre(mark_filler, 6, True), "filler, a press pays"))
+            marks.append((at_centre(mark_filler, 6, True), "filler, a press pays (nobody clicked: shift on)"))
             marks.append((at_centre(mark_filler, 6, False), "filler, waiting"))
     if cfg.compost_holes:
         marks.append((lambda s, r: (s.fill((60, 40, 20), r), mark_hole(s, r.center, 5)), "compost hole"))

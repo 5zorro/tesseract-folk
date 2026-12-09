@@ -139,3 +139,16 @@ def test_a_late_worker_is_walked_round_the_wall(engine):
     off.npcs[0].pos = far_side(off)
     off.run(need + 2)
     assert not off.npcs[0].on_post                 # the straight walk pushes into the wall
+
+
+def test_the_map_cache_is_bounded_and_needs_walls():
+    from sim import world as world_mod
+    world = Simulation(Config(size=12, walls="rooms")).world
+    cells = [c for c in zip(*np.nonzero(~world.wall))][: world_mod.MAX_PATH_MAPS + 5]
+    first = world.path_steps(cells[0]).copy()
+    for c in cells:
+        world.path_steps(c)
+    assert len(world._paths) <= world_mod.MAX_PATH_MAPS
+    assert (world.path_steps(cells[0]) == first).all()          # rebuilt the same after eviction
+    with pytest.raises(ValueError, match="needs walls"):
+        Simulation(Config(size=12)).world.path_steps((1, 1))

@@ -424,3 +424,19 @@ def test_one_task_per_worker_shows_the_clicked_workers_own_tasks(headless):
     for selected in (npcs[0].id, None):                       # drawn with and without a worker clicked
         view.draw(screen, font, sim, rec, view.Slice(2, cfg.size), 20, selected, view.TimeControl(2), False)
     pygame.quit()
+
+
+def test_launcher_case_13_is_the_o5s_test_world(tmp_path):
+    """view-2d.bat's case 13 (the sandbox world plus its EXTRA) must be scripts/o5s_test.py's measured world: the
+    launcher holds a copy of the rules, so this guards it (precompact review 2026-12-08)."""
+    import re
+    import o5s_test
+    bat = (Path(__file__).resolve().parent.parent / "view-2d.bat").read_text(encoding="utf-8")
+    base = re.search(r'set "GYMBASE=([^"]*)"', bat).group(1)
+    extra = re.search(r'if "%GYM%"=="three" set "EXTRA=([^"]*)"', bat).group(1).replace("%GYMBASE%", base)
+    sim, _rec = view.main(["--world", "sandbox", "--pool", str(pool(tmp_path, 2)), "--scale", "0.3",
+                           "--add", extra, "--frames", "1"])
+    rules = o5s_test.world(0.3)
+    measured = clonal_world(rules, 0, 4, load_brain_pool(pool(tmp_path, 2))[0]["brain"]).cfg   # as its races build it
+    for key in rules:
+        assert getattr(sim.cfg, key) == getattr(measured, key), key

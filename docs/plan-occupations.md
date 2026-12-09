@@ -3495,7 +3495,8 @@ Still open:
       "Per-NPC tasks"). Both engines share it through `sim/sandbox.py`: one helper (`_advance`) now runs a post's
       record and an NPC's alike, and `act` and `sense` read the record the NPC works (`task_of`). With the chime,
       an NPC's station is drawn keyed on its id and only it hears it. Per-post records stay idle in this mode, so
-      the viewer and the gym, which read them, show no task there yet (O5s3's script will read `task_of`). Tests:
+      the viewer and the gym, which read them, show no task there yet (O5s3's script will read `task_of`; the
+      viewer reads each worker's own since 2026-12-08, `scripts/view.py` `worker_tasks`). Tests:
       `tests/test_sandbox.py` "Per-NPC tasks" (own task per worker on a shared station, senses, settings, a
       snapshot resumes), `tests/test_engines.py` cases "sandbox per-NPC tasks ... (O5s)" in 2D (with the chime
       buffer and effort) and 4D, the engines compare the per-NPC records. Fingerprints unchanged (six hashes equal

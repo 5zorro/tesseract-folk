@@ -167,10 +167,14 @@ not before (except the sight card, which rung 1 needs now).
     if it is one of the nearest). The outhouse's urgency counts the path's length, not the straight way.
     The brains' direction senses still wrap (card T1-a). Checks: `tests/test_walk.py` (the map against a
     plain search in 2D and 4D, shortest paths with no bumps, a late worker walked past the rooms wall in
-    both engines), the engine-parity cases with walls, and `scripts/fingerprint.py` unchanged. Measured
+    both engines) and the engine-parity cases with walls; `scripts/fingerprint.py` is unchanged, but it runs
+    no walled world, so it guards only that worlds without walls are untouched. Cost (measured by the review
+    of 2026-12-08): a walled 2D world ran about 5% slower with the rule on; a map takes 2.8 ms (2D, size 32).
+    Results: `runs/e1b-walk/aware-x06.json` and `straight-x06.json` (local; commands in its `commands.txt`). Measured
     (rule on vs off, `scripts/t1_walls.py --walls rooms border [--set walk_around_walls=false]`): founders' collapses per 1,000 founder-ticks (`scripts/t1_walls.py`, Z3's hall, x0.6, outhouses on, 8 entries x 5 seeds x 3,000 ticks): rooms 9.46 -> 1.80, border 8.01 -> 1.48, against 0.99 with no walls; blocked moves per 1,000 NPC-ticks rooms 103 -> 20, border 88 -> 12.
     With the rule off, the rooms rows equal WL step 0's row for row; with the rule on but the urgency
-    left straight, they equal the probe's 2.57. So the walk takes rooms 9.46 -> 2.57 and the urgency
+    left straight (a check with no switch in the sim: `runs/e1b-walk/urgency_straight.py`, local, patches
+    `work.urgent` in its own processes), they equal the probe's 2.57. So the walk takes rooms 9.46 -> 2.57 and the urgency
     2.57 -> 1.80: a worker who set off on the straight way's timing overflowed on the way round, and an
     accident's stink and pain cost health (predictions.md, 2026-12-08, card E1-b). What walls still cost
     the brains: 0.81 per 1,000 in rooms, 0.49 on the border. T1c, E1 and WL step 0 were measured with

@@ -37,6 +37,7 @@ def one(task: tuple) -> dict:
     from m3_ladder import ROOT
     from o2_race import clonal_world
     from sim.nursery import load_brain_pool
+    # overrides optional: relay item WL's probe (runs/relay-WL/probe_walk.py, local) calls with the 7-tuple
     pool, k, walls, seed, ticks, scale, founders, *extra = task
     d = o5b_calibrate.parser().parse_args([])   # the measured world's defaults, as the viewer builds it
     d.wage = d.base_wage
@@ -99,8 +100,8 @@ def main(argv=None) -> None:
                     "collapses to compare; measured in a pilot)")
     ap.add_argument("--founders", type=int, default=0, help="0: o5b_calibrate's default")
     ap.add_argument("--jobs", type=int, default=8)
-    ap.add_argument("--walls", nargs="+", default=list(WALLS), metavar="W",
-                    help="the walls arms to run ('' or none for no walls)")
+    ap.add_argument("--walls", nargs="+", default=["none", "border", "rooms"], choices=("none", "border", "rooms"),
+                    help="the walls arms to run")
     ap.add_argument("--set", default="", metavar="K=V,...", help="Config overrides for every world")
     ap.add_argument("--out", required=True)
     ap.add_argument("--report-only", action="store_true")

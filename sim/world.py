@@ -26,6 +26,12 @@ def wrapped_delta(a: Pos, b: Pos, size: int) -> np.ndarray:
 WALL_PATTERNS = ("", "border", "rooms")
 
 
+# World.path_steps keeps at most this many distance maps. A cache bound, not a rule (a map is rebuilt the same
+# when needed again, so results don't depend on it): with Config.post_moves every moved post and outhouse is a
+# new target, and an unbounded cache grew without end (a 4D size-16 map is 256 KiB; precompact review 2026-12-08).
+MAX_PATH_MAPS = 64
+
+
 def wall_mask(cfg: Config) -> np.ndarray | None:
     """Config.walls as a boolean array over the cells (None without walls). A fixed pattern:
     no random draws, so every engine and every world with the same settings gets the same."""
@@ -301,9 +307,14 @@ class World:
     def path_steps(self, target) -> np.ndarray:
         """Steps from every cell to `target` through open cells (wrapping where no wall stops it;
         -1 on walls and where the target can't be reached). Needs walls. Walls don't move, so each
-        target's map is built once and cached (Config.walk_around_walls; sim/work.py walk_action)."""
+        target's map is built once and cached, at most MAX_PATH_MAPS of them (Config.walk_around_walls;
+        sim/work.py walk_action). Measured: 2.8 ms a map in 2D at size 32, 10.5 ms in 4D at size 16."""
+        if self.wall is None:
+            raise ValueError("path_steps needs walls (Config.walls)")
         target = tuple(int(v) for v in target)
         if target not in self._paths:
+            if len(self._paths) >= MAX_PATH_MAPS:
+                self._paths.clear()
             steps = np.full(self.shape, -1, dtype=np.int32)
             steps[target] = 0
             front = np.zeros(self.shape, dtype=bool)
