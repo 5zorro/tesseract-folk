@@ -3916,3 +3916,31 @@ senses 5zorro first proposed are deferred).
     costs nothing in fed either. So D3's rise rode on something else (a linked trait or drift; this
     test doesn't split those). Potty rounds in the zero-food setup (relay item D5) were to run only if
     burying were selected for itself, so they are skipped.
+  - **The potty gym (5zorro's design, 2026-12-09, in chat with card WL-a; not built).** Potty pain
+    and race rounds didn't train burying (D3, D4 above), and the ~97% burial figure above came from
+    `scripts/probe_digger.py`, a hand-built digger script, not a trained brain. The gym selects on
+    the skill directly, in two stages:
+    1. **Dig before pooping:** take brains from a hall of fame (for example Z3's 2D hall,
+       `snapshots/z3-best-2d`, the brains in the rooms and border worlds), each starting ready to
+       poop (bowel nearly full), and race them in pairs: who digs a hole before it poops. Keep the
+       best.
+    2. **Dig, then poop in it:** the kept brains with a little mutation, raced again: who both digs
+       first and poops in the hole. Repeat until burying is near the hand-built digger's level, then
+       return the brains to the race loop.
+    - **Rule 6, a change of approach (5zorro's call):** item D made poop a consequence (potty pain),
+      not a reward; this gym selects on burying itself, as a skill gym (like the hunter gym,
+      `docs/plan-hunting.md` HU4).
+    - **What the code means for it (read 2026-12-09):** `compost_holes` adds the `dig` output and
+      no senses (`sim/config.py`), so a brain can't feel that it stands on a hole: "dig, then poop"
+      has to be carried by the bowel sense and memory alone. A "hole here" sense would make stage 2
+      learnable in one step (rule 6 allows senses); adding it is 5zorro's call. Digs are refused
+      within a post's area and where a hole is already open, so the gym has no posts. Accidents
+      (bowel overflows) can't be buried and were more than half of all poops in D4 (~509 accidents
+      against ~369 poop actions a race): the gym's ticks must end before a full bowel overflows, or
+      count accidents as failures.
+    - **Measure:** buried share of poops (hole poops / all poops, accidents included) per brain,
+      against the start hall (floor) and the hand-built digger (best case); prediction before each
+      stage.
+    - **Why now:** card WL-a measured that half of NPC time in the border world is spent at the
+      wall, with stink there twice the no-walls level and 88% of deaths from stink. If WL-a's first
+      probe shows the stink is the wall-sitters' own poop, this gym is the fix it points to.
