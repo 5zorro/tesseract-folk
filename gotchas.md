@@ -143,7 +143,8 @@ Traps that already bit us, by area. Add to this when something surprises you.
   snapshot saved mid-day holds dead owners' open count-ups with targets in the past. The loader refused them
   ("count-up records have a target outside their window"), which crashed relay item TL's race loop after its
   nurseries trained. Fixed: the loader's past-target check applies only to living owners (`sandbox.check_owners`,
-  after the NPCs load); the far-target guard (F2) still covers every record. Status: fixed. Guarded by:
+  after the NPCs load); a dead owner's record must still have an issued id and a target no older than the
+  day's start, and the far-target guard (F2) covers every record. Status: fixed. Guarded by:
   `tests/test_sandbox.py` (`test_a_dead_owners_past_countup_survives_...`, fails on the old code). Found in:
   `predictions.md`, 2026-12-10, "item TL".
 - **Every eat action but eat_pack eats the pack when the ground is bare (found 2026-12-06).** `eat`, `eat_need`

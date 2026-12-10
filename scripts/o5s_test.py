@@ -33,9 +33,17 @@ Measured per world (the plan's step 3 list), summed over workers:
 - on each count-up's target tick, what its owner did (`target_*`: walked by the engine, away, pressed, other).
 A measure the script can't pass is a broken stick, fixed before any training (the plan).
 
+Other worlds (relay item TL, docs/plan-occupations.md "O5s step 4"): --extra-set adds rules after WORLD_SET (a
+later key wins), --dims and --wage change the world as the race loop's flags do, --arms runs one arm alone. The TL
+world is WORLD_SET plus item LW's loiter rules (the --extra-set below); there the script's best case is lower (0.60 of
+countdowns: 4-tick countdowns clash with the count-up). The header line still says "O5s step 3": it names the test.
+
     python scripts/o5s_test.py --smoke
     python scripts/o5s_test.py --jobs 14 --csv runs/relay-O5s/test-2d.json
     python scripts/o5s_test.py --report-only --csv runs/relay-O5s/test-2d.json
+    python scripts/o5s_test.py --pool snapshots/lw-c6-best-2d --jobs 14 --csv runs/relay-TL/floor-2d.json \\
+        --extra-set "sandbox_task_ticks=4,walk_to_shift=false,sandbox_margin=1,post_moves=true,post_far_pain=0.02,post_far_distance=8"
+    python scripts/o5s_test.py --dims 4 --wage 4 --scale 1.0 --pool snapshots/z5-best-4d --extra-set "<as above>"
 """
 from __future__ import annotations
 

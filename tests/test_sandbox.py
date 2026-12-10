@@ -765,12 +765,21 @@ def test_a_dead_owners_past_countup_survives_a_snapshot_but_a_living_owners_does
     A living post holder's past target is still refused (the rules never make one)."""
     sim = Simulation(Config(**{**BASE, "initial_npcs": 6, "min_population": 4, "seed": 9, "sandbox_per_npc": True,
                                "sandbox_countup": True}))
-    sim.run(30)
-    assert sim.tick % sim.cfg.day_length                       # mid-day: the drop hasn't run
-    sim.countup[10_000] = [1, sim.tick - 7, 0, 3]               # a dead owner's open record, target 7 ticks past
+    sim.run(50)
+    assert sim.tick > sim.cfg.day_length and sim.tick % sim.cfg.day_length   # mid-day 2: today's drop ran
+    dead = sim.next_id                                          # an issued id no living NPC holds: a dead owner
+    sim.next_id += 1
+    sim.countup[dead] = [1, sim.tick - 7, 0, 3]                 # its open record, target 7 ticks past
     save_snapshot(sim, tmp_path / "dead")
     back = load_snapshot(tmp_path / "dead")
     assert back.countup == sim.countup
+    for name, key, record in (("unissued", sim.next_id, [1, sim.tick - 7, 0, 3]),     # an id never issued
+                              ("yesterday", dead, [1, 0, 0, 3])):                    # older than today's drop
+        sim.countup[key] = record
+        save_snapshot(sim, tmp_path / name)
+        with pytest.raises(ValueError, match="window"):
+            load_snapshot(tmp_path / name)
+        sim.countup.pop(key) if key != dead else sim.countup.__setitem__(dead, [1, sim.tick - 7, 0, 3])
     holder = next(n for n in sim.npcs if n.alive and n.post >= 0)
     sim.countup[int(holder.id)] = [1, sim.tick - 1, 0, 3]
     save_snapshot(sim, tmp_path / "living")

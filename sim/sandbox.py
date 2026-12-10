@@ -491,16 +491,27 @@ def to_state(sim) -> dict:
     return out
 
 
+COUNTUP_WINDOW_ERROR = "sandbox count-up records have a target outside their window"
+
+
 def check_owners(sim) -> None:
-    """After a snapshot's NPCs are loaded: a living post holder's open count-up has its target now or ahead
-    (the rules expire it the tick after its target; only a dead owner's record may lie in the past)."""
-    for npc in sim.npcs:
-        c = sim.countup.get(int(npc.id))
-        if npc.alive and npc.post >= 0 and c is not None and c[STATION] >= 0 and c[TARGET] < sim.tick:
-            raise ValueError("sandbox count-up records have a target outside their window")
+    """The second half of from_state's count-up check, once a snapshot's NPCs and next_id are loaded (a loader
+    must call both). A living post holder's open count-up has its target now or ahead (the rules expire it the
+    tick after its target). Any other open record is a dead owner's: its id was issued (< next_id), and its
+    target is no older than today's start, since the daily drop at the start of the day removed every owner dead
+    by then, and a record open after its last advance has a target at or after that tick."""
+    holders = {int(n.id) for n in sim.npcs if n.alive and n.post >= 0}
+    day_start = sim.tick - sim.tick % sim.cfg.day_length
+    for k, c in sim.countup.items():
+        if c[STATION] < 0:
+            continue
+        if c[TARGET] < sim.tick if k in holders else (k >= sim.next_id or c[TARGET] < day_start):
+            raise ValueError(COUNTUP_WINDOW_ERROR)
 
 
 def from_state(sim, state: dict | None) -> None:
+    """Restore the sandbox records from a snapshot's state, refusing any the rules can't make; the count-up's
+    check ends in check_owners, which the loader calls once the NPCs are loaded."""
     sim.tasks = fresh_tasks(sim.cfg.n_posts)
     sim.sandbox_done = {}
     sim.chime_heard = {}
@@ -538,7 +549,7 @@ def from_state(sim, state: dict | None) -> None:
     # so a snapshot saved mid-day holds it (relay item TL, 2026-12-10: the race loop's nurseries). Whether a
     # past target belongs to a living owner is checked once the NPCs are loaded (check_owners).
     if any(c[STATION] >= 0 and c[TARGET] > sim.tick + sim.cfg.sandbox_countup_ticks for c in countup.values()):
-        raise ValueError("sandbox count-up records have a target outside their window")
+        raise ValueError(COUNTUP_WINDOW_ERROR)
     if any(r[FILLER_NEXT] > sim.tick + sim.cfg.sandbox_filler_ticks for r in filler.values()):
         raise ValueError("sandbox filler records wait longer than sandbox_filler_ticks")
     if filler and not sim.cfg.sandbox_filler:
