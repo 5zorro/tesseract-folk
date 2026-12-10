@@ -54,18 +54,22 @@ def race_rules(dims: int, scale: float) -> dict:
 class Extra:
     """Per world, beside race_brains' counts: refused digs (a refused dig does nothing, so it idles: hunger
     runs idle_hunger_multiplier faster after idle_grace_ticks) and NPC-ticks (every NPC, to put world
-    totals on a per-NPC-tick footing: arms that breed differently fill their worlds differently)."""
+    totals on a per-NPC-tick footing: arms that breed differently fill their worlds differently) and body mass
+summed over NPC-ticks (mass reaches the bowel at metabolism_rate x body a tick, so smaller bodies poop less often)."""
 
     def __init__(self, sim):
-        self.sim, self.npc_ticks = sim, 0
+        self.sim, self.npc_ticks, self.body_ticks = sim, 0, 0.0
 
     def after_tick(self) -> None:
-        self.npc_ticks += int(self.sim.pop.live(self.sim.index).size)
+        live = self.sim.pop.live(self.sim.index)
+        self.npc_ticks += int(live.size)
+        self.body_ticks += float(self.sim.pop.body[live].sum())
 
     def result(self) -> dict:
         st = self.sim.stats
-        return {"npc_ticks": self.npc_ticks,
-                "holes_refused": sum(h.get("holes_refused", 0) for h in st.history) + st.window.get("holes_refused", 0)}
+        return {"npc_ticks": self.npc_ticks, "body_ticks": self.body_ticks,
+                **{k: sum(h.get(k, 0) for h in st.history) + st.window.get(k, 0)
+                   for k in ("holes_refused", "work_outhouse_poops")}}
 
 
 def play(task: tuple) -> list[dict]:
@@ -101,7 +105,14 @@ def per_entry(rows: list[dict]) -> list[dict]:
                     "events_k": per_k(rs, lambda r: r["poops"] + r["accidents"]),
                     "refused_k": per_k(rs, lambda r: r["holes_refused"]),
                     "potty_k": per_k(rs, lambda r: r["collapse_potty"]),
-                    "hunger_k": per_k(rs, lambda r: r["collapse_nutrient_starve"] + r["collapse_body_starve"])})
+                    "hunger_k": per_k(rs, lambda r: r["collapse_nutrient_starve"] + r["collapse_body_starve"]),
+                    # a worker walked to its post's outhouse when urgent empties its bowel there (sim/work.py
+                    # toilet_visit), not counted in poops or accidents
+                    "outhouse_k": (per_k(rs, lambda r: r["work_outhouse_poops"])
+                                   if all("work_outhouse_poops" in r for r in rs) else float("nan")),
+                    # mean body mass per NPC-tick; nan in rows saved before body_ticks was counted
+                    "body": (sum(r["body_ticks"] for r in rs) / sum(r["npc_ticks"] for r in rs)
+                             if all("body_ticks" in r for r in rs) else float("nan"))})
     return out
 
 
@@ -122,7 +133,8 @@ def report(saved: dict) -> None:
               f"{m('digs'):>7.3f} {m('accident'):>6.3f} {m('collapses'):>9.3f} {se:>6.3f} {m('fed'):>6.3f} "
               f"{m('potty'):>6.1f} {m('stink'):>6.1f} {m('hunger'):>6.1f}")
         print(f"      per 1,000 NPC-ticks: poop events {m('events_k'):.1f}, refused digs {m('refused_k'):.1f}, "
-              f"potty collapses {m('potty_k'):.2f}, hunger collapses {m('hunger_k'):.2f}")
+              f"potty collapses {m('potty_k'):.2f}, hunger collapses {m('hunger_k'):.2f}, "
+              f"mean body mass {m('body'):.3f}, outhouse poops {m('outhouse_k'):.1f}")
     for arm in ("gym", "all"):
         sub = [e for e in es if arm == "all" or e["arm"] == arm]
         b = [e["buried"] for e in sub]
