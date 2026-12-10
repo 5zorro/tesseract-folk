@@ -107,6 +107,26 @@ class Brain:
             raise ValueError(f"can't widen a brain of {self.n_in} inputs to {n_in}")
         return self.insert_inputs([self.n_in] * extra)
 
+    def grow_hidden(self, n_hidden: int, rng: np.random.Generator) -> "Brain":
+        """The same brain with hidden units appended up to n_hidden: small random incoming
+        weights (Brain.random's scale), zero biases and zero outgoing weights, so the outputs
+        are exactly as before until mutation gives the new units a say (Net2Net's idea, Chen
+        et al. 2016; plan-brain-size BS1). A worker net (the forager's shape) grows too; a
+        memory net keeps its own width (`memory_net_hidden`). A linear brain (no hidden
+        layer) can't grow without changing what it does, nor can a brain shrink: both raise."""
+        extra = n_hidden - self.n_hidden
+        if extra < 0:
+            raise ValueError(f"can't shrink a brain of {self.n_hidden} hidden units to {n_hidden}")
+        if extra and not self.n_hidden:
+            raise ValueError("can't grow a hidden layer on a linear brain (it reads its inputs directly)")
+        worker = self.worker.grow_hidden(n_hidden, rng) if self.worker else None
+        if not extra:
+            return Brain(self.w1.copy(), self.b1.copy(), self.w2.copy(), self.b2.copy(), self.memory, worker)
+        new = rng.normal(0.0, 1.0 / np.sqrt(self.n_in), (extra, self.n_in)).astype(self.w1.dtype)
+        return Brain(np.concatenate([self.w1, new]), np.concatenate([self.b1, np.zeros(extra, self.b1.dtype)]),
+                     np.concatenate([self.w2, np.zeros((self.n_out, extra), self.w2.dtype)], axis=1),
+                     self.b2.copy(), self.memory, worker)
+
     def insert_inputs(self, at: list[int]) -> "Brain":
         """The same brain with zero-weight inputs inserted before the old input
         indices `at` (numpy.insert's rule; repeat an index to insert several

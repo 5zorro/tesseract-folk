@@ -86,7 +86,7 @@ tick is measured too (a wider net is slower; 5zorro prefers measuring the leaner
 
 | Step | State |
 |---|---|
-| BS1 | queued (relay item BS) |
+| BS1 | done (leg-20261210-010338): `Brain.grow_hidden`, called in `nursery.seed_brains` and `o2_race.fit`, keyed draw `keyed.GROW_HIDDEN`; `tests/test_grow_hidden.py`; full suite and fingerprints unchanged |
 | BS2 | queued (relay item BS) |
 | BS3 | not started (only if BS2 shows a difference) |
 | BS4 | not started |

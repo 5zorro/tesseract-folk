@@ -136,6 +136,10 @@ def seed_brains(sim, pool: list[dict]) -> None:
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]
+    # A narrower brain (plan-brain-size BS1: the width race starts every width from the same hall) gains
+    # silent hidden units, keyed by its pool index; a wider one fails the check below.
+    pool = [{**e, "brain": e["brain"].grow_hidden(sim.cfg.hidden_units, sim.keys.stream(0, i, keyed.GROW_HIDDEN))}
+            if 0 < e["brain"].n_hidden < sim.cfg.hidden_units else e for i, e in enumerate(pool)]
     if sim.cfg.memory_slots:
         pool = [{**e, "brain": e["brain"].with_memory(
                     random_memory_net(sim.cfg, sim.n_inputs, sim.keys.stream(0, i, keyed.MEMORY_NET)))}

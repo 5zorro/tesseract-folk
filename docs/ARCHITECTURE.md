@@ -85,7 +85,7 @@ sense a wall except by `moved` = 0 after a bump.
 
 | System | Built | Default | Settings | Module | Tests | Plan or evidence |
 |---|---|---|---|---|---|---|
-| The forager net: one hidden layer, 2 recurrent memory units, JSON weights | yes | 16 hidden | `hidden_units`, `memory_units`, `action_temperature` | `sim/brain.py` | `test_brain.py` | DESIGN §3; plan-brain-size (a test of 16, not started) |
+| The forager net: one hidden layer, 2 recurrent memory units, JSON weights | yes | 16 hidden | `hidden_units`, `memory_units`, `action_temperature` | `sim/brain.py` (a narrower pool brain gains silent hidden units, `Brain.grow_hidden`, in `nursery.seed_brains` and `o2_race.fit`) | `test_brain.py`, `test_grow_hidden.py` | DESIGN §3; plan-brain-size (the test of 16: BS1 built) |
 | Senses (the input vector; its layout by group) | yes | | sense switches below | both engines; `Simulation.sense_layout`, `sense_at` | `test_senses.py` | viewer hover (relay item V2) |
 | Craving sense, mating sense with pheromone | yes | off | `craving_sense`, `mate_sense`, `pheromone_*` | both engines | `test_senses.py` | plan-m2 R8, R9 |
 | Actions (outputs) and switching optional ones off | yes | | `actions_off`, `extra_stay_actions`, `new_output_bias` | `sim/npc.py` (`build_actions`) | `test_eat_actions.py` | plan-m2 R7 "Outputs vs training time" |
