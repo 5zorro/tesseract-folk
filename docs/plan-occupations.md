@@ -96,6 +96,13 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
   luck on 4 scenarios (`runs/relay-TL/sb_check.py`, local, on the gym's JSON). A 16-scenario rerun of stage 2 checks
   that (its state: the Status table). Untested: whether the frozen
   move rows cap the countdown (card TL-i option c). Numbers and slow thinking: `predictions.md` "item TL step TL3".
+- **TL3b checks (2026-12-10, leg-20261210-150340; `task_gym.py` fixed by the fresh review's findings, and `--parts
+  moves`):** stage 2 alone at 16 scenarios climbs ~0.003 a generation in both dimensions (2D 0.116 -> 0.148 over 16
+  generations, slowing to 0.0012 near 0.15; 4D 0.078 -> 0.098 in 8, where 4 scenarios had gone flat), with the
+  train vs held-out Spearman ~0.5; with the move rows mutable too, 2D stayed flat (0.119). Race check in the TL world:
+  `snapshots/tl-gym-2d-s2x16b` 0.163 of countdowns (collapses 6.9 per 1,000), `snapshots/tl-gym-4d-s2x16` 0.063
+  (11.7). These two are TL3c's start pools. Gym runs from here use 16 scenarios. The count-up and the filler are
+  still untrained (stages 3-4 not rerun at 16).
 
 ### Owners loiter, everyone else is pushed out (queued: relay item LW; card LW-a decided 2026-12-09)
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;
@@ -188,7 +195,7 @@ skill-gym exception, above).
 | O4 switch events and controller assignment | not started |
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
-| O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3a (the task gym) built, TL3b (its runs and race checks) done 2026-12-10 (results above); a 16-scenario rerun of 2D's stage 2 decides TL3c's start pools |
+| O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3a (the task gym) built, TL3b (its runs and race checks) done 2026-12-10, its 16-scenario checks done the same day (results above: TL3c starts from `tl-gym-2d-s2x16b` and `tl-gym-4d-s2x16`); TL3c waiting on 5zorro (card TL-c: its runs take item TL past the relay's 4 hours) |
 | O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; the owners-loiter rule queued (relay item LW) |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
 | The potty gym and its "hole here" sense | done for the forager (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 done 2026-12-10 (race-loop rounds from `snapshots/pg-clean-{2d,4d}`, pools `snapshots/pg-clean-loop-{2d,4d}`; burying kept but slipping, RELATIONSHIPS). Each later net goes through the gym when it is built |
