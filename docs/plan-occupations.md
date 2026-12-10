@@ -56,7 +56,17 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
   brains as a share of the script's, not against step 3's 0.95.
 - **Transition points (marked by leg-20261210-090343):** TL1 the floors (start pools in the TL world, 2D and 4D), the
   Price check and the 4D hunger calibration recorded; TL2 the 2D loop done and measured (task scores, LW's off-shift
-  measures); TL3 the 4D loop done and measured; TL4 the 3D check, the results in RELATIONSHIPS and a view-2d.bat case.
+  measures); TL3 the 4D task gym, then the 4D loop from its group, done and measured; TL4 the 3D check, the
+  results in RELATIONSHIPS and a view-2d.bat case.
+- **TL1 (2026-12-10):** in the TL world LW's 2D hall does 0.017 of countdowns (the script 0.60) and starves (11.8
+  collapses per 1,000 at x0.3), but tasks done link to the race score across its 20 distinct brains (vs fed +0.67,
+  vs collapses -0.51), so the 2D loop runs as planned. Z5's 4D hall does no task at all (the script 0.57) and no
+  hunger from x0.3 to x1.0 is easy for it (collapses 8-23 per 1,000; far pain at x0.3, starving above): no link to
+  read, so 4D gets a countdown gym first (rule R2's default). The AI-LLM's design, vetoable: `scripts/pg_gym.py`'s
+  shape (only the sandbox output's row and bias and the task senses' columns mutate, so foraging stays as bred),
+  scored on countdowns done per shift tick with refused presses priced as the world prices them (effort's hunger),
+  the easiest version first (20-tick countdowns, no count-up, no post moves), then 4 ticks and the loiter rules on.
+  Numbers and predictions: `predictions.md` "item TL" (private).
 
 ### Owners loiter, everyone else is pushed out (queued: relay item LW; card LW-a decided 2026-12-09)
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;
@@ -149,7 +159,7 @@ skill-gym exception, above).
 | O4 switch events and controller assignment | not started |
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
-| O5s step 4 training rounds | queued (relay item TL; card O5s-a decided 2026-12-09) |
+| O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1 done 2026-12-10; TL2 (the 2D loop) running; TL3 starts with the 4D countdown gym |
 | O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; the owners-loiter rule queued (relay item LW) |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
 | The potty gym and its "hole here" sense | done for the forager (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 done 2026-12-10 (race-loop rounds from `snapshots/pg-clean-{2d,4d}`, pools `snapshots/pg-clean-loop-{2d,4d}`; burying kept but slipping, RELATIONSHIPS). Each later net goes through the gym when it is built |
