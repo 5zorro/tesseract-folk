@@ -49,6 +49,14 @@ spent) and O5s's task scores; the urgency measure as card O5s-a planned. 4D (rul
 exists, so the 4D arm starts from Z5's 4D hall (`snapshots/z5-best-4d`) and meets the loiter rules
 untrained. If a task kind stays unlearned, one gym per task kind follows (5zorro's idea above). Not
 built: 5zorro's "radius around the sandbox that is still 'on shift'".
+- **The TL world:** `scripts/o5s_test.py`'s WORLD_SET plus LW6's loiter rules, `--extra-set
+  "sandbox_task_ticks=4,walk_to_shift=false,sandbox_margin=1,post_moves=true,post_far_pain=0.02,post_far_distance=8"`
+  (the commands: `runs/relay-TL/commands.txt`). Its 4-tick countdowns clash with the count-up, so the hand-built
+  script's best case there is 0.60 of countdowns and 0.74 of count-ups (0.94 with 20-tick countdowns): judge trained
+  brains as a share of the script's, not against step 3's 0.95.
+- **Transition points (marked by leg-20261210-090343):** TL1 the floors (start pools in the TL world, 2D and 4D), the
+  Price check and the 4D hunger calibration recorded; TL2 the 2D loop done and measured (task scores, LW's off-shift
+  measures); TL3 the 4D loop done and measured; TL4 the 3D check, the results in RELATIONSHIPS and a view-2d.bat case.
 
 ### Owners loiter, everyone else is pushed out (queued: relay item LW; card LW-a decided 2026-12-09)
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;

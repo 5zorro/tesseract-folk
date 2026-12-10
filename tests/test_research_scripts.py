@@ -716,3 +716,16 @@ def test_hu2_ladder_tiny_run(tmp_path):
         assert {"starving", "fed", "collapses", "strikes", "refused_share", "kills", "kills_A", "kills_B",
                 "pop_mean"} <= set(r)
         assert r["npc_ticks"] > 0 and r["collapses"] >= 0 and r["kills"] == pytest.approx(r["kills_A"] + r["kills_B"])
+
+
+def test_o5s_test_world_takes_extra_rules_dims_and_wage():
+    """Relay item TL: o5s_test measures the three task kinds in other worlds (the loiter rules, 4D, another wage);
+    the extra rules come after WORLD_SET, so they win where both name a key."""
+    import scripts.o5s_test as o5s_test
+    base = o5s_test.world(0.3)
+    assert base["sandbox_countup"] and not base.get("post_moves")
+    tl = o5s_test.world(0.3, 4, 4.0, "post_moves=true,sandbox_task_ticks=4,sandbox_effort=0.25")
+    assert tl["dims"] == 4 and tl["post_moves"] and tl["sandbox_task_ticks"] == 4
+    assert tl["sandbox_effort"] == 0.25                    # a later key wins over WORLD_SET's 0.5
+    assert tl["sandbox_per_npc"] and tl["sandbox_filler"] and tl["sandbox_countup"]
+    assert o5s_test.world_set("") == o5s_test.WORLD_SET

@@ -245,9 +245,14 @@ class Measure:
         return out
 
 
-def world(scale: float) -> dict:
-    ns = argparse.Namespace(food=0.0, posts=2, wage=1.0, meal_breaks=5, set=WORLD_SET)
-    return z_calibrate.world(2, ns, scale)
+def world_set(extra: str) -> str:
+    """WORLD_SET with --extra-set's rules after it (a later key wins: `parse_overrides` reads left to right)."""
+    return f"{WORLD_SET},{extra}" if extra else WORLD_SET
+
+
+def world(scale: float, dims: int = 2, wage: float = 1.0, extra: str = "") -> dict:
+    ns = argparse.Namespace(food=0.0, posts=2, wage=wage, meal_breaks=5, set=world_set(extra))
+    return z_calibrate.world(dims, ns, scale)
 
 
 def play(task: tuple) -> list[dict]:
@@ -298,7 +303,9 @@ def summary(rows: list[dict]) -> dict:
 
 def report(saved: dict) -> None:
     s = saved["summary"]
-    print(f"O5s step 3, hunger x{saved['settings']['scale']}, {saved['settings']['pool']}")
+    st = saved["settings"]
+    print(f"O5s step 3, {st.get('dims', 2)}D, hunger x{st['scale']}, wage {st.get('wage', 1.0)}, {st['pool']}"
+          + (f", extra: {st['extra_set']}" if st.get("extra_set") else ""))
     names = ("countdown_done_share", "countup_on_target_share", "countup_spoiled_share", "urgent_first_share",
              "both_open_done", "pairs_both_done_share", "idle_on_filler_share",
              "filler_paid_per_world", "refused_per_world", "collapses_per_1000", "worlds")
@@ -316,6 +323,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--ticks", type=int, default=1200)
     p.add_argument("--founders", type=int, default=30)
     p.add_argument("--brains", type=int, default=0, help="first N brains of the pool (0: all)")
+    p.add_argument("--dims", type=int, default=2)
+    p.add_argument("--wage", type=float, default=1.0, help="the posts' wage (the loop's --wage)")
+    p.add_argument("--extra-set", default="",
+                   help="rules added after WORLD_SET, e.g. item LW's loiter rules (relay item TL)")
+    p.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--csv", default="", help="JSON file for the rows and the summary")
     p.add_argument("--smoke", action="store_true", help="2 brains, 2 scenarios, 300 ticks")
@@ -330,14 +342,14 @@ def main() -> None:
         return
     if a.smoke:
         a.brains, a.scenarios, a.ticks = 2, 2, 300
-    rules = world(a.scale)
+    rules = world(a.scale, a.dims, a.wage, a.extra_set)
     n = len(load_brain_pool(ROOT / a.pool))
     ks = range(min(a.brains, n) if a.brains else n)
     seeds = scenario_seeds(0, a.scenarios)
-    tasks = [(a.pool, k, rules, seeds, a.ticks, a.founders, arm) for arm in ARMS for k in ks]
+    tasks = [(a.pool, k, rules, seeds, a.ticks, a.founders, arm) for arm in a.arms for k in ks]
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         rows = [r for rs in ex.map(play, tasks) for r in rs]
-    saved = {"settings": {**vars(a), "world_set": WORLD_SET},
+    saved = {"settings": {**vars(a), "world_set": world_set(a.extra_set)},
              "summary": summary(rows), "rows": rows}
     if a.csv:
         Path(a.csv).parent.mkdir(parents=True, exist_ok=True)
