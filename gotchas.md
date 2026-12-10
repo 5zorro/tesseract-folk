@@ -93,6 +93,14 @@ Traps that already bit us, by area. Add to this when something surprises you.
   (refused digs per NPC-tick) beside the skill. Status: guarded in the potty gym (`scripts/pg_gym.py` stage 3
   counts refused digs; `scripts/pg_race_check.py` prints them per 1,000 NPC-ticks). Found in: `predictions.md`,
   2026-12-09, "item PG", CC1.
+- **`poops` + `accidents` aren't every bowel emptying in worlds with posts (found 2026-12-10).** A worker
+  whose bowel is urgent is walked to its post's outhouse and empties it there (`sim/work.py: toilet_visit`),
+  counted only as `work_outhouse_poops`. Brains that rarely poop by choice lean on it: the clean potty brains'
+  poop events looked a fifth of their hall's in 4D, but 82% of their emptyings were outhouse walks. Check the
+  mass budget (metabolism_rate x body per NPC-tick, over emptyings, must stay under `bowel_capacity`) before
+  reading a poop-event count. Status: guarded in `scripts/pg_race_check.py` (prints outhouse poops per 1,000
+  NPC-ticks); `o2_race_loop.py`'s race rows still leave them out. Found in: `predictions.md`, 2026-12-10,
+  "item PG step PG4", BM4 and OH4.
 - **A brain's chosen action isn't the action taken (found 2026-12-06).** `Batch.decide_all` returns what
   the brains picked; `Batch.queued` then runs the reaction queue and, with posts, the fallback walk that
   overrides choices (`sim/simulation.py`, the tick's `self.queued(order, self.decide_all(order))`). A
