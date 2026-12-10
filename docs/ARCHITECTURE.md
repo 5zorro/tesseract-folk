@@ -92,8 +92,22 @@ sense a wall except by `moved` = 0 after a bump.
 | Memory slots and the memory net | yes | off | `memory_slots`, `memory_net_hidden`, `memory_tau`, `memory_write_start` | `sim/npc.py`, `sim/brain.py` | `test_memory_slots.py` | plan-memory-reaction MR2 |
 | Worker net (a second net, switched in by the shift); frozen forager | yes | off | `worker_net`, `worker_lead_ticks`, `freeze_forager` | `sim/brain.py`, `sim/work.py` (`worker_in_charge`) | `test_worker_net.py` | plan-occupations O3 |
 | Controllers (a script or an outside model drives one NPC) | partial: scripted, sense-only and still controllers built; the AI-model pawn is a stub | none | | `sim/controllers.py` | `test_still_controller.py`, `test_simulation.py`, `test_senses.py` | DESIGN §8; ROADMAP M8 |
-| A manager net choosing among subnets | **no** | | | | | Shelf O3c-m (open) |
-| A "hole here" sense, a wall sense | **no** | | | | | plan-occupations "The potty gym" (hole sense decided 2026-12-09); openitems "A wall sense" |
+| A manager net choosing among subnets | **no** | | | | | Shelf O3c-m (open); 5zorro 2026-11-29: only after several warm subnets exist, each frozen from its hall |
+| A "hole here" sense, a wall sense | **no** | | | | | plan-occupations "The potty gym" (hole sense decided 2026-12-09); openitems "A wall sense" (relay item WS) |
+| Sight | **no** | | | | | Shelf SC1-a; walls block it (plan-sidescroller rung 1) |
+
+**Planned subnets and their gyms (decided by 5zorro, not built; added 2026-12-09).** Each subnet is
+its own net, trained in its own gym or world from its own hall, then frozen for the manager net
+(openitems "5zorro's subnet designs"). The worker net (above) is the only one built.
+
+| Subnet or gym | Built | Its gym or training | Plan or evidence |
+|---|---|---|---|
+| Hunter net | **no** (creatures and melee are built: layer 4) | random brains, stationary prey everywhere, thinned step by step, then a nursery | plan-hunting HU4; relay item HU4 |
+| Potty training for every net | **no** | the potty gym: brains ready to poop race to dig first, then to poop in the hole; needs the "hole here" sense. 5zorro 2026-12-09: every net is potty-trained through it | plan-occupations "The potty gym"; relay item PG |
+| Piety (prayer to secret) | **no** | a prayer-to-secret gym, tested on foragers until it works before other nets (5zorro 2026-12-09) | openitems "The prayer gym"; relay item PR |
+| Trading (barter) net | **no** | not designed | openitems subnet list item 4; ROADMAP M4 |
+| Resting net | **no** | not designed (rest areas, night hunger, sandboxing at a rest spot) | openitems subnet list item 5 |
+| Organizer (imitation) net: changes a subnet's working weights within a life, toward another net's while that net sandboxes a story, preaching or other deep communication; only the "bones" are inherited | **no** | not designed | openitems "Memory and the organizer net" |
 
 ## 4. World-rule modules
 
@@ -115,7 +129,9 @@ All are off by default and in both engines unless the row says otherwise.
 | Ranged attacks, fighting megafauna, chasing predators (hunting levels 2-3) | **no** | | | | plan-hunting HU3, HU5; "Levels 2 and 3" |
 | Deity: shrines, prayer, piety, secrets (food caches from the soil that go stale) | yes | **on** (2 shrines, a secret every 50 ticks) | `n_shrines`, `secret_*`, `max_secrets`, `worship_piety_gain`, `piety_threshold`, `prayer_*` | `sim/deity.py` | `test_causes.py`, `test_engines.py` | DESIGN §7; ROADMAP M5 |
 | Smiting | yes | **off** (5zorro, 2026-11-02: until NPCs survive hunger) | `smiting`, `smite_*` | `sim/deity.py` | `test_causes.py` | ROADMAP M5 |
-| Trade, gossip, barks, signals | **no** | | | | ROADMAP M4, M5, M7 |
+| Trade, gossip, barks, signals | **no** | | | | ROADMAP M4, M5, M7; barks need the two ledgers below first (5zorro 2026-12-09: barks "have no content to pull from" without them) |
+| World ledger: what happened at a place, kept in permanence layers (for example stone, clay, sand); a later hard layer preserves the softer ones under it, a kind of archaeology. Records such as "x people died here", "plenty of food here"; an absence tells that storms wipe records there | **no** | | | | openitems "The two ledgers" (5zorro 2026-12-09) |
+| Body ledger: an NPC's scars, for example radial damage to x by creature y, radial damage to all from eating poison | **no** | | | | openitems "The two ledgers"; Shelf O3c-m |
 
 ## 5. Selection
 
