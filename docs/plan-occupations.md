@@ -90,6 +90,18 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
   post from tick 1, and breeding is out of reach. Starts: 2D `snapshots/tl-best-2d` (TL2's pool), 4D
   `snapshots/z5-best-4d`. The TL world's rules moved to `scripts/tl_world.py`, their one home (o5s_test.py imports
   them).
+- **TL3b (2026-12-10, leg-20261210-130341):** the gym from each start pool (40 brains, keep 10, 4 + 4 scenarios x 600
+  ticks, up to 8 generations a stage). Held-out medians of the kept group, countdowns done / opened: **2D**
+  (`snapshots/tl-gym-2d`) stage 1 0.148 -> 0.211, then flat ~0.12 through stages 2-4 (count-up 0.003, filler ~0); **4D**
+  (`snapshots/tl-gym-4d`) stage 1 stayed 0 (ended early: the stop rule never sees a new best while the median is 0, an
+  open item), then from stage 2 on 0 -> 0.088, still rising (count-up 0.007). Race check in the TL world (`o5s_test.py`;
+  2D x0.3, 4D x1.0 wage 4): countdowns 2D 0.124 (TL2's pool 0.069; 21% of the script's 0.60), 4D 0.057 (hall 0; 10% of
+  0.57); count-ups on target 0.004 / 0.007; founders' collapses 2D 7.5 per 1,000 (11.8), 4D 9.7 (14.2); refused presses a
+  world 4,157 / 9,191 (spam is cheap at the world's price). Why 2D stalled: in its TL stages a kept brain's training
+  score didn't predict its held-out score (median Spearman 0.10, -0.31, 0.04; 4D 0.50, 0.33, 0.30), so selection picked
+  luck on 4 scenarios. Check running at the leg's end: stage 2 alone from `snapshots/tl-gym-2d` with 16 scenarios
+  (`runs/relay-TL/gym-2d-s2x16.log`; prediction TL3b-SB2: held-out countdowns >= 0.15). Untested: whether the frozen
+  move rows cap the countdown (card TL-i option c). Numbers and slow thinking: `predictions.md` "item TL step TL3".
 
 ### Owners loiter, everyone else is pushed out (queued: relay item LW; card LW-a decided 2026-12-09)
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;
@@ -182,7 +194,7 @@ skill-gym exception, above).
 | O4 switch events and controller assignment | not started |
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
-| O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3a (the task gym) built 2026-12-10; TL3b, its runs in 2D and 4D, next |
+| O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3a (the task gym) built, TL3b (its runs and race checks) done 2026-12-10 (results above); a 16-scenario rerun of 2D's stage 2 decides TL3c's start pools |
 | O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; the owners-loiter rule queued (relay item LW) |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
 | The potty gym and its "hole here" sense | done for the forager (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 done 2026-12-10 (race-loop rounds from `snapshots/pg-clean-{2d,4d}`, pools `snapshots/pg-clean-loop-{2d,4d}`; burying kept but slipping, RELATIONSHIPS). Each later net goes through the gym when it is built |
