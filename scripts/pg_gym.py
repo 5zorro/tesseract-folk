@@ -24,12 +24,24 @@ warm brains on burying their own poop, a skill gym (AGENT_CONVENTIONS rule 6's e
   --stage1 generations; stage 2 runs until the kept group's middle brain buries at least --pass of its
   events on the held-out scenarios (the AI-LLM's pass mark 0.8; the hand-built digger buried ~0.97
   without posts, item I), or --stage2 generations.
+- **Stage 3, "clean burying" (added by leg-20261209-230354, the AI-LLM's design, vetoable):** stage 2's
+  buried share left two escape routes the race world punishes (`runs/relay-PG/race-*-b.json`, private log
+  "item PG", CC1-CC2): pressing dig on one's own open hole (refused, so the tick idles; 43% of 2D race ticks)
+  and pooping small and often (4D: +90% poop events, so as many unburied poops a tick as the hall). Stage 3
+  scores what costs the NPC: (UNBURIED_WEIGHT x unburied events + refused digs) per 1,000 NPC-ticks, lower is
+  better (negated as the score). The weight 10 (the AI-LLM's): an unburied poop is 3-10 ticks of potty pain in
+  the race world, a refused dig one idle tick; with weight 1, never digging (~36 unburied a 1,000 NPC-ticks in
+  2D) would beat the spammers and selection could slide back to it. It passes when the kept group's held-out
+  medians bury at least --pass-mark with at most --clean-mark refused digs per 1,000 NPC-ticks (20: about the
+  hand-built digger's in the race world, 14 in 2D). `--start` begins from a gym group (`--stage1 0 --stage2 0 --stage3 N`).
 - **Measured, beside the score:** digs per event, refused digs, accidents per event, and on the
   held-out scenarios the kept group's buried share (the pass mark reads these, so the winner's curse
   of the training scenarios doesn't count).
 
     python scripts/pg_gym.py --smoke
     python scripts/pg_gym.py --dims 2 --out runs/relay-PG/gym-2d.json --save snapshots/pg-best-2d
+    python scripts/pg_gym.py --dims 2 --start snapshots/pg-best-2d --stage1 0 --stage2 0 --stage3 20 \
+        --out runs/relay-PG/clean-2d.json --save snapshots/pg-clean-2d
     python scripts/pg_gym.py --report-only --out runs/relay-PG/gym-2d.json
 """
 from __future__ import annotations
@@ -59,6 +71,7 @@ POOLS = {2: "snapshots/z3-best-2d", 4: "snapshots/z5-best-4d"}   # the zero-food
 GYM_SEED = 9_100        # keyed draws of the gym's mutations: Keys(GYM_SEED).stream(generation, child, SCRIPT)
 HOLDOUT_FROM = 1_000    # held-out scenarios start this many seeds after the training ones
 COUNTS = ("poops", "accidents", "hole_poops", "holes_dug", "holes_refused")
+UNBURIED_WEIGHT = 10.0  # stage 3: an unburied event counts as this many refused digs (see the docstring)
 
 
 def gym_rules(dims: int, scale: float, extra: dict) -> dict:
@@ -92,42 +105,52 @@ def measure(task: tuple) -> list[dict]:
     key, brain, rules, seeds, ticks, founders = task
     sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
     batch = Batch(sims)
+    npc_ticks = [0] * len(sims)
     for _ in range(ticks):
         batch.step()
-    return [{"key": key, "seed": seed, **{c: int(s.stats.window.get(c, 0)) for c in COUNTS}}
-            for seed, s in zip(seeds, sims)]
+        for j, s in enumerate(sims):
+            npc_ticks[j] += int(s.pop.live(s.index).size)
+    return [{"key": key, "seed": seed, "npc_ticks": n, **{c: int(s.stats.window.get(c, 0)) for c in COUNTS}}
+            for seed, s, n in zip(seeds, sims, npc_ticks)]
 
 
 def totals(rows: list[dict]) -> dict:
     t = {c: sum(r[c] for r in rows) for c in COUNTS}
     events = t["poops"] + t["accidents"]
+    n = sum(r.get("npc_ticks", 0) for r in rows)
     t.update(events=events, dig=min(t["holes_dug"] / events, 1.0) if events else 0.0,
              buried=t["hole_poops"] / events if events else 0.0,
-             accident=t["accidents"] / events if events else 0.0)
+             accident=t["accidents"] / events if events else 0.0,
+             # stage 3's cost per 1,000 NPC-ticks (nan before npc_ticks was kept), and refused digs alone
+             cost=1000.0 * (UNBURIED_WEIGHT * (events - t["hole_poops"]) + t["holes_refused"]) / n if n else float("nan"),
+             refused_k=1000.0 * t["holes_refused"] / n if n else float("nan"))
     return t
 
 
 def score(rows: list[dict], stage: int) -> float:
     t = totals(rows)
-    return t["dig"] if stage == 1 else t["buried"]
+    return {1: t["dig"], 2: t["buried"], 3: -t["cost"]}[stage]
 
 
 def run(a) -> dict:
     rules = gym_rules(a.dims, a.scale, a.extra)
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
     parts = potty_parts(probe)
-    hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / a.pool)][: a.entries or None]
+    hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
     train = scenario_seeds(0, a.scenarios)
     held = scenario_seeds(HOLDOUT_FROM, a.scenarios)
     mut = (a.rate, a.mut_scale)
     pop = list(hall)
     for c in range(a.size - len(pop)):                       # generation 0: the hall, then mutated copies
         pop.append(vary(hall[c % len(hall)], parts, keyed.Keys(GYM_SEED).stream(0, c, keyed.SCRIPT), *mut))
-    gens, stage, g_in_stage = [], 1, 0
+    gens, g_in_stage = [], 0
+    stage = 1 if a.stage1 else 2 if a.stage2 else 3
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
-        for g in range(a.stage1 + a.stage2):
+        for g in range(a.stage1 + a.stage2 + a.stage3):
             if stage == 1 and g_in_stage >= a.stage1:
                 stage, g_in_stage = 2, 0
+            if stage == 2 and g_in_stage >= a.stage2:      # stage 2 ran out without passing
+                stage, g_in_stage = 3, 0
             rows = [r for part in ex.map(measure, [(i, b, rules, train, a.ticks, a.founders)
                                                    for i, b in enumerate(pop)]) for r in part]
             by = [[r for r in rows if r["key"] == i] for i in range(len(pop))]
@@ -135,14 +158,20 @@ def run(a) -> dict:
             kept = order[: a.keep]
             hrows = [r for part in ex.map(measure, [(i, pop[i], rules, held, a.ticks, a.founders)
                                                     for i in kept]) for r in part]
-            held_buried = [totals([r for r in hrows if r["key"] == i])["buried"] for i in kept]
-            gen = {"generation": g, "stage": stage, "all": [totals(b) for b in by],
-                   "kept": kept, "held": [totals([r for r in hrows if r["key"] == i]) for i in kept],
-                   "held_median_buried": float(np.median(held_buried))}
+            held_t = [totals([r for r in hrows if r["key"] == i]) for i in kept]
+            gen = {"generation": g, "stage": stage, "all": [totals(b) for b in by], "kept": kept, "held": held_t,
+                   "held_median_buried": float(np.median([t["buried"] for t in held_t])),
+                   "held_median_cost": float(np.median([t["cost"] for t in held_t])),
+                   "held_median_refused_k": float(np.median([t["refused_k"] for t in held_t]))}
             gens.append(gen)
             line(gen)
             g_in_stage += 1
-            if stage == 2 and gen["held_median_buried"] >= a.pass_mark:
+            passed = gen["held_median_buried"] >= a.pass_mark
+            if stage == 2 and passed:
+                if not a.stage3:
+                    break
+                stage, g_in_stage = 3, 0                  # the kept group goes on to stage 3
+            elif stage == 3 and passed and gen["held_median_refused_k"] <= a.clean_mark:
                 break
             parents = [pop[i] for i in kept]
             pop = parents + [vary(parents[c % len(parents)], parts,
@@ -167,12 +196,14 @@ def save_pool(brains: list[Brain], rules: dict, path: Path) -> None:
 def line(gen: dict) -> None:
     alls = gen["all"]
     kept = [alls[i] for i in gen["kept"]]
-    pick = "dig" if gen["stage"] == 1 else "buried"
+    pick = {1: "dig", 2: "buried", 3: "cost"}[gen["stage"]]
     print(f"gen {gen['generation']:>3} stage {gen['stage']}: all {pick} mean {np.mean([t[pick] for t in alls]):.3f} "
-          f"max {max(t[pick] for t in alls):.3f}; kept dig {np.median([t['dig'] for t in kept]):.3f} "
+          f"best {(min if pick == 'cost' else max)(t[pick] for t in alls):.3f}; kept dig {np.median([t['dig'] for t in kept]):.3f} "
           f"buried {np.median([t['buried'] for t in kept]):.3f} accident {np.median([t['accident'] for t in kept]):.3f} "
           f"refused/dug {sum(t['holes_refused'] for t in kept)}/{sum(t['holes_dug'] for t in kept)}; "
-          f"held-out median buried {gen['held_median_buried']:.3f}", flush=True)
+          f"held-out median buried {gen['held_median_buried']:.3f}"
+          + (f" cost {gen['held_median_cost']:.1f} refused/1k {gen['held_median_refused_k']:.1f}"
+             if "held_median_cost" in gen else ""), flush=True)
 
 
 def report(saved: dict) -> None:
@@ -195,7 +226,11 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--keep", type=int, default=10)
     ap.add_argument("--stage1", type=int, default=6, help="generations selected on digging before pooping")
     ap.add_argument("--stage2", type=int, default=30, help="most generations selected on burying")
+    ap.add_argument("--stage3", type=int, default=0, help="most generations of clean burying (0: none)")
     ap.add_argument("--pass-mark", type=float, default=0.8, dest="pass_mark")
+    ap.add_argument("--clean-mark", type=float, default=20.0, dest="clean_mark",
+                    help="stage 3 passes at most this many refused digs per 1,000 NPC-ticks (and --pass-mark buried)")
+    ap.add_argument("--start", default=None, help="begin from this pool instead of the hall (e.g. a gym group)")
     ap.add_argument("--rate", type=float, default=0.3, help="chance a potty weight mutates in a child")
     ap.add_argument("--mut-scale", type=float, default=0.5, dest="mut_scale")
     ap.add_argument("--scenarios", type=int, default=4)

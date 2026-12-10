@@ -13,13 +13,19 @@ founders' collapses per 1,000 founder-ticks, fed to mate, and potty collapses (w
 Price check for the race loop that follows: across every raced entry, the Spearman link between buried
 share and the race's two scores (founders' collapses, fed). Measured, not selected on.
 
+`--digger` (the best case, in its own invocation): the hall with item I's hand-built digger patched into
+every NPC (`probe_digger.py`: a chosen poop on a cell with no open hole becomes a dig, and the next decision a
+poop). The patch is process-wide, so this arm runs alone (its own --out), never beside the brains' arms.
+
     python scripts/pg_race_check.py --dims 2 --gym snapshots/pg-best-2d --out runs/relay-PG/race-2d.json
+    python scripts/pg_race_check.py --dims 2 --digger --out runs/relay-PG/digger-2d.json
     python scripts/pg_race_check.py --report-only --out runs/relay-PG/race-2d.json
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -45,12 +51,36 @@ def race_rules(dims: int, scale: float) -> dict:
     return rules
 
 
+class Extra:
+    """Per world, beside race_brains' counts: refused digs (a refused dig does nothing, so it idles: hunger
+    runs idle_hunger_multiplier faster after idle_grace_ticks) and NPC-ticks (every NPC, to put world
+    totals on a per-NPC-tick footing: arms that breed differently fill their worlds differently)."""
+
+    def __init__(self, sim):
+        self.sim, self.npc_ticks = sim, 0
+
+    def after_tick(self) -> None:
+        self.npc_ticks += int(self.sim.pop.live(self.sim.index).size)
+
+    def result(self) -> dict:
+        st = self.sim.stats
+        return {"npc_ticks": self.npc_ticks,
+                "holes_refused": sum(h.get("holes_refused", 0) for h in st.history) + st.window.get("holes_refused", 0)}
+
+
 def play(task: tuple) -> list[dict]:
     arm, k, brain, rules, seeds, ticks, founders = task
-    rows = race_brains(arm, [{"brain": brain, "merit": float("nan")}], rules, seeds, ticks, founders)
+    if arm == "digger":
+        import probe_digger  # noqa: F401  (patches Batch.decide_all: main set PROBE_DIGGER for this run only)
+    rows = race_brains(arm, [{"brain": brain, "merit": float("nan")}], rules, seeds, ticks, founders, watch=Extra)
     for r in rows:
         r.update(arm=arm, entry=k)
     return rows
+
+
+def per_k(rs: list[dict], f) -> float:
+    n = sum(r.get("npc_ticks", 0) for r in rs)
+    return 1000.0 * sum(f(r) for r in rs) / n if n and all("holes_refused" in r for r in rs) else float("nan")
 
 
 def per_entry(rows: list[dict]) -> list[dict]:
@@ -66,7 +96,12 @@ def per_entry(rows: list[dict]) -> list[dict]:
                     "fed": float(np.nanmean([r["fed"] for r in rs])),
                     "potty": float(np.mean([r["collapse_potty"] for r in rs])),
                     "stink": float(np.mean([r["collapse_stink"] for r in rs])),
-                    "hunger": float(np.mean([r["collapse_nutrient_starve"] + r["collapse_body_starve"] for r in rs]))})
+                    "hunger": float(np.mean([r["collapse_nutrient_starve"] + r["collapse_body_starve"] for r in rs])),
+                    # per 1,000 NPC-ticks (every NPC in the world); nan in rows saved before the Extra watcher
+                    "events_k": per_k(rs, lambda r: r["poops"] + r["accidents"]),
+                    "refused_k": per_k(rs, lambda r: r["holes_refused"]),
+                    "potty_k": per_k(rs, lambda r: r["collapse_potty"]),
+                    "hunger_k": per_k(rs, lambda r: r["collapse_nutrient_starve"] + r["collapse_body_starve"])})
     return out
 
 
@@ -76,7 +111,7 @@ def report(saved: dict) -> None:
           f"{s['ticks']} ticks x {s['founders']} founders, hunger x{s['scale']}")
     print(f"{'arm':>5} {'n':>3} {'buried':>7} {'(sd)':>6} {'digs/ev':>7} {'accid':>6} {'collapses':>9} {'(se)':>6} "
           f"{'fed':>6} {'potty':>6} {'stink':>6} {'hunger':>6}")
-    for arm in ("hall", "gym"):
+    for arm in ("hall", "gym", "digger"):
         sub = [e for e in es if e["arm"] == arm]
         if not sub:
             continue
@@ -86,6 +121,8 @@ def report(saved: dict) -> None:
         print(f"{arm:>5} {len(sub):>3} {m('buried'):>7.3f} {np.nanstd([e['buried'] for e in sub]):>6.3f} "
               f"{m('digs'):>7.3f} {m('accident'):>6.3f} {m('collapses'):>9.3f} {se:>6.3f} {m('fed'):>6.3f} "
               f"{m('potty'):>6.1f} {m('stink'):>6.1f} {m('hunger'):>6.1f}")
+        print(f"      per 1,000 NPC-ticks: poop events {m('events_k'):.1f}, refused digs {m('refused_k'):.1f}, "
+              f"potty collapses {m('potty_k'):.2f}, hunger collapses {m('hunger_k'):.2f}")
     for arm in ("gym", "all"):
         sub = [e for e in es if arm == "all" or e["arm"] == arm]
         b = [e["buried"] for e in sub]
@@ -107,6 +144,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--scenarios", type=int, default=4)
     ap.add_argument("--ticks", type=int, default=1200)
     ap.add_argument("--founders", type=int, default=30)
+    ap.add_argument("--digger", action="store_true", help="only the hall with item I's hand-built digger")
     ap.add_argument("--out", required=True)
     ap.add_argument("--jobs", type=int, default=None)
     ap.add_argument("--report-only", action="store_true")
@@ -122,6 +160,11 @@ def main() -> None:
     rules = race_rules(a.dims, a.scale)
     seeds = scenario_seeds(2_000, a.scenarios)          # neither the gym's training nor its held-out seeds
     arms = [("hall", a.pool)] + ([("gym", a.gym)] if a.gym else [])
+    if a.digger:
+        if a.gym:
+            raise SystemExit("--digger runs alone: its patch would reach every arm in the same workers")
+        os.environ["PROBE_DIGGER"] = "1"                  # inherited by the workers, which import probe_digger
+        arms = [("digger", a.pool)]
     tasks = [(arm, k, e["brain"], rules, seeds, a.ticks, a.founders)
              for arm, pool in arms for k, e in enumerate(load_brain_pool(ROOT / pool))]
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:

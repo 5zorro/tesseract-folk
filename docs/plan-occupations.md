@@ -92,6 +92,14 @@ the skill directly, in two stages:
 - **Measure:** buried share of poops (hole poops / all poops, accidents included) per brain,
   against the start hall (floor) and the hand-built digger (best case); prediction before each
   stage.
+- **Transition points (marked by leg-20261209-230354):** PG1 the sense built in both engines, off by
+  default, tests and fingerprints passing, committed; PG2 the gym's stages 1-2 and the race check (hall,
+  gym group, hand-built digger) recorded in 2D and 4D; PG3 stage 3 ("clean burying", below) and its race
+  check recorded; PG4 the gym groups' race-loop rounds recorded.
+- **Built (2026-12-09, leg-20261209-230354):** `Config.hole_sense` (`docs/ARCHITECTURE.md`),
+  `scripts/pg_gym.py` (its docstring holds the AI-LLM's design: only the potty weights mutate, the dig
+  and poop rows and biases and the hole sense's column, so foraging stays as bred) and
+  `scripts/pg_race_check.py`. Results: `docs/RELATIONSHIPS.md` "Work, wages and occupations", "The potty gym".
 - **Why now:** 5zorro wants every net potty-trained "either way". It may also be the fix for
   the border world (card WL-a: half of NPC time at the wall, stink there twice the no-walls
   level, 88% of deaths from stink) if the stink is the wall-sitters' own poop.
@@ -133,5 +141,5 @@ skill-gym exception, above).
 | O5s step 4 training rounds | queued (relay item TL; card O5s-a decided 2026-12-09) |
 | O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; the owners-loiter rule queued (relay item LW) |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
-| The potty gym and its "hole here" sense | queued (relay item PG, first in line, 2026-12-09) |
+| The potty gym and its "hole here" sense | in progress (relay item PG): PG1 done (18e38b6); PG2 done (measured 2026-12-09, not yet committed); PG3-PG4 running |
 | Compost holes | done 2026-11-28 |

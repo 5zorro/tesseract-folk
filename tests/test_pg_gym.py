@@ -38,6 +38,19 @@ def test_scores_count_accidents_as_failures_and_cap_digs():
     assert pg_gym.totals([{c: 0 for c in pg_gym.COUNTS}])["buried"] == 0.0
 
 
+def test_stage3_cost_counts_unburied_events_and_refused_digs_per_npc_tick():
+    rows = [{"poops": 6, "accidents": 4, "hole_poops": 5, "holes_dug": 7, "holes_refused": 15, "npc_ticks": 2000}]
+    w = pg_gym.UNBURIED_WEIGHT
+    assert pg_gym.totals(rows)["cost"] == 1000.0 * (w * (10 - 5) + 15) / 2000
+    assert pg_gym.totals(rows)["refused_k"] == 7.5
+    assert pg_gym.score(rows, 3) == -pg_gym.totals(rows)["cost"]      # lower cost scores higher
+    never = [{"poops": 10, "accidents": 0, "hole_poops": 0, "holes_dug": 0, "holes_refused": 0, "npc_ticks": 2000}]
+    spam = [{"poops": 10, "accidents": 0, "hole_poops": 9, "holes_dug": 9, "holes_refused": 800, "npc_ticks": 2000}]
+    clean = [{"poops": 10, "accidents": 0, "hole_poops": 9, "holes_dug": 9, "holes_refused": 10, "npc_ticks": 2000}]
+    assert pg_gym.score(clean, 3) > pg_gym.score(never, 3) and pg_gym.score(clean, 3) > pg_gym.score(spam, 3)
+    assert np.isnan(pg_gym.totals([{c: 1 for c in pg_gym.COUNTS}])["cost"])   # rows from before npc_ticks
+
+
 def test_gym_and_race_worlds():
     gym = pg_gym.gym_rules(2, 0.6, {})
     assert gym["compost_holes"] and gym["hole_sense"] and gym["compost_city_radius"] == 0.0 and gym["potty_pain"] == 0
