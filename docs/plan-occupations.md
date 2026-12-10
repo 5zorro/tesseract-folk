@@ -144,5 +144,5 @@ skill-gym exception, above).
 | O5s step 4 training rounds | queued (relay item TL; card O5s-a decided 2026-12-09) |
 | O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; the owners-loiter rule queued (relay item LW) |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
-| The potty gym and its "hole here" sense | in progress (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 race-loop rounds from `snapshots/pg-clean-{2d,4d}` queued (commands `runs/relay-PG/commands.txt`) |
+| The potty gym and its "hole here" sense | done for the forager (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 done 2026-12-10 (race-loop rounds from `snapshots/pg-clean-{2d,4d}`, pools `snapshots/pg-clean-loop-{2d,4d}`; burying kept but slipping, RELATIONSHIPS). Each later net goes through the gym when it is built |
 | Compost holes | done 2026-11-28 |
