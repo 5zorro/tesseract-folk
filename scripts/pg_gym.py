@@ -192,6 +192,12 @@ def run(a) -> dict:
             "parts": list(parts), "generations": gens}
 
 
+def refuse_existing(ap, save: str | None) -> None:
+    """The gyms' --save check: never overwrite a snapshot folder (a saved pool may be cited in a plan)."""
+    if save and (ROOT / save).exists():
+        ap.error(f"--save {save} exists: pick a new folder (a saved pool may be cited)")
+
+
 def save_pool(brains: list[Brain], rules: dict, path: Path) -> None:
     """The kept brains as a snapshot whose NPCs carry them (load_brain_pool reads NPCs too), in the
     gym's own world, so `--brains-from` / o2_race_loop pools can start from it."""
@@ -266,6 +272,7 @@ def main() -> None:
         ap.error("--stage1, --stage2 and --stage3 are all 0: nothing to run")
     if not (a.smoke or a.out):
         ap.error("--out is needed (except with --smoke)")
+    refuse_existing(ap, a.save)
     a.pool = a.pool or POOLS[a.dims]
     a.extra = parse_overrides(a.set) if a.set else {}
     if a.smoke:

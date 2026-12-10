@@ -28,12 +28,16 @@ sys.path.insert(0, str(ROOT))
 from sim.nursery import load_brain_pool  # noqa: E402
 
 
+def brain_key(b) -> bytes:
+    """A brain's forager weights as one key: equal keys, identical brains (the one home; task_gym uses it)."""
+    return b.w1.tobytes() + b.b1.tobytes() + b.w2.tobytes() + b.b2.tobytes()
+
+
 def distinct(pool: list[dict]) -> list[list[int]]:
     """Entry indices grouped by identical forager weights, in pool order."""
     groups: dict[bytes, list[int]] = {}
     for i, e in enumerate(pool):
-        b = e["brain"]
-        groups.setdefault(b.w1.tobytes() + b.b1.tobytes() + b.w2.tobytes() + b.b2.tobytes(), []).append(i)
+        groups.setdefault(brain_key(e["brain"]), []).append(i)
     return list(groups.values())
 
 

@@ -364,9 +364,15 @@ def workable(sim, post: int) -> bool:
     return record_workable(sim, _post_task(sim, post))
 
 
+def shift_is_on(tick, start, cfg):
+    """Whether a post whose day starts at `start` is on shift at `tick`: the one formula. Works elementwise on
+    NumPy arrays of starts too (measuring scripts count shift ticks with it)."""
+    return (tick - start) % cfg.day_length < cfg.shift_length
+
+
 def on_shift(sim, npc) -> bool:
     """Whether the NPC's post's shift is on this tick (the NPC holds a post)."""
-    return (sim.tick - sim.posts[int(npc.post)][1]) % sim.cfg.day_length < sim.cfg.shift_length
+    return shift_is_on(sim.tick, sim.posts[int(npc.post)][1], sim.cfg)
 
 
 def filler_ready(sim, npc) -> bool:

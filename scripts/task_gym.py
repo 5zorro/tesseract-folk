@@ -9,9 +9,12 @@ rounds raised countdowns only to 11% of the hand-built script's and left the cou
 - **Shape:** `pg_gym.py`'s. Clonal worlds (`o2_race.clonal_world`: --founders NPCs all running one brain), the same
   --scenarios training seeds every generation, truncation selection (keep --keep, fill with mutated copies, keyed
   draws), the kept group re-scored on held-out seeds each generation.
-- **What changes:** only the sandbox weights: the `sandbox` output's row and bias, and the sandbox senses' input
-  columns (task, filler and count-up groups: `sim/sandbox.py` `input_groups`). Those senses read zero off shift and
-  without a post, so foraging and the off-shift walk stay as bred (`pg_gym.vary_weights`).
+- **What changes** (--parts): `sandbox` (the default) only the sandbox weights: the `sandbox` output's row and bias,
+  and the sandbox senses' input columns (task, filler and count-up groups: `sim/sandbox.py` `input_groups`); `moves`
+  those plus the move outputs' rows and biases (card TL-i option c, branch A of TL3b's slow thinking: the countdown
+  needs a walk to a station, through move rows the default can't change). The sandbox senses read zero off shift and
+  without a post, but the output biases act on every tick, so the press bias changes pressing off shift too and,
+  with `moves`, the move biases change the off-shift walk (`pg_gym.vary_weights`).
 - **World:** the three-task world (`tl_world.py`) at the race loop's hunger and wage for --dims (2D x0.3 wage 1, the
   TL loop's round 0; 4D x1.0 wage 4, TL1's choice). Every stage keeps all three kinds on, so the senses (the brain's
   shape) never change; a stage changes the settings and which pay it scores. Gym-only settings: every founder starts
@@ -21,7 +24,10 @@ rounds raised countdowns only to 11% of the hand-built script's and left the cou
   far pain: the world where the script did 0.94); 2 the countdown in the TL world (4-tick countdowns and LW's loiter
   rules, `tl_world.TL_SET`); 3 the countdown and the count-up, TL world; 4 all three, TL world (the race world's own
   pay). A stage runs up to its --gens generations and ends early after --patience generations without a new best
-  held-out median score; its kept group starts the next stage.
+  held-out median score, counted only once its held-out median countdown share is above 0 (a stage that hasn't
+  started isn't cut: 4D's stage 1 in TL3b was). The kept group of the stage's best generation (held-out median
+  score) starts the next stage, and the last stage's is the saved pool. A brain with no shift ticks (no score)
+  ranks last.
 - **Score** (per brain, over its training worlds): sandbox pay earned minus what the presses cost, per 1,000 on-shift
   post-holder ticks, in food. Pay is `sandbox_wage` per countdown or count-up done and `sandbox_filler_wage` per paid
   filler press, for the kinds the stage scores. Every press, paid or not, costs `sandbox_effort` ticks of
@@ -38,6 +44,9 @@ rounds raised countdowns only to 11% of the hand-built script's and left the cou
     python scripts/task_gym.py --dims 2 --out runs/relay-TL/gym-2d.json --save snapshots/tl-gym-2d
     python scripts/task_gym.py --dims 4 --out runs/relay-TL/gym-4d.json --save snapshots/tl-gym-4d
     python scripts/task_gym.py --report-only --out runs/relay-TL/gym-2d.json
+
+The report adds, per stage, the median Spearman between a kept brain's training and held-out score: near 0, the
+scenarios don't rank brains and selection picks luck (TL3b, check SB).
 """
 from __future__ import annotations
 
@@ -59,7 +68,8 @@ from sim.simulation import Batch, Simulation  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
 from o2_race import clonal_world, fit  # noqa: E402
 from o2_race_loop import scenario_seeds  # noqa: E402
-from pg_gym import HOLDOUT_FROM, save_pool, vary_weights  # noqa: E402
+from pg_gym import HOLDOUT_FROM, refuse_existing, save_pool, vary_weights  # noqa: E402
+from bs_distinct import brain_key  # noqa: E402
 import tl_world  # noqa: E402
 
 POOLS = {2: "snapshots/tl-best-2d", 4: "snapshots/z5-best-4d"}     # TL2's 2D pool; Z5's 4D hall (TL1)
@@ -80,11 +90,18 @@ def stage_rules(dims: int, scale: float, wage: float, stage: int, extra: dict) -
     return {**tl_world.world(scale, dims, wage, STAGES[stage][1]), **GYM_ONLY, **extra}
 
 
-def task_parts(sim) -> tuple[list[int], list[int]]:
-    """(the output rows, the input columns) the gym mutates in a brain fitted to `sim`: the sandbox action's row,
-    and the sandbox senses (the last `sandbox.inputs` columns of the work senses)."""
+PARTS = ("sandbox", "moves")
+
+
+def task_parts(sim, parts: str = "sandbox") -> tuple[list[int], list[int]]:
+    """(the output rows, the input columns) the gym mutates in a brain fitted to `sim`: the sandbox action's row
+    (with `moves`, then the move actions' rows), and the sandbox senses (the last `sandbox.inputs` columns of the
+    work senses)."""
     work = sim.sense_layout()["work"]
-    return [sim.actions.index("sandbox")], list(range(work.stop - sandbox.inputs(sim.cfg), work.stop))
+    rows = [sim.actions.index("sandbox")]
+    if parts == "moves":
+        rows += [i for i, name in enumerate(sim.actions) if name.startswith("move")]
+    return rows, list(range(work.stop - sandbox.inputs(sim.cfg), work.stop))
 
 
 def press_price(sim) -> float:
@@ -117,12 +134,11 @@ def measure(task: tuple) -> list[dict]:
         for j, s in enumerate(sims):
             live = s.pop.live(s.index)
             npc_ticks[j] += int(live.size)
-            posts = P.post[live]
+            posts = P.post[live]            # read after the step: s.tick is the tick just run (it advances first)
             held = posts >= 0
             if held.any():
                 starts = np.array([start for _, start in s.posts])
-                on = (s.tick - starts[posts[held]]) % s.cfg.day_length < s.cfg.shift_length
-                shift[j] += int(on.sum())
+                shift[j] += int(sandbox.shift_is_on(s.tick, starts[posts[held]], s.cfg).sum())
     return [{"key": key, "seed": seed, "shift_ticks": sh, "npc_ticks": n,
              **{c: int(s.stats.window.get(c, 0)) for c in COUNTS}}
             for seed, s, sh, n in zip(seeds, sims, shift, npc_ticks)]
@@ -153,37 +169,43 @@ def distinct(brains: list) -> list:
     """The pool's distinct brains, in order (an exported pool can be mostly clones: gotchas.md)."""
     seen, out = set(), []
     for b in brains:
-        k = b.w1.tobytes() + b.w2.tobytes() + b.b1.tobytes() + b.b2.tobytes()
+        k = brain_key(b)
         if k not in seen:
             seen.add(k)
             out.append(b)
     return out
 
 
-def run(a) -> dict:
+def ranked(alls: list[dict]) -> list[int]:
+    """Brain indices, best score first; a brain with no score (no shift ticks: nan) last."""
+    return sorted(range(len(alls)), key=lambda i: -alls[i]["score"] if alls[i]["score"] == alls[i]["score"] else np.inf)
+
+
+def run(a, measure=measure, executor=None) -> dict:
+    """The gym; `measure` and `executor` (default: a process pool of --jobs) are swappable for tests."""
     stages = [s for s in STAGES if a.gens[s - 1] > 0]
     rules = {s: stage_rules(a.dims, a.scale, a.wage, s, a.extra) for s in stages}
     probes = {s: Simulation(Config(**{**rules[s], "initial_npcs": 1})) for s in stages}
     first = probes[stages[0]]
     assert len({p.n_inputs for p in probes.values()}) == 1, "every stage must keep the brain's shape"
-    parts = task_parts(first)
+    parts = task_parts(first, a.parts)
     hall = distinct([fit(e["brain"], first) for e in load_brain_pool(ROOT / a.pool)])[: a.entries or None]
+    hall = hall[: a.size]                                     # generation 0 is --size brains, at most
     train, held = scenario_seeds(0, a.scenarios), scenario_seeds(HOLDOUT_FROM, a.scenarios)
     mut = (a.rate, a.mut_scale)
     pop = list(hall)
     for c in range(a.size - len(pop)):                       # generation 0: the hall, then mutated copies
         pop.append(vary_weights(hall[c % len(hall)], *parts, keyed.Keys(GYM_SEED).stream(0, c, keyed.SCRIPT), *mut))
     gens, final, g = [], [], 0
-    with ProcessPoolExecutor(max_workers=a.jobs) as ex:
+    with executor or ProcessPoolExecutor(max_workers=a.jobs) as ex:
         for stage in stages:
             kinds, cfg, price = STAGES[stage][2], probes[stage].cfg, press_price(probes[stage])
-            best, since = -np.inf, 0
+            best, since, started, best_group = -np.inf, 0, False, None
             for g_in in range(a.gens[stage - 1]):
                 rows = [r for part in ex.map(measure, [(i, b, rules[stage], train, a.ticks, a.founders)
                                                        for i, b in enumerate(pop)]) for r in part]
                 alls = [totals([r for r in rows if r["key"] == i], kinds, cfg, price) for i in range(len(pop))]
-                kept = sorted(range(len(pop)), key=lambda i: -alls[i]["score"])[: a.keep]
-                final = [pop[i] for i in kept]
+                kept = ranked(alls)[: a.keep]
                 hrows = [r for part in ex.map(measure, [(i, pop[i], rules[stage], held, a.ticks, a.founders)
                                                         for i in kept]) for r in part]
                 held_t = [totals([r for r in hrows if r["key"] == i], kinds, cfg, price) for i in kept]
@@ -193,12 +215,14 @@ def run(a) -> dict:
                 gens.append(gen)
                 line(gen)
                 g += 1
-                if gen["held_median_score"] > best:
-                    best, since = gen["held_median_score"], 0
-                else:
+                started = started or gen["held_median_countdown"] > 0
+                if best_group is None or gen["held_median_score"] > best:
+                    best, since, best_group = gen["held_median_score"], 0, [pop[i] for i in kept]
+                elif started:
                     since += 1
                 last = g_in == a.gens[stage - 1] - 1 or since >= a.patience
-                parents = [pop[i] for i in kept]
+                parents = best_group if last else [pop[i] for i in kept]
+                final = best_group
                 if last and stage == stages[-1]:
                     break
                 pop = parents + [vary_weights(parents[c % len(parents)], *parts,
@@ -237,6 +261,23 @@ def report(saved: dict) -> None:
         print(f"  stage {st}: {STAGES[st][0]} (scores {', '.join(STAGES[st][2])})")
     for gen in saved["generations"]:
         line(gen)
+    for st, (rho, gap) in sorted(selection_check(saved).items()):
+        print(f"stage {st}: kept brains' training vs held-out score, median Spearman {rho:.2f}, median train minus "
+              f"held-out {gap:.2f} (near 0 Spearman: the scenarios don't rank brains)")
+
+
+def selection_check(saved: dict) -> dict:
+    """Per stage: the median over its generations of the Spearman between the kept brains' training and held-out
+    scores, and the median gap (training minus held-out). TL3b's check SB."""
+    def rank(x):
+        return np.argsort(np.argsort(x)).astype(float)
+    per: dict = {}
+    for g in saved["generations"]:
+        tr = np.array([g["all"][i]["score"] for i in g["kept"]])
+        he = np.array([t["score"] for t in g["held"]])
+        if len(tr) > 2 and np.isfinite(tr).all() and np.isfinite(he).all():
+            per.setdefault(g["stage"], []).append((np.corrcoef(rank(tr), rank(he))[0, 1], float(np.median(tr - he))))
+    return {st: (float(np.median([r for r, _ in v])), float(np.median([d for _, d in v]))) for st, v in per.items()}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -252,6 +293,7 @@ def parser() -> argparse.ArgumentParser:
                     help="most generations per stage (0 skips a stage)")
     ap.add_argument("--patience", type=int, default=4,
                     help="a stage ends after this many generations without a new best held-out median score")
+    ap.add_argument("--parts", choices=PARTS, default="sandbox", help="which weights mutate (the docstring)")
     ap.add_argument("--rate", type=float, default=0.3, help="chance a sandbox weight mutates in a child")
     ap.add_argument("--mut-scale", type=float, default=0.5, dest="mut_scale")
     ap.add_argument("--scenarios", type=int, default=4)
@@ -280,8 +322,11 @@ def main() -> None:
         ap.error("--gens are all 0: nothing to run")
     if not (a.smoke or a.out):
         ap.error("--out is needed (except with --smoke)")
+    if a.dims not in WORLD and (a.scale is None or a.wage is None or a.pool is None):
+        ap.error(f"no default world or pool for --dims {a.dims}: give --scale, --wage and --pool")
+    refuse_existing(ap, a.save)
     a.pool = a.pool or POOLS[a.dims]
-    scale, wage = WORLD.get(a.dims, WORLD[2])
+    scale, wage = WORLD.get(a.dims, (a.scale, a.wage))
     a.scale = scale if a.scale is None else a.scale
     a.wage = wage if a.wage is None else a.wage
     a.extra = parse_overrides(a.set) if a.set else {}
