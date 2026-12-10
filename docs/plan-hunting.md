@@ -216,8 +216,8 @@ gets a prediction in `predictions.md` before its run.
      surviving hunger (and having children) does the selecting; then the hall of fame as usual.
   - **Pass mark between steps (the AI-LLM's proposal, to set before the run):** the kept group's
     middle brain eats at least one kill per N ticks in the gym; N is written with the prediction.
-  - **Rule 6:** hunting is a skill like foraging, not a social behaviour waiting to emerge; the gym
-    keeps brains that ate. Fleeing and banding stay unscored (the flee-or-band gym below).
+  - **Rule 6:** a skill gym (AGENT_CONVENTIONS rule 6): the gym keeps brains that ate. Fleeing and
+    banding stay unscored (the flee-or-band gym below).
   - **What the code needs first (read 2026-12-09):** creatures spawn on random cells and can stack
     (`creatures._top_up`), so "every tile" means about one creature a cell on average; a strike
     reaches the hunter's cell and its neighbours, so at that density a hunter has nothing in reach
@@ -229,13 +229,19 @@ gets a prediction in `predictions.md` before its run.
   - **Open (5zorro's call, later):** when the hunter net acts instead of the forager net, once
     both exist in one NPC (O3's worker net switches by the shift clock; a hunter might switch on
     creature scent or on hunger).
-- **Changes:** none in `sim/` beyond the two settings above; a gym script, then the halls' usual
-  nursery and hall of fame, wild food off. Melee first (HU3's throws can join later). 2D first,
-  then 4D.
-- **Check:** against the naive pool in the same world: starving share and fed to mate (DESIGN.md's
-  two measures), kills per hunter per 1,000 ticks, and the **relationship**: the share of kills
-  by throw, per kind. If card HU-c's kinds differ by speed, throws should take a larger share of
-  the fast kind's kills; the prediction says how much before the run.
+- **Changes:** a gym script, then the halls' usual nursery and hall of fame, wild food off. No
+  `sim/` change is needed: stationary prey is a `creature_move_every` larger than the gym's ticks,
+  and the soil is a setting (`creature_body` smaller, or `initial_soil_per_cell` larger).
+  Allowing 0 to mean "never moves" would be the only code change (both engines, tests), and is
+  optional. Cost (measured by the 2026-12-09 review, 2D size 32, 60 NPCs, 200 ticks): 12
+  creatures 2.88 ms a tick, 1,024 stationary 3.60 ms, 1,024 moving every tick 45 ms (about 40 us
+  a creature move), so time the moving-prey steps before running them. Melee first (HU3's throws
+  can join later). 2D first, then 4D (relay rule R6).
+- **Check:** against untrained random brains in the same gym and world (the floor: the forager pools
+  can't hunt, HU2L): kills eaten per hunter per 1,000 ticks at each step, then in the nursery the
+  starving share and fed to mate (DESIGN.md's two measures), and the **relationship**: kills per
+  kind against the kind's speed (card HU-c: kind B is fast and flees). Once HU3's throws exist, the
+  share of kills by throw per kind; the prediction says how much before the run.
 - **Why:** level 1's goal is a net that attacks well; this is where that is measured.
 
 ### HU5: record, then level 2
@@ -278,7 +284,7 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decid
   - Open: the brains feel the creature's level against their own (card HU-d) and a count of
     neighbours, but not their allies' levels, so "the group's threat assessment" may need a
     new sense (for example an allies' level scent). Adding it is 5zorro's call.
-  - Relay item HUG waits for this.
+  - Relay item HUG: waiting on 5zorro until levels 2 and 3 are designed (HU5).
 - **The manager gym's reference population (open, for when the gym starts):** DESIGN.md
   calibrates each season against the naive M2 pools, but those can't hunt, so the hunting
   season would always look starving. It needs another reference (for example HU4's hall,
@@ -291,5 +297,5 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decid
 | HU1 | done 2026-12-08 (creatures exist; this plan's HU1 "Done") |
 | HU2 | done 2026-12-08 (code; the hunger ladder ran flat, relay item HU2L) |
 | HU3 | not started |
-| HU4 | redesigned by 5zorro 2026-12-09 (the hunter gym, card HU2L-a); not started |
+| HU4 | queued (relay item HU4; redesigned by 5zorro 2026-12-09, card HU2L-a) |
 | HU5 | not started |

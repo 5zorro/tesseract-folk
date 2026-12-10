@@ -53,6 +53,10 @@ for the full design and `docs/ROADMAP.md` for milestones.
 5. **Tunables go in `sim/config.py`,** not as magic numbers.
 6. **Don't script the emergent behaviors.** Don't add fitness rewards for
    trading, sharing, etc. The point is to see whether they emerge.
+   **Skill gyms are the exception (5zorro, 2026-12-09):** a gym may select on a
+   skill an NPC needs for itself (burying poop, striking and eating prey, praying
+   to find a secret), as the foragers are selected on eating. What happens
+   between NPCs (trading, sharing, fleeing or banding together) stays unscored.
 7. **Determinism:** every draw after the world is built is keyed on (seed, tick,
    id, purpose) through `sim/keyed.py`, never a shared stream, and no result may
    depend on the order of `sim.npcs` (`tests/test_tick_rules.py`). A speed change

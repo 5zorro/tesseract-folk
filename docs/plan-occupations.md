@@ -33,12 +33,22 @@ player-delays-a-worker case from 5zorro's examples. Known before starting:
   anyway; `docs/host-interface.md` has no player-command layer (checked 2026-12-08; 5zorro's
   question on card O5s-a).
 
-### O5s step 4. Training on the three-task world (waiting on 5zorro, card O5s-a)
+### O5s step 4. Training on the three-task world (queued: relay item TL)
 Training rounds on the world with countdown, filler and count-up tasks, judged against the
 hand-built script's best case (`scripts/o5s_test.py`). 5zorro's idea, recorded with the card:
 one hall per task kind ("always ready", "just in time", count-up), like the foragers'
 nutrients; a count-up hall needs its own wage setting (countdown and count-up share
 `sandbox_wage` today; a `sim/` change in both engines).
+
+**Decided (5zorro, 2026-12-09, card O5s-a and "yes, queue it").** 5zorro watched case 13 in the viewer:
+its brains (`g2a-effort05-best-2d`, bred before the loiter world) walk down, get walked to the post,
+then stay in the sandbox corner after a countdown ends. So step 4 runs with item LW's loiter rules on
+(`post_moves`, `post_far_pain`, `post_far_distance`) and starts from LW's hall
+(`snapshots/lw-c6-best-2d`), after item BS. Measures: LW's (off-shift moves, where off-shift time is
+spent) and O5s's task scores; the urgency measure as card O5s-a planned. 4D (rule R6): no LW 4D hall
+exists, so the 4D arm starts from Z5's 4D hall (`snapshots/z5-best-4d`) and meets the loiter rules
+untrained. If a task kind stays unlearned, one gym per task kind follows (5zorro's idea above). Not
+built: 5zorro's "radius around the sandbox that is still 'on shift'".
 
 ### Owners loiter, everyone else is pushed out (waiting on 5zorro, card LW-a)
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;
@@ -50,7 +60,7 @@ Frozen subnets from their own halls, with a manager choosing among them. A subne
 own memory (measured in O3c); 5zorro wants a consensus first: race the memory options only in
 a world where some senses require memory.
 
-### The potty gym (decided 2026-12-09, not built or queued)
+### The potty gym (decided 2026-12-09; queued: relay item PG)
 
 5zorro's design (2026-12-09, in chat with card WL-a). Potty pain and race rounds didn't train
 burying (items D3, D4: `docs/RELATIONSHIPS.md` "Work, wages and occupations"), and the ~97%
@@ -62,11 +72,14 @@ the skill directly, in two stages:
    poop (bowel nearly full), and race them in pairs: who digs a hole before it poops. Keep the
    best.
 2. **Dig, then poop in it:** the kept brains with a little mutation, raced again: who both digs
-   first and poops in the hole. Repeat until burying is near the hand-built digger's level, then
-   return the brains to the race loop.
-- **Rule 6, a change of approach (5zorro's call):** item D made poop a consequence (potty pain),
-  not a reward; this gym selects on burying itself, as a skill gym (like the hunter gym,
-  `docs/plan-hunting.md` HU4).
+   first and poops in the hole. Repeat until the kept group's middle brain buries at least 0.8 of
+   its poops, accidents counted (the AI-LLM's pass mark, vetoable; the hand-built digger buried
+   ~0.97 without posts), then return the brains to the race loop.
+- **Every net (5zorro, 2026-12-09):** "i want all nets to be potty trained via the gym either
+  way": the forager first (Z3's 2D hall, then Z5's 4D hall, rule R6), then each subnet as it
+  is built (hunter, worker, and later ones).
+- **Rule 6:** a skill gym (AGENT_CONVENTIONS rule 6). Item D made poop a consequence (potty
+  pain); this gym selects on burying itself.
 - **What the code means for it (read 2026-12-09):** `compost_holes` adds the `dig` output and
   no senses (`sim/config.py`), so a brain can't feel that it stands on a hole: "dig, then poop"
   has to be carried by the bowel sense and memory alone. **5zorro decided (2026-12-09): add a
@@ -79,9 +92,9 @@ the skill directly, in two stages:
 - **Measure:** buried share of poops (hole poops / all poops, accidents included) per brain,
   against the start hall (floor) and the hand-built digger (best case); prediction before each
   stage.
-- **Why now:** card WL-a measured that half of NPC time in the border world is spent at the
-  wall, with stink there twice the no-walls level and 88% of deaths from stink. If WL-a's first
-  probe shows the stink is the wall-sitters' own poop, this gym is the fix it points to.
+- **Why now:** 5zorro wants every net potty-trained "either way". It may also be the fix for
+  the border world (card WL-a: half of NPC time at the wall, stink there twice the no-walls
+  level, 88% of deaths from stink) if the stink is the wall-sitters' own poop.
 
 ### Smaller open questions (carried from the O2 notes, 2026-11-26)
 - 2D's body reserve in rung C; long term (5zorro): a week of body reserve in play worlds, and
@@ -117,8 +130,8 @@ skill-gym exception, above).
 | O4 switch events and controller assignment | not started |
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
-| O5s step 4 training rounds | waiting on 5zorro (card O5s-a) |
+| O5s step 4 training rounds | queued (relay item TL; card O5s-a decided 2026-12-09) |
 | O5L the loiter world (LW1-LW6) | waiting on 5zorro (card LW-a); LW1-LW6 done 2026-12-06 |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
-| The potty gym and its "hole here" sense | not started (decided 2026-12-09; relay item PG, which 5zorro queues) |
+| The potty gym and its "hole here" sense | queued (relay item PG, first in line, 2026-12-09) |
 | Compost holes | done 2026-11-28 |

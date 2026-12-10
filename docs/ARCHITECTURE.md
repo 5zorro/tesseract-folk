@@ -1,7 +1,8 @@
 # Architecture: what is built, layer by layer
 
-This file says what exists in the code today. It is not a plan and not a design wish
-list: the design and its reasons are in `docs/DESIGN.md`, measured results are in
+This file says what exists in the code today, plus one list of pieces 5zorro decided that aren't
+built yet ("Planned subnets and their gyms", and the rows marked **no**; 5zorro asked for them here,
+2026-12-09). It is not a plan: the design and its reasons are in `docs/DESIGN.md`, measured results are in
 `docs/RELATIONSHIPS.md`, and work still to do is in the `docs/plan-*.md` files.
 
 **How this was checked (2026-12-09, by the AI-LLM for 5zorro):** `sim/config.py` was read
@@ -104,9 +105,10 @@ its own net, trained in its own gym or world from its own hall, then frozen for 
 |---|---|---|---|
 | Hunter net | **no** (creatures and melee are built: layer 4) | random brains, stationary prey everywhere, thinned step by step, then a nursery | plan-hunting HU4; relay item HU4 |
 | Potty training for every net | **no** | the potty gym: brains ready to poop race to dig first, then to poop in the hole; needs the "hole here" sense. 5zorro 2026-12-09: every net is potty-trained through it | plan-occupations "The potty gym"; relay item PG |
-| Piety (prayer to secret) | **no** | a prayer-to-secret gym, tested on foragers until it works before other nets (5zorro 2026-12-09) | openitems "The prayer gym"; relay item PR |
-| Trading (barter) net | **no** | not designed | openitems subnet list item 4; ROADMAP M4 |
-| Resting net | **no** | not designed (rest areas, night hunger, sandboxing at a rest spot) | openitems subnet list item 5 |
+| Piety (prayer to secret) | **no** | a prayer-to-secret gym, tested on foragers until it works before other nets (5zorro 2026-12-09) | `docs/plan-prayer-gym.md`; relay item PR |
+| Flee or band together | **no** (needs hunting levels 2-3) | a test, not a training score: do hunters flee an aggro'd megafauna or predator, and fight together when the harm is low for their group? (5zorro 2026-12-08) | plan-hunting "Levels 2 and 3"; relay item HUG |
+| Trading (barter) net | **no** | not designed | openitems "5zorro's subnet designs" (the numbered list, item 4); ROADMAP M4 |
+| Resting net | **no** | not designed (rest areas, night hunger, sandboxing at a rest spot) | openitems "5zorro's subnet designs" (the numbered list, item 5) |
 | Organizer (imitation) net: changes a subnet's working weights within a life, toward another net's while that net sandboxes a story, preaching or other deep communication; only the "bones" are inherited | **no** | not designed | openitems "Memory and the organizer net" |
 
 ## 4. World-rule modules
