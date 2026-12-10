@@ -67,12 +67,9 @@ from sim.world import wrapped_delta  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
 from o2_race import race_brains  # noqa: E402
 from o2_race_loop import scenario_seeds  # noqa: E402
-import z_calibrate  # noqa: E402
+# The world's rules live in tl_world.py (the task gym builds the same world without this script's patches)
+from tl_world import WORLD_SET, world, world_set  # noqa: E402,F401
 
-# G2a's effort-0.5 world (the pool's training world), plus the three kinds
-WORLD_SET = ("wage_rule=pack,eat_pack_action=true,forced_share=0,initial_food_fraction=0,carry_body_ratio=1,"
-             "post_pain=0.01,unemployment_dole=true,sandbox=true,sandbox_wage=0.4,sandbox_effort=0.5,"
-             "sandbox_per_npc=true,sandbox_filler=true,sandbox_countup=true")
 ARMS = ("script", "brains")
 # The script eats for itself: `eat_need` when its lowest nutrient is under EAT_BELOW and its pack holds food.
 # Every eat action but eat_pack eats from the ground, else from the pack (sim/reference.py `_eat`), so in a
@@ -251,16 +248,6 @@ class Measure:
         out["pairs"] = len(p["open"])
         out["pairs_both_done"] = sum(1 for i, a, b in p["open"] if (i, a) in p["cd_done"] and (i, b) in p["cu_done"])
         return out
-
-
-def world_set(extra: str) -> str:
-    """WORLD_SET with --extra-set's rules after it (a later key wins: `parse_overrides` reads left to right)."""
-    return f"{WORLD_SET},{extra}" if extra else WORLD_SET
-
-
-def world(scale: float, dims: int = 2, wage: float = 1.0, extra: str = "") -> dict:
-    ns = argparse.Namespace(food=0.0, posts=2, wage=wage, meal_breaks=5, set=world_set(extra))
-    return z_calibrate.world(dims, ns, scale)
 
 
 def play(task: tuple) -> list[dict]:

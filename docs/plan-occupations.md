@@ -80,6 +80,16 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
   tests passing, information card posted; TL3b the gym run in 2D and 4D with a race check; TL3c race-loop rounds from
   the gym groups, measured. The 4D loop runs flat at hunger x1.0 with wage 4 (the AI-LLM's choice, vetoable: no
   tested scale is easy for Z5's hall in this world, and x1.0 is its own training end and the least deadly tested).
+- **TL3a built (2026-12-10, leg-20261210-130341):** `scripts/task_gym.py` (its docstring holds the AI-LLM's design,
+  vetoable): `pg_gym.py`'s shape, only the sandbox weights mutate (the `sandbox` output's row and bias, the task,
+  filler and count-up senses' columns). Four stages, easiest first, all with the three kinds on so the brain's shape
+  never changes: 1 the countdown with 20-tick countdowns, the walk in, fixed posts and no far pain; 2 the countdown in
+  the TL world; 3 the countdown and the count-up; 4 all three (the race world's own pay). Score: sandbox pay minus
+  every press's effort priced in food (`press_price`: a task's pay buys ~220 presses, so spam stays cheap, as in the
+  race; refused presses printed beside it), per 1,000 on-shift ticks. Gym-only: founders start adult, so each holds a
+  post from tick 1, and breeding is out of reach. Starts: 2D `snapshots/tl-best-2d` (TL2's pool), 4D
+  `snapshots/z5-best-4d`. The TL world's rules moved to `scripts/tl_world.py`, their one home (o5s_test.py imports
+  them).
 
 ### Owners loiter, everyone else is pushed out (queued: relay item LW; card LW-a decided 2026-12-09)
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;
@@ -172,7 +182,7 @@ skill-gym exception, above).
 | O4 switch events and controller assignment | not started |
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
-| O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3, the task gym, next |
+| O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3a (the task gym) built 2026-12-10; TL3b, its runs in 2D and 4D, next |
 | O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; the owners-loiter rule queued (relay item LW) |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
 | The potty gym and its "hole here" sense | done for the forager (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 done 2026-12-10 (race-loop rounds from `snapshots/pg-clean-{2d,4d}`, pools `snapshots/pg-clean-loop-{2d,4d}`; burying kept but slipping, RELATIONSHIPS). Each later net goes through the gym when it is built |
