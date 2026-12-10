@@ -14,7 +14,7 @@ import json
 import math
 from pathlib import Path
 
-from . import creatures, keyed, sandbox
+from . import compost, creatures, keyed, sandbox
 from .brain import Brain
 from .npc import NPC, random_memory_net, slot_inputs
 from .work import work_inputs
@@ -27,11 +27,11 @@ TRAILING_ACTIONS = ("eat_pack", "dig", "sandbox", "strike")
 
 def queue_start(sim) -> int:
     """Where the reaction queue's one-hots start in the sense vector. The groups
-    after it are the memory slots, the work senses, then the creature senses
-    (Simulation.sense_layout is the reference; tests/test_compost.py and
+    after it are the memory slots, the work senses, the creature senses, then the "hole here"
+    sense (Simulation.sense_layout is the reference; tests/test_compost.py and
     tests/test_creatures.py check the two agree)."""
     return (sim.n_inputs - sim.cfg.reaction_queue * sim.n_actions - slot_inputs(sim.cfg) - work_inputs(sim.cfg)
-            - creatures.inputs(sim.cfg))
+            - creatures.inputs(sim.cfg) - compost.inputs(sim.cfg))
 
 
 def add_new_outputs(brain: Brain, sim) -> Brain:
@@ -131,7 +131,8 @@ def seed_brains(sim, pool: list[dict]) -> None:
     # from a sandbox world without the chime seeds a chime world (review 2026-12-01).
     extra = sandbox.input_groups(sim.cfg) if sim.cfg.n_posts else ()
     groups = [g for g in (sim.cfg.reaction_queue * sim.n_actions, slot_inputs(sim.cfg),
-                          work_inputs(sim.cfg) - sum(extra), *extra, creatures.inputs(sim.cfg)) if g]
+                          work_inputs(sim.cfg) - sum(extra), *extra, creatures.inputs(sim.cfg),
+                          compost.inputs(sim.cfg)) if g]   # the "hole here" sense: relay item PG
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]

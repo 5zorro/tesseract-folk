@@ -63,7 +63,7 @@ _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
 STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts", "worker_net",
               "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision",
               "eat_pack_action", "compost_holes", "sandbox", "sandbox_chime", "sandbox_chime_memory", "sandbox_per_npc", "sandbox_filler", "sandbox_countup", "walls", "wall_door_width",
-              "hunting")
+              "hunting", "hole_sense")
 PRECISIONS = {"float64": np.float64, "float32": np.float32}
 # World arrays stacked by a batch (each World keeps a view of its row).
 WORLD_ARRAYS = ("soil", "food", "poop", "stink", "scent", "capacity", "zones", "need_distance", "profiles",
@@ -281,7 +281,7 @@ class Simulation:
         queue = c.reaction_queue * self.n_actions
         return (n + 4 + t + t + d * t + 1 + d + 1 + t + 2
                 + 1 + d + d + 1 + 1 + m + 1 + scent + craving + mate + queue + slot_inputs(c)
-                + work.work_inputs(c) + creatures.inputs(c))
+                + work.work_inputs(c) + creatures.inputs(c) + compost.inputs(c))
 
     def brain_spec(self) -> tuple:
         """What every brain here must look like: Brain.check's arguments."""
@@ -327,6 +327,8 @@ class Simulation:
             parts += [("work", work.work_inputs(c))]
         if c.hunting:                 # last (docs/plan-hunting.md HU2), so older brains widen by appending
             parts += [("creatures", creatures.inputs(c))]
+        if c.hole_sense:              # after the creatures (relay item PG), for the same reason
+            parts += [("hole_here", compost.inputs(c))]
         out, at = {}, 0
         for name, size in parts:
             out[name] = slice(at, at + size)
@@ -1123,6 +1125,9 @@ class Batch:
             parts.append(self._work_senses(slots, wn, half))
         if self.sims[0].cfg.hunting:  # HU2, one NPC at a time through the reference's helper (exact)
             parts.append(np.array([creatures.sense(self.sims[w], NPCView(P, s))
+                                   for s, w in zip(slots.tolist(), wn.tolist())]).reshape(n, -1))
+        if self.sims[0].cfg.hole_sense:  # relay item PG: one NPC at a time through compost.sense (exact)
+            parts.append(np.array([compost.sense(self.sims[w], NPCView(P, s))
                                    for s, w in zip(slots.tolist(), wn.tolist())]).reshape(n, -1))
         obs = np.concatenate(parts, axis=1, dtype=self.float)
         assert obs.shape == (n, self.sims[0].n_inputs), obs.shape

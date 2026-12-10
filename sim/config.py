@@ -347,6 +347,10 @@ class Config:
     compost_holes: bool = False
     compost_city_radius: float = 4.0
     compost_hole_ticks: int = 300
+    # The "hole here" sense (5zorro, 2026-12-09, relay item PG: "add a 'hole here' sense", so the potty
+    # gym's "dig, then poop in it" can be learned in one step): one input, 1.0 while the NPC's cell holds
+    # an open hole. Needs compost_holes. Last in the sense vector, so older brains widen by appending.
+    hole_sense: bool = False
     # Sandbox duties (plan-occupations O5, 5zorro 2026-11-29; sim/sandbox.py): an
     # occupation area of sandbox_width x sandbox_depth cells (axes 0 and 1) from each
     # post's cell, two stations at its corners, one task at a time on shift that a

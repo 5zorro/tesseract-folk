@@ -210,7 +210,7 @@ class ReferenceSimulation:
         queue = c.reaction_queue * self.n_actions
         return (n + 4 + t + t + d * t + 1 + d + 1 + t + 2
                 + 1 + d + d + 1 + 1 + m + 1 + scent + craving + mate + queue + slot_inputs(c)
-                + work.work_inputs(c) + creatures.inputs(c))
+                + work.work_inputs(c) + creatures.inputs(c) + compost.inputs(c))
 
     def brain_spec(self) -> tuple:
         """What every brain here must look like: Brain.check's arguments."""
@@ -310,6 +310,8 @@ class ReferenceSimulation:
                 parts.append(sandbox.sense(self, npc))      # O5: the open task's "smell"
         if cfg.hunting:
             parts.append(creatures.sense(self, npc))        # HU2: creature scent and relative level
+        if cfg.hole_sense:
+            parts.append(compost.sense(self, npc))          # relay item PG: an open hole on my cell
         obs = np.concatenate(parts, dtype=float)
         assert obs.size == self.n_inputs, (obs.size, self.n_inputs)
         return obs

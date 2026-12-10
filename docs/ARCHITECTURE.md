@@ -94,7 +94,8 @@ sense a wall except by `moved` = 0 after a bump.
 | Worker net (a second net, switched in by the shift); frozen forager | yes | off | `worker_net`, `worker_lead_ticks`, `freeze_forager` | `sim/brain.py`, `sim/work.py` (`worker_in_charge`) | `test_worker_net.py` | plan-occupations O3 |
 | Controllers (a script or an outside model drives one NPC) | partial: scripted, sense-only and still controllers built; the AI-model pawn is a stub | none | | `sim/controllers.py` | `test_still_controller.py`, `test_simulation.py`, `test_senses.py` | DESIGN §8; ROADMAP M8 |
 | A manager net choosing among subnets | **no** | | | | | Shelf O3c-m (open); 5zorro 2026-11-29: only after several warm subnets exist, each frozen from its hall |
-| A "hole here" sense, a wall sense | **no** | | | | | plan-occupations "The potty gym" (hole sense decided 2026-12-09); openitems "A wall sense" (relay item WS) |
+| "Hole here" sense (1.0 while my cell holds an open compost hole; last in the sense vector) | yes | off | `hole_sense` (needs `compost_holes`) | `sim/compost.py` (`inputs`, `sense`), both engines | `test_hole_sense.py` | plan-occupations "The potty gym" (5zorro 2026-12-09; relay item PG) |
+| A wall sense | **no** | | | | | openitems "A wall sense" (relay item WS) |
 | Sight | **no** | | | | | Shelf SC1-a; walls block it (plan-sidescroller rung 1) |
 
 **Planned subnets and their gyms (decided by 5zorro, not built; added 2026-12-09).** Each subnet is
@@ -201,7 +202,7 @@ All live in `scripts/`; each script's docstring holds its command line and the p
 | Memory gym | yes | Does a brain use memory when a sense requires it (the chime)? | `g1_gym.py` | `test_g1_gym.py` | plan-memory-reaction MR3 |
 | Task-world test | yes | A hand-built script against untrained brains on the three task kinds | `o5s_test.py`, `o5b_calibrate.py` | `test_o5b_calibrate.py` | plan-occupations "O5s3" |
 | Hunter gym (random brains, stationary prey, thinned step by step) | **no** | | | | plan-hunting HU4 (5zorro's design, 2026-12-09) |
-| Potty gym (race to dig, then to poop in the hole) | **no** | | | | plan-occupations "The potty gym" (5zorro's design, 2026-12-09) |
+| Potty gym (select on digging before pooping, then on burying) and its race check | yes | Mutates only the potty weights of a hall's brains; the kept group goes back to the race world against the hall | `pg_gym.py`, `pg_race_check.py` | `test_pg_gym.py` | plan-occupations "The potty gym" (5zorro's stages; the AI-LLM's details, vetoable) |
 | Probes and one-off measurements | yes | `probe_*.py`, `t1_walls.py`, `z_calibrate.py`, `o3c_two_halls.py`, `d4_dig_knockout.py` and others | `scripts/` | `test_research_scripts.py` (some) | the plan section each docstring names |
 
 ## 8. Viewer
