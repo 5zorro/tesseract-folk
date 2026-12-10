@@ -50,7 +50,7 @@ exists, so the 4D arm starts from Z5's 4D hall (`snapshots/z5-best-4d`) and meet
 untrained. If a task kind stays unlearned, one gym per task kind follows (5zorro's idea above). Not
 built: 5zorro's "radius around the sandbox that is still 'on shift'".
 
-### Owners loiter, everyone else is pushed out (waiting on 5zorro, card LW-a)
+### Owners loiter, everyone else is pushed out (queued: relay item LW; card LW-a decided 2026-12-09)
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;
 everyone else feels pain there, so the loiter band has pressure to sit outside the area.
 Today every worker has the same role; `post_pain` already is the "everyone else" half.
@@ -131,7 +131,7 @@ skill-gym exception, above).
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
 | O5s step 4 training rounds | queued (relay item TL; card O5s-a decided 2026-12-09) |
-| O5L the loiter world (LW1-LW6) | waiting on 5zorro (card LW-a); LW1-LW6 done 2026-12-06 |
+| O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; the owners-loiter rule queued (relay item LW) |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
 | The potty gym and its "hole here" sense | queued (relay item PG, first in line, 2026-12-09) |
 | Compost holes | done 2026-11-28 |

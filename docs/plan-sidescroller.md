@@ -208,8 +208,9 @@ not before (except the sight card, which rung 1 needs now).
     collapses themselves are spread over the box. Reading (model, untested): the brains' direction
     senses wrap (card T1-a), so NPCs heading the wrap way stand at the wall and poop there. So the door
     ladder has no gradient to climb: against no walls no width can pass (the border is in every
-    rung), and against the border every width would pass at once. Step 2 waits on 5zorro (Shelf card
-    WL-a); predictions C1-C5 in the private predictions log, "item WL step 1".
+    rung), and against the border every width would pass at once. Card WL-a decided 2026-12-09
+    (5zorro): no doorway ladder; two probes of the border's cost (relay item WL), then the queued fixes
+    (items PG and WS); predictions C1-C5 in the private predictions log, "item WL step 1".
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),

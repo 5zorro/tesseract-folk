@@ -30,7 +30,7 @@ occupation takes over; see "The AI-model pawn").
 
 ## Open work
 
-### MR3, the chime in a one-task-per-worker world (waiting on 5zorro, card G3-a)
+### MR3, the chime in a one-task-per-worker world (queued: relay item G3; card G3-a decided 2026-12-09)
 No brain has used the chime, with learned memory or a scripted buffer, with free or costly
 presses. Two causes were left (model, untested): about 15 workers shared each post's one task, so
 following the chime paid one worker in 15; and once the cue fades the buffer names the station
@@ -117,7 +117,7 @@ What this means for MR1-MR4:
 | MR2c sparse-food world | parked by 5zorro 2026-11-18 |
 | MR3 G1a the chime gym | done 2026-11-30 (no skill) |
 | MR3 G2 sandboxing first, then the chime; effort | done 2026-12-05 (no skill) |
-| MR3 G3 the scripted chime where guessing costs | waiting on 5zorro (card G3-a); G3 done 2026-12-06 (no skill) |
+| MR3 G3 the scripted chime where guessing costs | queued (relay item G3: the rerun with per-NPC tasks); G3 done 2026-12-06 (no skill) |
 | MR3 G1b the manager net's memory options | waiting on 5zorro (card O3c-m) |
 | The obstruction gym | not started (needs a sight model) |
 | MR4 one brain vs two nets | superseded by plan-occupations O3 (one brain vs two on a real second job) |
