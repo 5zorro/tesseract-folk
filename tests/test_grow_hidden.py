@@ -100,3 +100,44 @@ def test_race_fit_grows_a_narrower_brain():
     sim = Simulation(Config(**SMALL, hidden_units=16, seed=2), log_every=1000)
     narrow = Brain.random(sim.n_inputs, 8, sim.n_outputs, np.random.default_rng(0))
     assert fit(narrow, sim).n_hidden == 16
+
+
+def test_race_fit_keeps_outputs_and_splits_the_grown_forager():
+    """fit grows before the worker split (as seed_brains), so the worker is an exact copy (review F1)."""
+    from scripts.o2_race import fit
+    sim = Simulation(Config(**SMALL, hidden_units=16, worker_net=True, n_posts=1, seed=2), log_every=1000)
+    narrow = Brain.random(sim.n_inputs, 8, sim.n_outputs, np.random.default_rng(0))
+    fitted = fit(narrow, sim)
+    assert fitted.n_hidden == 16 and fitted.worker.n_hidden == 16
+    assert (fitted.worker.w1 == fitted.w1).all()
+    xs = np.random.default_rng(1).normal(size=(20, sim.n_inputs))
+    assert np.allclose(outputs(fitted, xs), outputs(narrow, xs), rtol=0, atol=1e-12)
+
+
+def test_race_fit_refuses_a_wider_brain():
+    from scripts.o2_race import fit
+    sim = Simulation(Config(**SMALL, hidden_units=8, seed=2), log_every=1000)
+    with pytest.raises(ValueError, match="hidden units"):
+        fit(Brain.random(sim.n_inputs, 16, sim.n_outputs, np.random.default_rng(0)), sim)
+
+
+def test_seeded_entries_grow_with_their_own_keyed_draws():
+    narrow = Simulation(Config(**SMALL, hidden_units=8, seed=1), log_every=1000)
+    brain = narrow.npcs[0].brain
+    pool = [{"brain": brain, "generation": 0, "fitness": 0.0} for _ in range(2)]   # the same brain twice
+    wide = Simulation(Config(**SMALL, hidden_units=16, seed=2), log_every=1000)
+    seed_brains(wide, pool)
+    a, b = wide.npcs[0].brain, wide.npcs[1].brain
+    assert (a.w1[:8] == b.w1[:8]).all() and not (a.w1[8:] == b.w1[8:]).all()   # keyed by pool index
+
+
+def test_bs_distinct_groups_clones_and_holds_seeds_out():
+    from scripts.bs_distinct import distinct, summary
+    rng = np.random.default_rng(0)
+    a, b = Brain.random(6, 4, 3, rng), Brain.random(6, 4, 3, rng)
+    pool = [{"brain": a}, {"brain": a}, {"brain": b}]
+    assert distinct(pool) == [[0, 1], [2]]
+    rows = [{"entry": e, "seed": s, "founder_ticks": 1000, "founder_collapses": (1 if e == 2 else 2) + (s == 0)}
+            for e in range(3) for s in range(4)]
+    s = summary(pool, rows, train_seeds=1)
+    assert s["distinct"] == 2 and s["best_held"] == 1.0 and s["best_train"] == 2.0

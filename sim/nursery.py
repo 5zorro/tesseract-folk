@@ -34,6 +34,19 @@ def queue_start(sim) -> int:
             - creatures.inputs(sim.cfg) - compost.inputs(sim.cfg))
 
 
+def grow_to_world(brain: Brain, sim, rng) -> Brain:
+    """A pool brain fitted to this world's hidden width (plan-brain-size BS1): a narrower one gains
+    silent hidden units (`Brain.grow_hidden`); a wider one is refused (shrinking can't keep what it
+    does). Call it before `split_worker`, so a split worker stays an exact copy of its forager.
+    The one home of this rule: `seed_brains` and `o2_race.fit` both call it."""
+    if brain.n_hidden > sim.cfg.hidden_units:
+        raise ValueError(f"a pool brain doesn't fit this world: it has {brain.n_hidden} hidden units, the world "
+                         f"{sim.cfg.hidden_units} (a narrower brain grows; a wider one can't shrink)")
+    if 0 < brain.n_hidden < sim.cfg.hidden_units:
+        brain = brain.grow_hidden(sim.cfg.hidden_units, rng)
+    return brain
+
+
 def add_new_outputs(brain: Brain, sim) -> Brain:
     """`brain` with the trailing outputs this world has and it lacks.
 
@@ -136,10 +149,10 @@ def seed_brains(sim, pool: list[dict]) -> None:
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]
-    # A narrower brain (plan-brain-size BS1: the width race starts every width from the same hall) gains
-    # silent hidden units, keyed by its pool index; a wider one fails the check below.
-    pool = [{**e, "brain": e["brain"].grow_hidden(sim.cfg.hidden_units, sim.keys.stream(0, i, keyed.GROW_HIDDEN))}
-            if 0 < e["brain"].n_hidden < sim.cfg.hidden_units else e for i, e in enumerate(pool)]
+    # The world's hidden width (plan-brain-size BS1: the width race starts every width from the same
+    # hall): a narrower brain gains silent units, keyed by its pool index; a wider one is refused.
+    pool = [{**e, "brain": grow_to_world(e["brain"], sim, sim.keys.stream(0, i, keyed.GROW_HIDDEN))}
+            for i, e in enumerate(pool)]
     if sim.cfg.memory_slots:
         pool = [{**e, "brain": e["brain"].with_memory(
                     random_memory_net(sim.cfg, sim.n_inputs, sim.keys.stream(0, i, keyed.MEMORY_NET)))}

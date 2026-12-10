@@ -9,7 +9,9 @@ posts, shifts and walks are all in play, unlike the gym.
 Arms: the hall as fitted (its dig output at the warm-start bias: the floor) and the gym's kept group
 (`pg_gym.py --save`). Each entry is raced as the races do (`o2_race.race_brains`: clonal worlds, shared
 scenarios). Reported per arm: buried share (hole poops / (poops + accidents), every NPC in the world), the
-founders' collapses per 1,000 founder-ticks, fed to mate, and potty collapses (world totals). And rule R2's
+founders' collapses per 1,000 founder-ticks, fed to mate, and potty collapses (world totals); per 1,000 NPC-ticks, poop events, refused digs, potty and hunger collapses and
+outhouse poops (a worker walked to its post's outhouse when urgent, not in the buried share's poops), and the mean
+body mass. And rule R2's
 Price check for the race loop that follows: across every raced entry, the Spearman link between buried
 share and the race's two scores (founders' collapses, fed). Measured, not selected on.
 
@@ -55,7 +57,7 @@ class Extra:
     """Per world, beside race_brains' counts: refused digs (a refused dig does nothing, so it idles: hunger
     runs idle_hunger_multiplier faster after idle_grace_ticks) and NPC-ticks (every NPC, to put world
     totals on a per-NPC-tick footing: arms that breed differently fill their worlds differently) and body mass
-summed over NPC-ticks (mass reaches the bowel at metabolism_rate x body a tick, so smaller bodies poop less often)."""
+    summed over NPC-ticks (mass reaches the bowel at metabolism_rate x body a tick, so smaller bodies poop less often)."""
 
     def __init__(self, sim):
         self.sim, self.npc_ticks, self.body_ticks = sim, 0, 0.0
@@ -112,7 +114,8 @@ def per_entry(rows: list[dict]) -> list[dict]:
                                    if all("work_outhouse_poops" in r for r in rs) else float("nan")),
                     # mean body mass per NPC-tick; nan in rows saved before body_ticks was counted
                     "body": (sum(r["body_ticks"] for r in rs) / sum(r["npc_ticks"] for r in rs)
-                             if all("body_ticks" in r for r in rs) else float("nan"))})
+                             if all("body_ticks" in r for r in rs) and sum(r["npc_ticks"] for r in rs)
+                             else float("nan"))})
     return out
 
 
@@ -143,7 +146,7 @@ def report(saved: dict) -> None:
             continue
         print(f"Price check ({arm}, {len(sub)} entries): buried vs founders' collapses "
               f"{spearman(b, [e['collapses'] for e in sub]):+.2f}, vs fed {spearman(b, [e['fed'] for e in sub]):+.2f}")
-    print("buried: hole poops / (poops + accidents), world totals; collapses: the founders' per 1,000 founder-ticks; "
+    print("buried: hole poops / (poops + accidents), world totals (outhouse poops not counted); collapses: the founders' per 1,000 founder-ticks; "
           "potty/stink/hunger (nutrient + body starving): world collapses by cause per race")
 
 

@@ -47,7 +47,7 @@ from sim import Config, Simulation  # noqa: E402
 from sim import keyed  # noqa: E402
 from sim.config import parse_overrides  # noqa: E402
 from sim.simulation import Batch  # noqa: E402
-from sim.nursery import add_new_outputs  # noqa: E402
+from sim.nursery import add_new_outputs, grow_to_world  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
 from sim.stats import CAUSES  # noqa: E402
 from sim.sandbox import SANDBOX_COUNTERS  # noqa: E402
@@ -73,15 +73,17 @@ def fit(brain, sim):
     then work senses at zero weight. In that order: widening first shifted every
     input after the queue (fresh review 2026-11-27; the first potty run's round 0).
     Last, in a world with worker nets (O3), a one-net brain gets a worker that is an
-    exact copy of its forager, as seed_brains splits a pool (else setting it raises). A brain narrower
-    than the world's hidden_units gains silent hidden units (plan-brain-size BS1)."""
+    exact copy of its forager, as seed_brains splits a pool (else setting it raises). Before that split, the
+    world's hidden width (`nursery.grow_to_world`, plan-brain-size BS1)."""
     brain = add_new_outputs(brain, sim)
     if brain.n_in < sim.n_inputs:
         brain = brain.widen(sim.n_inputs)
+    # The hidden width before the worker split, as seed_brains. Keyed at entity 0: fit sees one brain, not
+    # its pool index, so brains fitted into one world share the new units' incoming weights; they are
+    # silent (zero outgoing), so what a race measures doesn't depend on them.
+    brain = grow_to_world(brain, sim, sim.keys.stream(0, 0, keyed.GROW_HIDDEN))
     if sim.cfg.worker_net and brain.worker is None:
         brain = brain.split_worker()
-    if 0 < brain.n_hidden < sim.cfg.hidden_units:   # plan-brain-size BS1: silent new units, as seed_brains
-        brain = brain.grow_hidden(sim.cfg.hidden_units, sim.keys.stream(0, 0, keyed.GROW_HIDDEN))
     return brain
 
 

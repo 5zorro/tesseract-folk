@@ -45,7 +45,7 @@ tick is measured too (a wider net is slower; 5zorro prefers measuring the leaner
   zero food, 6 rounds, hunger 0.2 -> 0.35, mutations 120 -> 30 a child, `--score fed+collapses`,
   `--start snapshots/z3-best-2d`. Arms: `hidden_units` 16 (control: E1's own "none" run,
   rerun: E1's own "none" run, `snapshots/e1-none-2d`, can't serve, because it ran before
-  `walk_around_walls` became the default on 2026-12-08), 32 and 48
+  `walk_around_walls` became the default on 2026-12-08; the rerun then reproduced it exactly, since walls are off: it could have served), 32 and 48
   (`--set hidden_units=...`, grown in BS1). Mutations stay per child (`mutations_per_birth`), so wider
   nets change each weight less often: that is part of what is measured.
 - **4D (relay rule R6):** the same at 16 and 32 from Z5's 4D hall (`snapshots/z5-best-4d`), Z5's
@@ -87,6 +87,6 @@ tick is measured too (a wider net is slower; 5zorro prefers measuring the leaner
 | Step | State |
 |---|---|
 | BS1 | done (leg-20261210-010338): `Brain.grow_hidden`, called in `nursery.seed_brains` and `o2_race.fit`, keyed draw `keyed.GROW_HIDDEN`; `tests/test_grow_hidden.py`; full suite and fingerprints unchanged |
-| BS2 | 2D done (leg-20261210-010338): 32 no better than 16 (RELATIONSHIPS "Brain"; commands `runs/relay-BS/commands.txt`); 4D 16 vs 32 and the 48 arm waiting on 5zorro (card BS-a) |
+| BS2 | 2D done (leg-20261210-010338): 32 no better than 16 (RELATIONSHIPS "Brain"; commands `runs/relay-BS/commands.txt`). The measure changed: the founders' collapses above, averaged over a pool's entries with breeding on, gave either sign (clones, crowding), so the result is per distinct brain with breeding off, best chosen on 6 seeds and scored on 14 others (`scripts/bs_distinct.py`); at x0.35 both widths sit at the floor (0.03 and 0.02); cost per tick was not timed as planned: the loops' wall time a round (+5%) stands in; 4D 16 vs 32 and the 48 arm waiting on 5zorro (card BS-a) |
 | BS3 | not started (only if BS2 shows a difference: none in 2D; 4D waits on card BS-a) |
 | BS4 | not started |

@@ -74,7 +74,7 @@ Traps that already bit us, by area. Add to this when something surprises you.
   collapses per entry tracked population, Spearman +0.7): with breeding on, the same two pools came out 19% one way
   on the first 8 entries and 15% the other way on all 20. Compare distinct brains (group identical weights), with
   breeding off (`reproduce_min_mass` out of reach), and pick a best brain on some seeds and score it on others.
-  Status: not guarded (the item's scratch analysis; predictions.md has the steps). Found in: `predictions.md`,
+  Status: guarded for item BS (`scripts/bs_distinct.py`); other pool comparisons still average entries. Found in: `predictions.md`,
   2026-12-10, "item BS", BS2-1b and BS2-1c'.
 - **`actions_off` changes a brain's shape (found 2026-12-10).** Turning an action off removes its output and its
   reaction-queue inputs, so a pool bred with the action no longer fits (`actions_off=mate`: 99 inputs vs 96, a

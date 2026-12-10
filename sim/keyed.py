@@ -39,7 +39,7 @@ CHIME = 14       # which station a sandbox chime names (keyed by post index; rel
 POST_MOVE = 15   # a post's next place when its shift ends (keyed by tick and post index; Config.post_moves, LW2)
 CREATURE_SPAWN = 16   # where a new creature appears (keyed by creature id; sim/creatures.py, HU1)
 CREATURE_MOVE = 17    # which open neighbour a creature steps to (keyed by creature id; sim/creatures.py)
-GROW_HIDDEN = 18      # new hidden units' incoming weights for a narrower pool brain (keyed by pool index; plan-brain-size BS1)
+GROW_HIDDEN = 18      # new hidden units' incoming weights for a narrower pool brain (keyed by pool index in seed_brains, 0 in o2_race.fit; plan-brain-size BS1)
 SCRIPT = 100     # measurement scripts' own draws (scripts/, never sim/)
 
 _GOLDEN = np.uint64(0x9E3779B97F4A7C15)
