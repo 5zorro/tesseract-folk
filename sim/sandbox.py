@@ -491,6 +491,15 @@ def to_state(sim) -> dict:
     return out
 
 
+def check_owners(sim) -> None:
+    """After a snapshot's NPCs are loaded: a living post holder's open count-up has its target now or ahead
+    (the rules expire it the tick after its target; only a dead owner's record may lie in the past)."""
+    for npc in sim.npcs:
+        c = sim.countup.get(int(npc.id))
+        if npc.alive and npc.post >= 0 and c is not None and c[STATION] >= 0 and c[TARGET] < sim.tick:
+            raise ValueError("sandbox count-up records have a target outside their window")
+
+
 def from_state(sim, state: dict | None) -> None:
     sim.tasks = fresh_tasks(sim.cfg.n_posts)
     sim.sandbox_done = {}
@@ -523,10 +532,12 @@ def from_state(sim, state: dict | None) -> None:
         raise ValueError("sandbox count-up records don't fit this world's stations")
     if countup and not sim.cfg.sandbox_countup:
         raise ValueError("sandbox count-up records in a world without sandbox_countup")
-    # an open count-up's target lies within its window from now (fresh review 2026-12-06, F2: a far target
-    # gave a huge "ticks to target" sense); a filler's wait is at most sandbox_filler_ticks
-    if any(c[STATION] >= 0 and not sim.tick <= c[TARGET] <= sim.tick + sim.cfg.sandbox_countup_ticks
-           for c in countup.values()):
+    # an open count-up's target is at most its window ahead (fresh review 2026-12-06, F2: a far target gave a
+    # huge "ticks to target" sense); a filler's wait is at most sandbox_filler_ticks. A past target is a state
+    # the rules make: a dead owner's open record isn't advanced, only dropped at the next day's start (step),
+    # so a snapshot saved mid-day holds it (relay item TL, 2026-12-10: the race loop's nurseries). Whether a
+    # past target belongs to a living owner is checked once the NPCs are loaded (check_owners).
+    if any(c[STATION] >= 0 and c[TARGET] > sim.tick + sim.cfg.sandbox_countup_ticks for c in countup.values()):
         raise ValueError("sandbox count-up records have a target outside their window")
     if any(r[FILLER_NEXT] > sim.tick + sim.cfg.sandbox_filler_ticks for r in filler.values()):
         raise ValueError("sandbox filler records wait longer than sandbox_filler_ticks")

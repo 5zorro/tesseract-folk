@@ -757,3 +757,22 @@ def test_loaded_countup_and_filler_records_must_fit_their_windows():
         with pytest.raises(ValueError, match="window|longer than"):
             sandbox.from_state(sim, state)
     sandbox.from_state(sim, {**base, "countup": [[1, 1, sim.tick + 3, 0, 1]], "filler": [[1, sim.tick + 5, 0]]})
+
+
+def test_a_dead_owners_past_countup_survives_a_snapshot_but_a_living_owners_does_not(tmp_path):
+    """Relay item TL (2026-12-10): a dead owner's open count-up isn't advanced, only dropped at the next day's
+    start, so a snapshot saved mid-day holds a past target; the loader refused it and the race loop crashed.
+    A living post holder's past target is still refused (the rules never make one)."""
+    sim = Simulation(Config(**{**BASE, "initial_npcs": 6, "min_population": 4, "seed": 9, "sandbox_per_npc": True,
+                               "sandbox_countup": True}))
+    sim.run(30)
+    assert sim.tick % sim.cfg.day_length                       # mid-day: the drop hasn't run
+    sim.countup[10_000] = [1, sim.tick - 7, 0, 3]               # a dead owner's open record, target 7 ticks past
+    save_snapshot(sim, tmp_path / "dead")
+    back = load_snapshot(tmp_path / "dead")
+    assert back.countup == sim.countup
+    holder = next(n for n in sim.npcs if n.alive and n.post >= 0)
+    sim.countup[int(holder.id)] = [1, sim.tick - 1, 0, 3]
+    save_snapshot(sim, tmp_path / "living")
+    with pytest.raises(ValueError, match="window"):
+        load_snapshot(tmp_path / "living")

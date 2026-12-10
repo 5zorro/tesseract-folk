@@ -138,6 +138,14 @@ Traps that already bit us, by area. Add to this when something surprises you.
   so a done/opened share from a per-NPC world isn't comparable with a shared-task world's. Status: guarded
   for the two helpers; the scripts are open items. Found in: the fresh review of O5s1, 2026-12-06 (relay
   `relay/review-leg-20261206-040418.md`).
+- **A dead owner's task records linger until the next day's start (found 2026-12-10).** Per-NPC countdowns and
+  count-ups are advanced only for living post holders and dropped once a day (`sim/sandbox.py` `step`), so a
+  snapshot saved mid-day holds dead owners' open count-ups with targets in the past. The loader refused them
+  ("count-up records have a target outside their window"), which crashed relay item TL's race loop after its
+  nurseries trained. Fixed: the loader's past-target check applies only to living owners (`sandbox.check_owners`,
+  after the NPCs load); the far-target guard (F2) still covers every record. Status: fixed. Guarded by:
+  `tests/test_sandbox.py` (`test_a_dead_owners_past_countup_survives_...`, fails on the old code). Found in:
+  `predictions.md`, 2026-12-10, "item TL".
 - **Every eat action but eat_pack eats the pack when the ground is bare (found 2026-12-06).** `eat`, `eat_need`
   and `eat_most` take "a bite from the ground, else from the inventory" (`sim/reference.py` `_eat`). In the
   zero-food worlds that is how brains eat their pay (eat_pack is almost never chosen: 0-2 a world), so a

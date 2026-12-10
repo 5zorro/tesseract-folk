@@ -162,4 +162,5 @@ def load_snapshot(path: str | Path, log_every: int = 100) -> Simulation:
     for brain in [n.brain for n in npcs] + [e["brain"] for e in hall_of_fame + candidates]:
         brain.check(*sim.brain_spec())                                    # before they're stored
     sim.npcs, sim.hall_of_fame, sim.trials = npcs, hall_of_fame, candidates
+    sandbox.check_owners(sim)                                             # needs the NPCs
     return sim
