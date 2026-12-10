@@ -36,8 +36,7 @@ plans are deleted; their lasting results are in ARCHITECTURE and RELATIONSHIPS.
   deleted; the occupations and memory plans were cut to their open work; this handoff was cut
   to the current state. Every older pointer still opens through RELATIONSHIPS "Archived
   plans".
-- **The relay is PAUSED** (`relay/goal.md`) until 5zorro sets it RUNNING and turns its hourly
-  task on. 5zorro queued six items on 2026-12-09 (the order: the
+- **The relay is RUNNING** (`relay/goal.md`; 5zorro restarted it 2026-12-09, hourly task on). 5zorro queued six items on 2026-12-09 (the order: the
   "Order:" line above the relay's Items table). Legs now follow the carry-on rules R1-R7 (card RL-a, 5zorro
   2026-12-09: build what 5zorro endorsed, off by default, instead of carding it; no item ends
   at a step 0; 2D and 4D). Planned but unbuilt nets and gyms: ARCHITECTURE "Planned subnets".
