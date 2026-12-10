@@ -104,14 +104,18 @@ def task_parts(sim, parts: str = "sandbox") -> tuple[list[int], list[int]]:
     return rows, list(range(work.stop - sandbox.inputs(sim.cfg), work.stop))
 
 
-def press_price(sim) -> float:
-    """Food that replaces one press's effort at the best rate the world feeds: a press takes sandbox_effort x
-    nutrient_decay from every nutrient; a bite of food (bite_size) gives nutrition_per_bite x its profile (no
-    satiation), averaged over the food types."""
+def food_per_tick(sim) -> float:
+    """Food that replaces one tick of nutrient_decay at the best rate the world feeds: a tick takes nutrient_decay
+    from every nutrient; a bite of food (bite_size) gives nutrition_per_bite x its profile (no satiation), averaged
+    over the food types. hu4_gym's upkeep uses it too."""
     c = sim.cfg
-    lost = c.sandbox_effort * c.nutrient_decay * c.n_nutrients
     per_food = c.nutrition_per_bite / c.bite_size * float(np.asarray(sim.world.profiles).sum(axis=1).mean())
-    return lost / per_food
+    return c.nutrient_decay * c.n_nutrients / per_food
+
+
+def press_price(sim) -> float:
+    """Food that replaces one press's effort: a press takes sandbox_effort ticks of nutrient_decay."""
+    return sim.cfg.sandbox_effort * food_per_tick(sim)
 
 
 def world_at(rules: dict, seed: int, founders: int, brain) -> Simulation:

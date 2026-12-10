@@ -243,6 +243,9 @@ gets a prediction in `predictions.md` before its run.
   kind against the kind's speed (card HU-c: kind B is fast and flees). Once HU3's throws exist, the
   share of kills by throw per kind; the prediction says how much before the run.
 - **Why:** level 1's goal is a net that attacks well; this is where that is measured.
+- **Transition points (marked by leg-20261210-150340):** HU4a the gym script built (the AI-LLM's design, vetoable),
+  tests passing, information card posted; HU4b the gym's steps run in 2D against the random floor, with the pass
+  marks; HU4c the same in 4D (rule R6); HU4d the nursery from the gym's group, measured.
 
 ### HU5: record, then level 2
 
