@@ -12,14 +12,16 @@ warm brains on burying their own poop, a skill gym (AGENT_CONVENTIONS rule 6's e
   40 ticks (bowel 0.4 filling at 1% of a 1.0 body a tick), ~6 times in 240 ticks.
 - **Events:** every poop, buried or not, and every accident (a full bowel overflows; it can't be buried,
   so it counts as a failure). Per world: `poops + accidents`, of which `hole_poops` were buried.
-- **Scores:** stage 1, "dig before pooping": holes dug per event, capped at 1. Stage 2, "dig, then poop
+- **Scores:** stage 1, "dig before pooping": holes dug per event, capped at 1 (known flaw, measured 2026-12-09:
+  it rewards dig spam, which crowded out pooping, kept accidents 0.39 of events; stage 2 undid that). Stage 2, "dig, then poop
   in it": buried share, hole_poops / events. Both are per brain, summed over the shared scenarios (every
   brain meets the same seeds: 5zorro's "race them in pairs", as a round robin).
 - **What changes:** only the potty weights: the dig and poop outputs' rows and biases, and the hole
   sense's input column. Every other weight stays the hall's, so foraging and work are kept as bred and
   the brains can go back to the race loop as they are. The dig output starts at the warm-start bias
   (`new_output_bias`); generation 0 holds every hall entry as fitted plus mutated copies.
-- **Selection:** truncation. Each generation keeps the --keep best by the stage's score on the
+- **Selection:** truncation, on the same --scenarios training seeds every generation (so a kept brain's score is
+  comparable across generations; the held-out seeds guard the pass mark against overfitting them). Each generation keeps the --keep best by the stage's score on the
   training scenarios and fills the rest with mutated copies of them (keyed draws). Stage 1 runs
   --stage1 generations; stage 2 runs until the kept group's middle brain buries at least --pass of its
   events on the held-out scenarios (the AI-LLM's pass mark 0.8; the hand-built digger buried ~0.97
@@ -143,7 +145,7 @@ def run(a) -> dict:
     pop = list(hall)
     for c in range(a.size - len(pop)):                       # generation 0: the hall, then mutated copies
         pop.append(vary(hall[c % len(hall)], parts, keyed.Keys(GYM_SEED).stream(0, c, keyed.SCRIPT), *mut))
-    gens, g_in_stage = [], 0
+    gens, g_in_stage, final = [], 0, []
     stage = 1 if a.stage1 else 2 if a.stage2 else 3
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         for g in range(a.stage1 + a.stage2 + a.stage3):
@@ -156,6 +158,7 @@ def run(a) -> dict:
             by = [[r for r in rows if r["key"] == i] for i in range(len(pop))]
             order = sorted(range(len(pop)), key=lambda i: -score(by[i], stage))
             kept = order[: a.keep]
+            final = [pop[i] for i in kept]   # kept now: pop is replaced by the next generation below (review F1)
             hrows = [r for part in ex.map(measure, [(i, pop[i], rules, held, a.ticks, a.founders)
                                                     for i in kept]) for r in part]
             held_t = [totals([r for r in hrows if r["key"] == i]) for i in kept]
@@ -171,13 +174,12 @@ def run(a) -> dict:
                 if not a.stage3:
                     break
                 stage, g_in_stage = 3, 0                  # the kept group goes on to stage 3
-            elif stage == 3 and passed and gen["held_median_refused_k"] <= a.clean_mark:
-                break
+            elif stage == 3 and (passed and gen["held_median_refused_k"] <= a.clean_mark or g_in_stage >= a.stage3):
+                break                                     # stage 3 passed, or used its --stage3 generations
             parents = [pop[i] for i in kept]
             pop = parents + [vary(parents[c % len(parents)], parts,
                                   keyed.Keys(GYM_SEED).stream(g + 1, c, keyed.SCRIPT), *mut)
                              for c in range(a.size - len(parents))]
-    final = [pop[i] for i in gens[-1]["kept"]] if gens else []
     if a.save and final:
         save_pool(final, rules, ROOT / a.save)
     return {"settings": {k: v for k, v in vars(a).items() if k not in ("jobs", "report_only")},
@@ -208,7 +210,7 @@ def line(gen: dict) -> None:
 
 def report(saved: dict) -> None:
     s = saved["settings"]
-    print(f"PG potty gym, {s['dims']}D, pool {s['pool']}, {s['size']} brains a generation, keep {s['keep']}, "
+    print(f"PG potty gym, {s['dims']}D, start {s.get('start') or s['pool']}, {s['size']} brains a generation, keep {s['keep']}, "
           f"{s['scenarios']} scenarios x {s['ticks']} ticks x {s['founders']} founders, hunger x{s['scale']}")
     print("medians of the kept group; dig = holes dug per event (capped at 1), buried = hole poops per event, "
           "events = poops + accidents; held-out = the kept brains on scenarios they weren't picked on")
@@ -250,8 +252,12 @@ def main() -> None:
     ap = parser()
     a = ap.parse_args()
     if a.report_only:
+        if not a.out:
+            ap.error("--report-only needs --out")
         report(json.loads((ROOT / a.out).read_text()))
         return
+    if not (a.stage1 or a.stage2 or a.stage3):
+        ap.error("--stage1, --stage2 and --stage3 are all 0: nothing to run")
     if not (a.smoke or a.out):
         ap.error("--out is needed (except with --smoke)")
     a.pool = a.pool or POOLS[a.dims]

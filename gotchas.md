@@ -84,6 +84,15 @@ Traps that already bit us, by area. Add to this when something surprises you.
   cost hunger, off by default; effects in `docs/plan-memory-reaction.md` MR3 "Option a: effort" and after. Guarded by: the
   race loop's jobs table prints refused presses beside tasks done (`scripts/o2_race_loop.py` `jobs`).
   Found in: `predictions.md`, 2026-12-01, "item G2a".
+- **A refused `dig` idles, and a gym score that ignores it breeds dig spam (found 2026-12-09).** A dig on a
+  cell with an open hole (or within a post's city radius) is refused and does nothing, so the tick counts as
+  idle (`did` false): past `idle_grace_ticks` hunger runs `idle_hunger_multiplier` faster. Unlike a refused
+  `sandbox` press (above) it isn't free, but a gym that scores only the share of poops buried doesn't see it:
+  the potty gym's stage-2 brains pressed dig on their own hole on 43% of race ticks (refused digs 429 per 1,000
+  NPC-ticks, the hand-built digger's 14) and 2D hunger collapses doubled. Score what the race world charges
+  (refused digs per NPC-tick) beside the skill. Status: guarded in the potty gym (`scripts/pg_gym.py` stage 3
+  counts refused digs; `scripts/pg_race_check.py` prints them per 1,000 NPC-ticks). Found in: `predictions.md`,
+  2026-12-09, "item PG", CC1.
 - **A brain's chosen action isn't the action taken (found 2026-12-06).** `Batch.decide_all` returns what
   the brains picked; `Batch.queued` then runs the reaction queue and, with posts, the fallback walk that
   overrides choices (`sim/simulation.py`, the tick's `self.queued(order, self.decide_all(order))`). A

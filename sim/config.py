@@ -339,7 +339,7 @@ class Config:
     dole_margin: float = 0.05
     dole_satiation: float = 0.0
     # Compost holes (5zorro, 2026-11-26; sim/compost.py): one more output, `dig`
-    # (last, after eat_pack), no new senses. It makes the NPC's cell a hole,
+    # (last, after eat_pack), no new senses (hole_sense, below, adds one). It makes the NPC's cell a hole,
     # refused within compost_city_radius of any post ("only outside of city
     # limits"; no posts = anywhere) or where one is open. A hole takes one poop
     # (the poop action), straight into the cell's soil (no stink), then closes;

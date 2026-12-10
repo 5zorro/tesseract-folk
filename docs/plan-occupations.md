@@ -102,8 +102,7 @@ the skill directly, in two stages:
   `scripts/pg_race_check.py`. Results: `docs/RELATIONSHIPS.md` "Work, wages and occupations" (three
   rows from "A skill gym trains burying"). Stage 3 ("clean burying", the AI-LLM's design, vetoable;
   `pg_gym.py` docstring) was added after stage 2's score bred dig spam and small frequent poops.
-  The gym's pools: `snapshots/pg-clean-2d`, `snapshots/pg-clean-4d` (stage 3, 10 brains each; the 4D one
-  ended at held-out buried 0.72, short of 0.8, yet collapses least in the race world).
+  The gym's pools for PG4: `snapshots/pg-clean-2d`, `snapshots/pg-clean-4d` (stage 3, 10 brains each).
 - **Why now:** 5zorro wants every net potty-trained "either way". It may also be the fix for
   the border world (card WL-a: half of NPC time at the wall, stink there twice the no-walls
   level, 88% of deaths from stink) if the stink is the wall-sitters' own poop.

@@ -4,7 +4,8 @@ outside of city limits?"; "a tiny hole can be dug in a single tick that takes up
 only one poop"; "fills up and only lasts n ticks, whatever comes first").
 
 With `compost_holes` on, brains get one more output, `dig` (the last action, after
-`eat_pack`), and no new senses of their own; but in a reaction-queue world the queue
+`eat_pack`), and no new senses of their own (the optional "hole here" sense is `Config.hole_sense`,
+`inputs` and `sense` below); but in a reaction-queue world the queue
 sense has one more one-hot per slot (gotchas, "A new action is new inputs too"). `dig` makes the NPC's cell a hole for
 `compost_hole_ticks` ticks (from the next tick: dig resolves after the
 tick's poops), refused within `compost_city_radius` of any post (the city;
