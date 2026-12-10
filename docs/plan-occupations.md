@@ -63,7 +63,7 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
   vs collapses -0.51), so the 2D loop runs as planned. Z5's 4D hall does no task at all (the script 0.57) and no
   hunger from x0.3 to x1.0 is easy for it (collapses 8-23 per 1,000; far pain at x0.3, starving above): no link to
   read, so 4D gets a countdown gym first (rule R2's default). The AI-LLM's design, vetoable: `scripts/pg_gym.py`'s
-  shape (only the sandbox output's row and bias and the task senses' columns mutate, so foraging stays as bred),
+  shape (only the sandbox output's row and bias and the task senses' columns mutate; the senses read zero off shift, but the bias raises pressing on every tick, so foraging is not untouched: the review of 2026-12-10),
   scored on countdowns done per shift tick with refused presses priced as the world prices them (effort's hunger),
   the easiest version first (20-tick countdowns, no count-up, no post moves), then 4 ticks and the loiter rules on.
   Numbers and predictions: `predictions.md` "item TL" (private).
@@ -80,16 +80,10 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
   tests passing, information card posted; TL3b the gym run in 2D and 4D with a race check; TL3c race-loop rounds from
   the gym groups, measured. The 4D loop runs flat at hunger x1.0 with wage 4 (the AI-LLM's choice, vetoable: no
   tested scale is easy for Z5's hall in this world, and x1.0 is its own training end and the least deadly tested).
-- **TL3a built (2026-12-10, leg-20261210-130341):** `scripts/task_gym.py` (its docstring holds the AI-LLM's design,
-  vetoable): `pg_gym.py`'s shape, only the sandbox weights mutate (the `sandbox` output's row and bias, the task,
-  filler and count-up senses' columns). Four stages, easiest first, all with the three kinds on so the brain's shape
-  never changes: 1 the countdown with 20-tick countdowns, the walk in, fixed posts and no far pain; 2 the countdown in
-  the TL world; 3 the countdown and the count-up; 4 all three (the race world's own pay). Score: sandbox pay minus
-  every press's effort priced in food (`press_price`: a task's pay buys ~220 presses, so spam stays cheap, as in the
-  race; refused presses printed beside it), per 1,000 on-shift ticks. Gym-only: founders start adult, so each holds a
-  post from tick 1, and breeding is out of reach. Starts: 2D `snapshots/tl-best-2d` (TL2's pool), 4D
-  `snapshots/z5-best-4d`. The TL world's rules moved to `scripts/tl_world.py`, their one home (o5s_test.py imports
-  them).
+- **TL3a built (2026-12-10, leg-20261210-130341):** `scripts/task_gym.py`, the AI-LLM's design, vetoable (card TL-i);
+  its docstring is the one home of the stages, the score and the gym-only settings. Built as one group carried
+  through four cumulative stages, not one hall per task kind (5zorro's idea): card TL-i asks. Starts: 2D
+  `snapshots/tl-best-2d` (TL2's pool), 4D `snapshots/z5-best-4d`. The TL world's rules: `scripts/tl_world.py`.
 - **TL3b (2026-12-10, leg-20261210-130341):** the gym from each start pool (40 brains, keep 10, 4 + 4 scenarios x 600
   ticks, up to 8 generations a stage). Held-out medians of the kept group, countdowns done / opened: **2D**
   (`snapshots/tl-gym-2d`) stage 1 0.148 -> 0.211, then flat ~0.12 through stages 2-4 (count-up 0.003, filler ~0); **4D**
@@ -99,8 +93,8 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
   0.57); count-ups on target 0.004 / 0.007; founders' collapses 2D 7.5 per 1,000 (11.8), 4D 9.7 (14.2); refused presses a
   world 4,157 / 9,191 (spam is cheap at the world's price). Why 2D stalled: in its TL stages a kept brain's training
   score didn't predict its held-out score (median Spearman 0.10, -0.31, 0.04; 4D 0.50, 0.33, 0.30), so selection picked
-  luck on 4 scenarios. Check running at the leg's end: stage 2 alone from `snapshots/tl-gym-2d` with 16 scenarios
-  (`runs/relay-TL/gym-2d-s2x16.log`; prediction TL3b-SB2: held-out countdowns >= 0.15). Untested: whether the frozen
+  luck on 4 scenarios (`runs/relay-TL/sb_check.py`, local, on the gym's JSON). A 16-scenario rerun of stage 2 checks
+  that (its state: the Status table). Untested: whether the frozen
   move rows cap the countdown (card TL-i option c). Numbers and slow thinking: `predictions.md` "item TL step TL3".
 
 ### Owners loiter, everyone else is pushed out (queued: relay item LW; card LW-a decided 2026-12-09)

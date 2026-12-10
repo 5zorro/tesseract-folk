@@ -42,7 +42,7 @@ countdowns: 4-tick countdowns clash with the count-up). The header line still sa
     python scripts/o5s_test.py --jobs 14 --csv runs/relay-O5s/test-2d.json
     python scripts/o5s_test.py --report-only --csv runs/relay-O5s/test-2d.json
     python scripts/o5s_test.py --pool snapshots/lw-c6-best-2d --jobs 14 --csv runs/relay-TL/floor-2d.json \\
-        --extra-set "sandbox_task_ticks=4,walk_to_shift=false,sandbox_margin=1,post_moves=true,post_far_pain=0.02,post_far_distance=8"
+        --extra-set "<tl_world.TL_SET>"
     python scripts/o5s_test.py --dims 4 --wage 4 --scale 1.0 --pool snapshots/z5-best-4d --extra-set "<as above>"
 """
 from __future__ import annotations
@@ -67,7 +67,8 @@ from sim.world import wrapped_delta  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
 from o2_race import race_brains  # noqa: E402
 from o2_race_loop import scenario_seeds  # noqa: E402
-# The world's rules live in tl_world.py (the task gym builds the same world without this script's patches)
+# The world's rules live in tl_world.py (the task gym builds the same world without this script's patches);
+# re-exported so o5s_test.world and .WORLD_SET keep working for tests and the viewer case (test_view.py).
 from tl_world import WORLD_SET, world, world_set  # noqa: E402,F401
 
 ARMS = ("script", "brains")
