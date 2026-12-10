@@ -69,6 +69,7 @@ open any section a line here names.
 | Foraging in today's worlds needs neither memory nor food scent; food scent pays off only through the nursery | finding | plan-memory-reaction "After MR2"; handoff Status |
 | No brain has used the chime (a one-tick cue to remember), with learned memory or a scripted buffer, with free or costly presses (gym lift -0.002 at delay 2) | finding (G1, G2, G3) | plan-memory-reaction MR3 "G1a" to "G3" |
 | A subnet from another hall needs its own memory: an assembled 4D NPC attends 0.571 (fed 0.983) with its worker net's memory clamped vs 0.353 unclamped, because the worker read memory only the forager writes | finding | plan-occupations O3 "O3c" |
+| 32 hidden units are no better than 16 in 2D: from Z3's 99-16-17 hall grown to 32 (silent new units), 6 rounds of item E1's no-wall loop; with breeding off, founders' collapses per 1,000 founder-ticks at x0.6 per distinct brain, held out: best 1.12 (SE 0.13) vs 1.22 (0.14), mean 1.19 (0.05) vs 1.31 (0.13); ~5% more wall time a round. A pool mean with breeding on gave either sign (first 8 entries 32 better by 19%; all 20, 32 worse by 15%), because it measured clones and crowding | finding (2D only: 4D waits on card BS-a) | plan-brain-size BS2; `predictions.md` item BS; `runs/relay-BS/` (local) |
 
 ## Selection
 
