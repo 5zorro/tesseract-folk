@@ -167,3 +167,17 @@ def test_blind_script_prays_by_chance_not_by_the_cooldown():
     assert pr_gym.PrayerScript(worship=False, blind=1.0).decide(sim, npc, obs) == A["pray"]
     sim.tick, npc.last_prayer = 100, 0                  # allowed, but the blind script never sees it
     assert pr_gym.PrayerScript(worship=False, blind=0.0).decide(sim, npc, obs) is None
+
+
+def test_follow_axes_walks_only_the_first_k_axes():
+    sim = quiet()
+    A = {a: i for i, a in enumerate(sim.actions)}
+    obs = np.zeros(sim.n_inputs)
+    L = sim.sense_layout()
+    obs[L["secret"].start] = 1.0                        # knows a secret
+    obs[L["secret"].start + 2] = 0.5                    # offset only along axis 1
+    npc = sim.npcs[0]
+    assert pr_gym.PrayerScript(worship=False).decide(sim, npc, obs) == A["move+1"]
+    assert pr_gym.PrayerScript(worship=False, axes=1).decide(sim, npc, obs) is None    # axis 0 matched: the brain
+    obs[L["secret"].start + 1] = -0.25
+    assert pr_gym.PrayerScript(worship=False, axes=1).decide(sim, npc, obs) == A["move-0"]

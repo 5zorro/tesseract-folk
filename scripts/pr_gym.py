@@ -22,6 +22,8 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   approach score's escape route (stop praying, so knowers' net drift away can't count against you) is closed. A
   gym scaffold, not a world rule. `--calibrate --blind-pray p`: the best case prays with chance p a tick (keyed)
   instead of reading `last_prayer`, which no brain senses: the ceiling for a brain without a cooldown sense.
+  `--follow-axes k`: the best case walks toward a known secret along the first k axes only (the brain moves once
+  those are matched): does following on some axes pay (the fresh review's U3)?
 - **Events:** a *guided claim* is a secret that leaves the world (not gone stale) while an NPC that knows it
   (`known_secret`, learned only from an answered prayer or a `share`) stands on its cell (a secret going
   stale under a knower would count too; it can't at --ticks under `secret_lifetime`, 400). Every other claim
@@ -126,8 +128,9 @@ class PrayerScript:
     is over and no prayer is queued; else, with `worship` on, go to the nearest shrine and worship on
     it while piety is under the threshold; else None (the brain decides: foraging stays the hall's)."""
 
-    def __init__(self, worship: bool, blind: float | None = None):
+    def __init__(self, worship: bool, blind: float | None = None, axes: int | None = None):
         self.worship = worship
+        self.axes = axes       # --follow-axes k: walk toward the secret along the first k axes only (fresh review U3)
         self.blind = blind     # --blind-pray p: pray with chance p a tick, without reading the cooldown (fresh review U1)
 
     def decide(self, sim, npc, obs):
@@ -136,7 +139,12 @@ class PrayerScript:
         L = sim.sense_layout()
         secret = obs[L["secret"]]
         if secret[0] > 0.5:
-            return step_toward(secret[1:], A)
+            delta = np.array(secret[1:], dtype=float)
+            if self.axes is not None:
+                delta[self.axes:] = 0.0                # the other axes: the brain decides
+            step = step_toward(delta, A)
+            if step is not None or self.axes is None:
+                return step
         here = obs[L["food_here"]] * cfg.food_capacity
         if here.sum() >= 0.5 * cfg.secret_amount and obs[L["satiation"]].max() < 0.9:
             return A["eat_most"]                       # eat what a claim revealed
@@ -251,11 +259,11 @@ def measure(task: tuple) -> list[dict]:
     """One brain on the scenarios, one batch: its counts per world. `script`: None (the brains alone), or
     True/False for PrayerScript with worship on/off (the best case)."""
     key, brain, rules, seeds, ticks, founders, scaffold, eat_window, script = task
-    hold, reveal, blind = scaffold
+    hold, reveal, blind, axes = scaffold
     sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
     if script is not None:
         for s in sims:
-            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind))
+            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind, axes=axes))
     watches = [Watch(s, eat_window) for s in sims]
     batch = Batch(sims)
     for _ in range(ticks):
@@ -286,7 +294,7 @@ def setup(a):
     rules = gym_rules(a.dims, a.scale, a.secrets, a.extra, a.world)
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
     hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
-    hold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray)   # piety held, secrets revealed, blind best case
+    hold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes)   # the scaffold and best-case options
     return rules, probe, hall, hold
 
 
@@ -406,6 +414,8 @@ def parser() -> argparse.ArgumentParser:
                     help="follow first: every founder that knows no secret is told the nearest before each tick")
     ap.add_argument("--blind-pray", type=float, default=None, dest="blind_pray",
                     help="--calibrate: the best case prays with this chance a tick instead of reading the cooldown")
+    ap.add_argument("--follow-axes", type=int, default=None, dest="follow_axes",
+                    help="--calibrate: the best case walks toward a secret along the first k axes only")
     ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
     ap.add_argument("--parts", default="prayer", choices=("prayer", "moves"))
     ap.add_argument("--score", default="guided", choices=tuple(SCORES),
