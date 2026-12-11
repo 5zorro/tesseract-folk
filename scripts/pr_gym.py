@@ -24,7 +24,9 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   instead of reading `last_prayer`, which no brain senses: the ceiling for a brain without a cooldown sense.
   `--follow-axes k`: the best case walks toward a known secret along the first k axes only; once those match, its
   eat and pray rules act as usual (so its prayers stay timed, and an answered one retargets to the nearest
-  secret), then the brain: does following on some axes pay (the fresh review's U3)?
+  secret), then the brain: does following on some axes pay (the fresh review's U3)? `--follow-near r`: the best case
+  only steps toward a known secret within r steps of it, and the brain decides everything else (its prayers too):
+  does the last stretch, where the trained brains stop leaning (U7), limit their claims?
 - **Events:** a *guided claim* is a secret that leaves the world (not gone stale) while an NPC that knows it
   (`known_secret`, learned only from an answered prayer or a `share`) stands on its cell (a secret going
   stale under a knower would count too; it can't at --ticks under `secret_lifetime`, 400). Every other claim
@@ -42,8 +44,10 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   n / 2d, n the axes the offset is non-zero on, an axis offset by exactly half an even world counting twice:
   `closer_chance`), so it pays for standing still (`predictions.md` PR1-28);
   `--score excess` (added then) subtracts that chance from each knower move: a random walk and standing still both
-  score 0.
-- **What changes:** only the prayer weights: the `pray` and `worship` outputs' rows and biases, and the
+  score 0. `--score near` counts the excess only over knower moves that start 1-3 steps from the secret (added when
+  the trained 4D brains proved to follow from afar but not over the last steps, and a best case scripting only the
+  last 2 steps lifted their claims 9x: `predictions.md` PR1-47, PR1-55).
+- **What changes** (`--blocks`: each child changes one block of these, `mutation_blocks`)**:** only the prayer weights: the `pray` and `worship` outputs' rows and biases, and the
   piety, smite, secret and shrine input columns (weights into the hidden layer, so a hidden unit can carry
   the secret's direction to the hall's own move outputs). `--parts moves` adds the move outputs' rows.
   Every other weight stays the hall's, so foraging is kept as bred.
@@ -91,8 +95,11 @@ from o2_floor import spearman  # noqa: E402  (ties share their average rank)
 from pg_gym import POOLS, HOLDOUT_FROM, refuse_existing, save_pool, vary_weights  # noqa: E402
 
 GYM_SEED = 9_300        # keyed draws of the gym's mutations: Keys(GYM_SEED).stream(generation, child, SCRIPT)
-SCORES = {"guided": "guided_k", "approach": "approach_k", "excess": "excess_k"}   # --score: the totals key selection ranks on
+SCORES = {"guided": "guided_k", "approach": "approach_k", "excess": "excess_k", "near": "near_excess_k"}   # --score: the totals key selection ranks on
 COUNTS = ("prayers_answered", "prayers_ignored", "prayers_silent", "worships", "secrets_claimed", "collapses")
+DIST_BINS = (1, 2, 3, 4, 6, 10)   # lean by distance (fresh review U7): a knower move's steps to its secret before the move,
+#                                   binned 1, 2, 3, 4-5, 6-9, 10+
+NEAR_BINS = 3                     # --score near: the excess of knower moves within 1-3 steps (bins 1, 2, 3)
 PRAYER_SENSES = ("piety", "smite", "secret", "shrine")
 
 
@@ -132,16 +139,20 @@ class PrayerScript:
     is over and no prayer is queued; else, with `worship` on, go to the nearest shrine and worship on
     it while piety is under the threshold; else None (the brain decides: foraging stays the hall's)."""
 
-    def __init__(self, worship: bool, blind: float | None = None, axes: int | None = None):
+    def __init__(self, worship: bool, blind: float | None = None, axes: int | None = None, near: int | None = None):
         self.worship = worship
         self.axes = axes       # --follow-axes k: walk toward the secret along the first k axes only (fresh review U3)
         self.blind = blind     # --blind-pray p: pray with chance p a tick, without reading the cooldown (fresh review U1)
+        self.near = near       # --follow-near r: step toward a known secret only within r steps, else the brain decides (U7)
 
     def decide(self, sim, npc, obs):
         cfg = sim.cfg
         A = {name: i for i, name in enumerate(sim.actions)}
         L = sim.sense_layout()
         secret = obs[L["secret"]]
+        if self.near is not None:                      # only the last r steps are scripted; everything else is the brain's
+            steps = int(np.rint(np.abs(np.asarray(secret[1:], dtype=float)) * (cfg.size // 2)).sum())
+            return step_toward(secret[1:], A) if secret[0] > 0.5 and steps <= self.near else None
         if secret[0] > 0.5:
             delta = np.array(secret[1:], dtype=float)
             if self.axes is not None:
@@ -163,6 +174,20 @@ class PrayerScript:
             shrine = obs[L["shrine"]]
             return A["worship"] if shrine[-1] > 0.5 else step_toward(shrine[:-1], A)
         return None
+
+
+def mutation_blocks(sim, moves: bool) -> list[tuple[list[int], list[int]]]:
+    """--blocks (the neuroevolution expert's pick for 4D, `predictions.md` PR1, after PR1-65): the prayer weights
+    split into blocks, one per axis (that axis's secret-offset column, with its move+/move- rows when `moves`) and
+    one for praying (the pray and worship rows, and the piety, smite, secret-known and shrine columns). Each child
+    mutates one block, so a gain on one axis doesn't come bundled with random changes to the others."""
+    A, lay = sim.actions, sim.sense_layout()
+    sec = lay["secret"]
+    per_axis = [([A.index(f"move+{a}"), A.index(f"move-{a}")] if moves else [], [sec.start + 1 + a])
+                for a in range(sim.cfg.dims)]
+    pray_cols = [c for name in PRAYER_SENSES for c in range(lay[name].start, lay[name].stop)
+                 if not sec.start + 1 <= c < sec.stop]
+    return per_axis + [([A.index("pray"), A.index("worship")], pray_cols)]
 
 
 def step_toward(delta, A: dict):
@@ -201,6 +226,10 @@ class Watch:
         self.revealed = self.eaten = 0.0
         self.toward = self.away = self.moves = 0
         self.excess = 0.0                    # knower moves closer minus each move's chance of that if random (n / 2d)
+        nb = len(DIST_BINS)                  # by distance (U7): moves closer, farther, and their summed random chance
+        self.bin_toward, self.bin_away, self.bin_chance = [0] * nb, [0] * nb, [0.0] * nb
+        self.stolen = 0                      # U6: stumbles on a secret some live founder knew
+        self.shared_ticks = 0                # U6: knower-ticks on a secret another live founder also knows
         self.prev = (np.zeros(0, dtype=np.int64), np.zeros((0, 0)), np.zeros(0, dtype=np.int64))
         # ^ live slots, their cells and their collapse counts before the tick (a collapse respawns an NPC elsewhere)
         self.pending: list = []              # (due tick, food index, level just after the claim, amount)
@@ -231,6 +260,8 @@ class Watch:
         self.npc_ticks += int(live.size)
         known = P.known_secret[live]
         self.knower_ticks += int((known >= 0).sum())
+        _, counts = np.unique(known[known >= 0], return_counts=True)
+        self.shared_ticks += int(counts[counts > 1].sum())
         size = s.cfg.size
         slots, cells, collapses = self.prev
         walked = P.alive[slots] & (P.collapses[slots] == collapses)      # a collapse respawn isn't a move
@@ -241,14 +272,21 @@ class Watch:
             if now != cell and k in walkers:
                 delta = np.abs(wrapped_delta(cell, target, size))
                 d0, d1 = delta.sum(), np.abs(wrapped_delta(now, target, size)).sum()
+                chance = closer_chance(delta, size)
                 self.toward += int(d1 < d0)
                 self.away += int(d1 > d0)
-                self.excess += int(d1 < d0) - closer_chance(delta, size)
+                self.excess += int(d1 < d0) - chance
+                b = int(np.searchsorted(DIST_BINS, d0, side="right")) - 1
+                self.bin_toward[b] += int(d1 < d0)
+                self.bin_away[b] += int(d1 > d0)
+                self.bin_chance[b] += chance
         for sid, (pos, ftype, amount) in self.before.items():
             if sid in s.deity.secrets:
                 continue
             here = live[(known == sid)]
-            if any(tuple(int(v) for v in P.pos[k]) == pos for k in here.tolist()):
+            on = any(tuple(int(v) for v in P.pos[k]) == pos for k in here.tolist())
+            self.stolen += int(here.size > 0 and not on)
+            if on:
                 self.guided += 1
                 idx = (ftype,) + pos
                 self.pending.append((s.tick + self.eat_window, idx, float(s.world.food[idx]), amount))
@@ -265,19 +303,21 @@ class Watch:
         w = self.sim.stats.window
         return {"npc_ticks": self.npc_ticks, "knower_ticks": self.knower_ticks, "guided": self.guided,
                 "toward": self.toward, "away": self.away, "excess": self.excess, "moves": self.moves,
-                "revealed": self.revealed, "eaten": self.eaten, **{c: int(w.get(c, 0)) for c in COUNTS}}
+                "revealed": self.revealed, "eaten": self.eaten, "stolen": self.stolen, "shared_ticks": self.shared_ticks,
+                "bin_toward": self.bin_toward, "bin_away": self.bin_away, "bin_chance": self.bin_chance,
+                **{c: int(w.get(c, 0)) for c in COUNTS}}
 
 
 def measure(task: tuple) -> list[dict]:
     """One brain on the scenarios, one batch: its counts per world. `script`: None (the brains alone), or
     True/False for PrayerScript with worship on/off (the best case). `scaffold`: (piety hold or None, --reveal,
-    --blind-pray, --follow-axes), the last two for the best case only."""
+    --blind-pray, --follow-axes, --follow-near), the last three for the best case only."""
     key, brain, rules, seeds, ticks, founders, scaffold, eat_window, script = task
-    hold, reveal, blind, axes = scaffold
+    hold, reveal, blind, axes, near = scaffold
     sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
     if script is not None:
         for s in sims:
-            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind, axes=axes))
+            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind, axes=axes, near=near))
     watches = [Watch(s, eat_window) for s in sims]
     batch = Batch(sims)
     for _ in range(ticks):
@@ -292,6 +332,17 @@ def measure(task: tuple) -> list[dict]:
 def totals(rows: list[dict]) -> dict:
     keys = ("npc_ticks", "knower_ticks", "guided", "revealed", "eaten", "toward", "away", "excess", "moves") + COUNTS
     t = {c: sum(r[c] for r in rows) for c in keys}
+    if rows and "stolen" in rows[0]:                       # U6 and U7's counts (rows saved before them lack these)
+        t.update({c: sum(r[c] for r in rows) for c in ("stolen", "shared_ticks")})
+        bins = {c: np.sum([r[c] for r in rows], axis=0) for c in ("bin_toward", "bin_away", "bin_chance")}
+        n = bins["bin_toward"] + bins["bin_away"]       # every knower move, in an even-sized world (no move keeps the distance)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            t.update(stolen_k=t["stolen"] * 1000.0 / t["npc_ticks"] if t["npc_ticks"] else float("nan"),
+                     shared=t["shared_ticks"] / t["knower_ticks"] if t["knower_ticks"] else float("nan"),
+                     near_excess_k=float(bins["bin_toward"][:NEAR_BINS].sum() - bins["bin_chance"][:NEAR_BINS].sum())
+                     * 1000.0 / t["npc_ticks"] if t["npc_ticks"] else float("nan"),
+                     bin_moves=n.tolist(), lean_by_dist=(bins["bin_toward"] / n).tolist(),
+                     null_by_dist=(bins["bin_chance"] / n).tolist())
     k = 1000.0 / t["npc_ticks"] if t["npc_ticks"] else float("nan")
     t.update(guided_k=t["guided"] * k, stumbled_k=(t["secrets_claimed"] - t["guided"]) * k,
              answered_k=t["prayers_answered"] * k, ignored_k=t["prayers_ignored"] * k,
@@ -307,7 +358,7 @@ def setup(a):
     rules = gym_rules(a.dims, a.scale, a.secrets, a.extra, a.world)
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
     hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
-    scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes)  # measure's 7th field
+    scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes, a.follow_near)  # measure's 7th field
     return rules, probe, hall, scaffold
 
 
@@ -331,9 +382,14 @@ def run(a) -> dict:
     if a.fresh_seeds and a.generations >= HOLDOUT_FROM:
         raise SystemExit("--fresh-seeds: generation seeds would reach the held-out ones")
     mut = (a.rate, a.mut_scale)
+    blocks = mutation_blocks(probe, a.parts == "moves") if a.blocks else None
+
+    def child(parent, g: int, c: int):        # child c of generation g: every prayer weight, or (--blocks) block c mod n
+        rows, cols = blocks[c % len(blocks)] if blocks else parts
+        return vary_weights(parent, rows, cols, keyed.Keys(GYM_SEED).stream(g, c, keyed.SCRIPT), *mut)
     pop = list(hall)
     for c in range(a.size - len(pop)):                       # generation 0: the hall, then mutated copies
-        pop.append(vary_weights(hall[c % len(hall)], *parts, keyed.Keys(GYM_SEED).stream(0, c, keyed.SCRIPT), *mut))
+        pop.append(child(hall[c % len(hall)], 0, c))
     gens, final = [], []
     hbase = (rules, held, a.ticks, a.founders, scaffold, a.eat_window, None)
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
@@ -354,9 +410,7 @@ def run(a) -> dict:
             if gen["held_median_guided_k"] >= a.pass_mark:
                 break
             parents = final
-            pop = parents + [vary_weights(parents[c % len(parents)], *parts,
-                                          keyed.Keys(GYM_SEED).stream(g + 1, c, keyed.SCRIPT), *mut)
-                             for c in range(a.size - len(parents))]
+            pop = parents + [child(parents[c % len(parents)], g + 1, c) for c in range(a.size - len(parents))]
     if a.save and final:
         save_pool(final, rules, ROOT / a.save)
     return {"settings": settings(a), "parts": [list(p) for p in parts], "generations": gens}
@@ -378,16 +432,22 @@ def line(gen: dict) -> None:
     print(f"gen {gen['generation']:>3}: all guided/1k mean {np.mean([t['guided_k'] for t in alls]):.2f} "
           f"best {max(t['guided_k'] for t in alls):.2f}; kept median guided/1k {med(kept, 'guided_k'):.2f} "
           f"answered/1k {med(kept, 'answered_k'):.1f} ignored/1k {med(kept, 'ignored_k'):.0f} "
-          f"knowing {med(kept, 'knowing'):.3f} lean {med(kept, 'lean'):.3f} approach/1k {med(kept, 'approach_k'):.1f} excess/1k {med(kept, 'excess_k'):.1f} eaten {med(kept, 'eaten_share'):.2f}; held-out median guided/1k "
+          f"knowing {med(kept, 'knowing'):.3f} lean {med(kept, 'lean'):.3f} approach/1k {med(kept, 'approach_k'):.1f} excess/1k {med(kept, 'excess_k'):.1f} near/1k {med(kept, 'near_excess_k'):.1f} eaten {med(kept, 'eaten_share'):.2f}; held-out median guided/1k "
           f"{gen['held_median_guided_k']:.2f} ignored/1k {gen['held_median_ignored_k']:.0f} "
           f"collapses/1k {gen['held_median_collapses_k']:.2f}", flush=True)
 
 
 def summary(label: str, ts: list[dict]) -> None:
-    keys = ("guided_k", "stumbled_k", "answered_k", "ignored_k", "worships_k", "knowing", "lean", "approach_k", "excess_k", "moves_k",
-            "eaten_share", "collapses_k")
+    keys = ("guided_k", "stumbled_k", "answered_k", "ignored_k", "worships_k", "knowing", "lean", "approach_k", "excess_k", "near_excess_k", "moves_k",
+            "eaten_share", "collapses_k", "stolen_k", "shared")
     print(f"{label:<6} median of {len(ts)} entries: " + " ".join(f"{k} {med(ts, k):.3g}" for k in keys)
           + f"; guided/1k range {min(t['guided_k'] for t in ts):.2f}-{max(t['guided_k'] for t in ts):.2f}")
+    if ts and "lean_by_dist" in ts[0]:                     # U7: lean against its random null, by steps to the secret
+        names = [f"{lo}" if hi == lo + 1 else f"{lo}-{hi - 1}" for lo, hi in zip(DIST_BINS, DIST_BINS[1:])] + [f"{DIST_BINS[-1]}+"]
+        pooled = [sum(t["bin_moves"][b] for t in ts) for b in range(len(DIST_BINS))]
+        print(f"{'':<6} lean / null by steps to the secret (median over entries; knower moves, all entries): " + "; ".join(
+            f"{nm}: {np.nanmedian([t['lean_by_dist'][b] for t in ts]):.2f} / {np.nanmedian([t['null_by_dist'][b] for t in ts]):.2f} ({pooled[b]})"
+            for b, nm in enumerate(names)))
 
 
 def report(saved: dict) -> None:
@@ -399,8 +459,10 @@ def report(saved: dict) -> None:
           + (", every founder told the nearest secret (--reveal)" if s.get("reveal") else "")
           + (", fresh training seeds each generation" if s.get("fresh_seeds") else "")
           + f", mutation rate {s.get('rate')} scale {s.get('mut_scale')}"
+          + (" in blocks (one axis or the prayer rows a child)" if s.get("blocks") else "")
           + (f"; best case prays blind at {s['blind_pray']}" if s.get("blind_pray") is not None else "")
-          + (f"; best case follows {s['follow_axes']} axes" if s.get("follow_axes") is not None else ""))
+          + (f"; best case follows {s['follow_axes']} axes" if s.get("follow_axes") is not None else "")
+          + (f"; best case only steps toward a secret within {s['follow_near']} steps" if s.get("follow_near") is not None else ""))
     print("per 1,000 NPC-ticks: guided = secrets claimed by an NPC that knew them; knowing = share of NPC-ticks "
           f"knowing a secret; eaten = share of a guided claim's food gone {s['eat_window']} ticks later")
     if "floor" in saved:
@@ -433,16 +495,20 @@ def parser() -> argparse.ArgumentParser:
                     help="--calibrate: the best case prays with this chance a tick instead of reading the cooldown")
     ap.add_argument("--follow-axes", type=int, default=None, dest="follow_axes",
                     help="--calibrate: the best case walks toward a secret along the first k axes only (1..dims)")
+    ap.add_argument("--follow-near", type=int, default=None, dest="follow_near",
+                    help="--calibrate: the best case only steps toward a known secret within this many steps; the brain does the rest")
     ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
     ap.add_argument("--parts", default="prayer", choices=("prayer", "moves"))
     ap.add_argument("--score", default="guided", choices=tuple(SCORES),
                     help="guided claims; approach: knowers' moves toward their secret minus away; excess: knowers' moves "
-                         "closer minus each move's chance of that if random (per 1,000 NPC-ticks)")
+                         "closer minus each move's chance of that if random (per 1,000 NPC-ticks); near: excess within 1-3 steps")
     ap.add_argument("--size", type=int, default=40, help="brains a generation")
     ap.add_argument("--keep", type=int, default=10)
     ap.add_argument("--generations", type=int, default=20)
     ap.add_argument("--pass-mark", type=float, default=10.0, dest="pass_mark",
                     help="held-out median guided claims per 1,000 NPC-ticks that ends the run")
+    ap.add_argument("--blocks", action="store_true",
+                    help="each child mutates one block: one axis's secret column (with --parts moves, its move rows too) or the prayer rows")
     ap.add_argument("--rate", type=float, default=0.3, help="chance a prayer weight mutates in a child")
     ap.add_argument("--mut-scale", type=float, default=0.5, dest="mut_scale")
     ap.add_argument("--scenarios", type=int, default=4)
@@ -474,12 +540,14 @@ def main() -> None:
     refuse_existing(ap, a.save)
     a.pool = a.pool or (FORAGER_POOLS if a.world == "forager" else POOLS)[a.dims]
     a.extra = parse_overrides(a.set) if a.set else {}
-    if (a.blind_pray is not None or a.follow_axes is not None) and not a.calibrate:
-        ap.error("--blind-pray and --follow-axes shape the best case: use them with --calibrate")
+    if (a.blind_pray is not None or a.follow_axes is not None or a.follow_near is not None) and not a.calibrate:
+        ap.error("--blind-pray, --follow-axes and --follow-near shape the best case: use them with --calibrate")
     if a.blind_pray is not None and not 0.0 <= a.blind_pray <= 1.0:
         ap.error("--blind-pray is a chance per tick, 0..1")
     if a.follow_axes is not None and not 1 <= a.follow_axes <= a.dims:
         ap.error("--follow-axes must be 1..dims")
+    if a.follow_near is not None and a.follow_near < 1:
+        ap.error("--follow-near is a number of steps, 1 or more")
     if a.smoke:
         a.entries, a.size, a.keep, a.generations, a.scenarios, a.ticks = 3, 6, 2, 2, 2, 60
     saved = calibrate(a) if a.calibrate else run(a)

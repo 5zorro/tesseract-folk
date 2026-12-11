@@ -67,6 +67,38 @@ def test_a_knower_walking_onto_its_secret_is_a_guided_claim():
     assert not sim.deity.secrets and w.guided == 1 and w.knower_ticks >= 1
     assert w.toward == 3 and w.away == 0 and w.moves == 3   # three steps, each closer
     assert abs(w.excess - 3 * (1 - 1 / 4)) < 1e-9          # 2D, offset on one axis: a random move goes closer 1 in 4
+    assert w.bin_toward == [1, 1, 1, 0, 0, 0] and w.bin_away == [0] * 6    # one closer move from 3, 2 and 1 steps away
+    assert w.bin_chance[:3] == [0.25] * 3 and w.stolen == 0 and w.shared_ticks == 0
+    t = pr_gym.totals([w.row()])
+    assert t["lean_by_dist"][:3] == [1.0] * 3 and t["null_by_dist"][:3] == [0.25] * 3 and t["bin_moves"][:3] == [1] * 3
+    assert abs(t["near_excess_k"] - 3 * 0.75 * 1000 / w.npc_ticks) < 1e-9          # all three moves were within 3 steps
+
+
+def test_a_secret_claimed_by_a_non_knower_while_another_knew_it_is_stolen():
+    sim = quiet(initial_npcs=2)
+    a, b = sim.npcs
+    b.pos = tuple(a.pos)
+    for _ in range(4):                                     # a 4 cells along axis 0 from b, in a size-8 world
+        a.pos = sim.world.neighbor(a.pos, 0, 1)
+    sim.deity.secrets[0] = Secret(0, sim.world.neighbor(b.pos, 0, 1), 0, 0.5, 0, 10**6)
+    sim.deity.next_id = 1
+    a.known_secret, b.known_secret = 0, -1                 # a knows it; b, walking east, steps on it first
+    sim.overrides = pr_gym._Everyone(East())
+    w = pr_gym.Watch(sim, eat_window=2)
+    walk(sim, w)
+    assert not sim.deity.secrets and w.guided == 0 and w.stolen == 1
+
+
+def test_two_founders_knowing_one_secret_are_shared_knower_ticks():
+    sim = quiet(initial_npcs=2)
+    plant(sim, 3)
+    for n in sim.npcs:
+        n.known_secret = 0
+    w = pr_gym.Watch(sim, eat_window=2)
+    Batch([sim])
+    w.pre(None)
+    w.post()                                               # no step: both still know it
+    assert w.knower_ticks == 2 and w.shared_ticks == 2
 
 
 class East:
@@ -209,3 +241,32 @@ def test_reveal_replaces_a_secret_that_is_gone():
     P.known_secret[k] = 7                                  # claimed or stale since the last sense
     pr_gym.Watch(sim, eat_window=2).pre(None, reveal=True)
     assert P.known_secret[k] == 0
+
+
+def test_follow_near_scripts_only_the_last_steps():
+    sim = quiet()
+    plant(sim, 3)
+    npc = sim.npcs[0]
+    npc.known_secret = 0
+    Batch([sim])
+    A = {a: i for i, a in enumerate(sim.actions)}
+    lay = sim.sense_layout()
+    obs = np.zeros(max(s.stop for s in lay.values()))                  # only the secret sense is read
+    obs[lay["secret"].start] = 1.0
+    obs[lay["secret"].start + 1] = 3 / (sim.cfg.size // 2)            # 3 steps along axis 0
+    assert pr_gym.PrayerScript(worship=False, near=2).decide(sim, npc, obs) is None
+    assert pr_gym.PrayerScript(worship=False, near=3).decide(sim, npc, obs) == A["move+0"]
+
+
+def test_mutation_blocks_split_the_prayer_weights_by_axis():
+    sim = quiet(dims=4, size=6)
+    rows, cols = pr_gym.prayer_parts(sim, moves=True)
+    for moves in (False, True):
+        blocks = pr_gym.mutation_blocks(sim, moves)
+        assert len(blocks) == 5                                         # four axes, then praying
+        assert sorted(c for _, bc in blocks for c in bc) == sorted(cols)   # every prayer column once
+        got = sorted(r for br, _ in blocks for r in br)
+        want = sorted(rows) if moves else sorted(pr_gym.prayer_parts(sim, moves=False)[0])
+        assert got == want
+    A = sim.actions
+    assert blocks[2][0] == [A.index("move+2"), A.index("move-2")] and blocks[2][1] == [sim.sense_layout()["secret"].start + 3]
