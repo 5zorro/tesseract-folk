@@ -62,13 +62,16 @@ def walk(sim, watch, ticks: int = 40) -> None:
 
 
 def test_a_knower_walking_onto_its_secret_is_a_guided_claim():
-    sim = quiet()
+    sim = quiet(min_population=0)   # no top-ups: their moves would count (the old eat rule kept them eating in place)
     plant(sim, 3)
     sim.npcs[0].known_secret = 0
+    sim.npcs[0].nutrients[:] = 0.9
+    sim.npcs[0].nutrients[sim.world.rich[0]] = 0.3        # lowest in the nutrient the secret's food is rich in
     sim.overrides = pr_gym._Everyone(pr_gym.PrayerScript(worship=False))
     w = pr_gym.Watch(sim, eat_window=2)
     walk(sim, w)
     assert not sim.deity.secrets and w.guided == 1 and w.knower_ticks >= 1
+    assert w.right == 1                                    # the secret's type 0 is rich in its lowest nutrient
     assert w.toward == 3 and w.away == 0 and w.moves == 3   # three steps, each closer
     assert abs(w.excess - 3 * (1 - 1 / 4)) < 1e-9          # 2D, offset on one axis: a random move goes closer 1 in 4
     assert w.bin_toward == [1, 1, 1, 0, 0, 0] and w.bin_away == [0] * 6    # one closer move from 3, 2 and 1 steps away
@@ -336,13 +339,46 @@ def test_rows_count_collapses_by_cause():
     assert "hunger_k" not in pr_gym.totals([{k: v for k, v in row.items() if k not in pr_gym.CAUSE_COUNTS}])
 
 
-def test_script_eats_from_half_a_secret():
-    """The eat bar is half a secret's food (openitems: it isn't claim-specific; a half-bite bar was tried and reverted)."""
-    sim = quiet(n_shrines=1)
+def test_script_eats_only_its_own_claim():
+    """The claim-specific eat rule (openitems "the prayer gym's eat rule"): ordinary food, however much, isn't eaten;
+    the tick after the NPC claims the secret it knew, it eats on that cell, and stops once it steps off."""
+    sim = quiet(n_shrines=1, n_food_types=3)
     A = {a: i for i, a in enumerate(sim.actions)}
     npc, L = sim.npcs[0], sim.sense_layout()
+    script = pr_gym.PrayerScript(worship=False)
     obs = np.zeros(sim.n_inputs)
-    obs[L["food_here"].start] = 0.6 / sim.cfg.food_capacity      # half a secret or more on this cell, nobody full
-    assert pr_gym.PrayerScript(worship=True).decide(sim, npc, obs) == A["eat_most"]
-    obs[L["food_here"].start] = 0.3 / sim.cfg.food_capacity      # under half a secret: the script doesn't eat it
-    assert pr_gym.PrayerScript(worship=True).decide(sim, npc, obs) != A["eat_most"]
+    obs[L["food_here"].start] = 1.0                    # a full pile of ordinary food here, no claim
+    npc.satiation[:] = 0.0
+    assert script.decide(sim, npc, obs) is None        # step 1, nothing known, piety 0: the brain decides
+    pos = tuple(int(v) for v in npc.pos)
+    sim.deity.secrets[7] = Secret(7, pos, 1, 0.3, 0, 400)
+    npc.known_secret = 7
+    script.decide(sim, npc, obs)                       # it knows the secret on its own cell (remembered)
+    del sim.deity.secrets[7]                           # claimed; the sense forgets it before decide
+    npc.known_secret = -1
+    obs[L["food_here"]] = 0.0
+    obs[L["food_here"].start + 1] = 0.3 / sim.cfg.food_capacity   # the claim's food, type 1, beside a bigger pile
+    obs[L["food_here"].start] = 1.0
+    sim.tick += 1
+    assert script.decide(sim, npc, obs) == A["eat_need"]          # the claimed pile isn't the biggest: eat_need
+    obs[L["food_here"].start] = 0.0
+    sim.tick += 1
+    assert script.decide(sim, npc, obs) == A["eat_most"]          # now it is: eat_most
+    npc.satiation[1] = 0.95
+    assert script.decide(sim, npc, obs) is None                    # full of that type: the claim is dropped
+    npc.satiation[1] = 0.0
+    assert script.decide(sim, npc, obs) is None                    # and stays dropped
+
+
+def test_scripted_founders_alone_get_the_script_and_their_collapses_are_tracked():
+    """--scripted k: the script on the first k founders only; tracked NPC-ticks count those founders alone."""
+    rules = {"size": 8, "secret_interval": 10**6, "min_population": 0, "n_shrines": 1}
+    scaffold = {"hold": None, "reveal": False, "scripted": 2, "blind": None, "axes": None, "near": None,
+                "hungry": None, "hungry_nutrient": None, "bank": False}
+    probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
+    brain = probe.npcs[0].brain
+    rows = pr_gym.measure((0, brain, rules, [1], 5, 4, scaffold, 2, True))
+    assert rows[0]["tracked_ticks"] == 2 * 5                       # two founders, five ticks, nobody dies that fast
+    assert rows[0]["npc_ticks"] == 4 * 5
+    t = pr_gym.totals(rows)
+    assert t["tracked_collapses_k"] == rows[0]["tracked_collapses"] * 1000.0 / 10

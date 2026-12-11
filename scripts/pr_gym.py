@@ -39,7 +39,13 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   stale under a knower would count too; it can't at --ticks under `secret_lifetime`, 400). Every other claim
   is a stumble. Also counted: answered, ignored and silent prayers, worships, NPC-ticks spent knowing a
   secret, and the *eaten share*: of the food a guided claim reveals, how much has left that cell (eaten, by
-  anyone) --eat-window ticks later. A cell's food also grows, so this undercounts a little.
+  anyone) --eat-window ticks later. A cell's food also grows, so this undercounts a little. The *right share*
+  (leg-20261211-100402, the fresh list's item 7): of guided claims, the share whose food type is rich in the
+  claimer's lowest nutrient at the claim (with 3 types and 3 nutrients, a random claim's is ~1/3).
+  `--scripted k` (the fresh list's item 2, leg-20261211-100402): only the first k founders (by id) get the best
+  case's script, among unscripted founders and top-ups, and their own collapses per 1,000 of their NPC-ticks
+  (`tracked_collapses_k`) are compared with the same founders' in the floor: does a lone pray-er pay where a crowd
+  of them doesn't (shrine crowds, shared secrets)? `--reveal` still tells every founder.
 - **Score:** guided claims per 1,000 NPC-ticks, per brain, summed over the shared scenarios (every brain
   meets the same seeds). Spamming `pray` costs nothing but the tick (smiting off); the ignored prayers per
   1,000 NPC-ticks are reported beside the score, to see whether that escape route opens (as dig spam did in
@@ -72,7 +78,9 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   NPC-ticks, the kept group's held-out median) reads those.
 - **Calibration** (`--calibrate`, the plan's floor and best case): every hall entry on the held-out seeds
   as it is (the floor), then the same entry with `PrayerScript` deciding the prayer part (the best case:
-  walk to a known secret, else eat any cell holding half a secret's food or more while not full, else pray when
+  eat what its own guided claim revealed, for up to 10 ticks (`PrayerScript._eat_claim`; claim-specific since
+  leg-20261211-100402: the old bar, any cell holding half a secret's food, fired on ordinary food on 77% of NPC-ticks
+  and every best case before that leg used it), else walk to a known secret, else pray when
   allowed, else in step 2 walk to a shrine and worship when piety is low, else the brain decides). Because the
   brain decides the rest, a hall that spams `pray` restarts the cooldown and holds its own best case down
   (gotchas "Every prayer restarts the prayer cooldown"; the 2D forager hall). Also the price check (relay rule R2): the Spearman link, across hall
@@ -118,6 +126,7 @@ DIST_BINS = (1, 2, 3, 4, 6, 10)   # lean by distance (fresh review U7): a knower
 #                                   binned 1, 2, 3, 4-5, 6-9, 10+
 NEAR_BINS = 3                     # --score near: the excess of knower moves within 1-3 steps (bins 1, 2, 3)
 PRAYER_SENSES = ("piety", "smite", "secret", "shrine")
+CLAIM_EAT_TICKS = 10              # the best case eats its claim for up to this many ticks (as the default --eat-window measures)
 WORSHIP_SENSES = ("piety", "shrine")   # --parts worship: step 2 without touching the secret's columns
 
 
@@ -152,11 +161,8 @@ def prayer_parts(sim, moves: bool, senses: tuple = PRAYER_SENSES) -> tuple[list[
 
 
 class PrayerScript:
-    """The best case's prayer part (the plan's hand-built script): go to a known secret; else eat what a
-    claim revealed (half a secret's food or more here, not full; the rule isn't claim-specific: it fires on ordinary
-    food on 77% of NPC-ticks, and a secret holds min(secret_amount, its cell's soil), ~0.3 in a run-down world, so it
-    skips most claims: openitems "the prayer gym's eat rule"; a half-bite bar, tried in leg-20261211-090403 for PR3-25
-    to PR3-27, fired on 95% and didn't raise the eaten share); else pray when piety allows, the cooldown
+    """The best case's prayer part (the plan's hand-built script): eat what its own claim revealed (`_eat_claim`);
+    else go to a known secret; else pray when piety allows, the cooldown
     is over and no prayer is queued; else, with `worship` on, go to the nearest shrine and worship on
     it while piety is under the threshold; else None (the brain decides: foraging stays the hall's)."""
 
@@ -169,6 +175,8 @@ class PrayerScript:
         self.axes = axes       # --follow-axes k: walk toward the secret along the first k axes only (fresh review U3)
         self.blind = blind     # --blind-pray p: pray with chance p a tick, without reading the cooldown (fresh review U1)
         self.near = near       # --follow-near r: step toward a known secret only within r steps, else the brain decides (U7)
+        self.targets: dict = {}   # NPC id -> (cell, food type) of the secret it knew last tick
+        self.claims: dict = {}    # NPC id -> (cell, food type, last tick + 1) of the claim it is eating
 
     def decide(self, sim, npc, obs):
         cfg = sim.cfg
@@ -184,6 +192,9 @@ class PrayerScript:
         if self.near is not None:                      # only the last r steps are scripted; everything else is the brain's
             steps = int(np.rint(np.abs(np.asarray(secret[1:], dtype=float)) * (cfg.size / 2)).sum())   # the sense is offset / (size / 2): `sense`
             return step_toward(secret[1:], A) if secret[0] > 0.5 and steps <= self.near else None
+        eat = self._eat_claim(sim, npc, obs, L, A)
+        if eat is not None:
+            return eat                                 # eat what its own claim revealed
         if secret[0] > 0.5:
             delta = np.array(secret[1:], dtype=float)
             if self.axes is not None:
@@ -191,9 +202,6 @@ class PrayerScript:
             step = step_toward(delta, A)
             if step is not None or self.axes is None:
                 return step
-        here = obs[L["food_here"]] * cfg.food_capacity
-        if here.sum() >= 0.5 * cfg.secret_amount and obs[L["satiation"]].max() < 0.9:
-            return A["eat_most"]                       # eat what a claim revealed
         piety = float(obs[L["piety"]][0])
         queued = A["pray"] in np.asarray(npc.queue).tolist()   # the action queue delays a choice a few ticks
         if self.blind is not None:                     # a memoryless brain can't see `last_prayer`
@@ -204,6 +212,32 @@ class PrayerScript:
         if self.worship and not self.bank:
             return self._worship(obs, L, A, cfg.piety_threshold)
         return None
+
+    def _eat_claim(self, sim, npc, obs, L, A):
+        """The claim-specific eat rule (leg-20261211-100402; openitems "the prayer gym's eat rule"): remember the
+        secret this NPC knows (its cell and food type); the tick after it stands on that cell with the secret gone, it
+        claimed it, and for up to CLAIM_EAT_TICKS ticks, while it stays there, the claimed type is still on the cell
+        and its satiation for that type is under 0.9, it eats: `eat_most` when the claimed pile is the cell's biggest,
+        else `eat_need` (the bite that best fixes its deficits, which may be another type: no action names a type).
+        The sense forgets a claimed secret before `decide` runs (`known_secret` -> -1), hence the memory."""
+        nid, tick = npc.id, sim.tick
+        pos = tuple(int(v) for v in npc.pos)
+        k = npc.known_secret                           # None or -1: knows none (an NPC object or a population slot)
+        known = sim.deity.secrets.get(int(k)) if k is not None and k >= 0 else None
+        target = self.targets.pop(nid, None)
+        if known is not None:
+            self.targets[nid] = (known.pos, known.food_type)
+        elif target is not None and target[0] == pos and not any(s.pos == pos for s in sim.deity.secrets.values()):
+            self.claims[nid] = (pos, target[1], tick + CLAIM_EAT_TICKS)
+        claim = self.claims.get(nid)
+        if claim is None:
+            return None
+        cell, ftype, until = claim
+        here = obs[L["food_here"]]
+        if cell != pos or tick >= until or here[ftype] <= 1e-9 or float(npc.satiation[ftype]) >= 0.9:
+            del self.claims[nid]
+            return None
+        return A["eat_most"] if int(np.argmax(here)) == ftype else A["eat_need"]
 
     @staticmethod
     def _worship(obs, L, A, target: float):
@@ -266,8 +300,11 @@ class _Everyone(dict):
 class Watch:
     """Per world: guided claims, NPC-ticks, knower-ticks and the eaten share (see the docstring)."""
 
-    def __init__(self, sim, eat_window: int):
+    def __init__(self, sim, eat_window: int, tracked=()):
         self.sim, self.eat_window = sim, eat_window
+        self.tracked = set(tracked)          # --scripted: these founders' own NPC-ticks and collapses
+        self.tracked_ticks = self.tracked_collapses = 0
+        self.tracked_prev: list = []         # (slot, id, collapses) of the live tracked founders before the tick
         self.npc_ticks = self.knower_ticks = self.guided = 0
         self.revealed = self.eaten = 0.0
         self.toward = self.away = self.moves = 0
@@ -275,6 +312,7 @@ class Watch:
         nb = len(DIST_BINS)                  # by distance (U7): moves closer, farther, and their summed random chance
         self.bin_toward, self.bin_away, self.bin_chance = [0] * nb, [0] * nb, [0.0] * nb
         self.stolen = 0                      # U6: stumbles on a secret some live founder knew
+        self.right = 0                       # the fresh list's (7): guided claims whose food is rich in the claimer's lowest nutrient
         self.shared_ticks = 0                # U6: knower-ticks on a secret another live founder also knows
         self.prev = (np.zeros(0, dtype=np.int64), np.zeros((0, 0)), np.zeros(0, dtype=np.int64))
         # ^ live slots, their cells and their collapse counts before the tick (a collapse respawns an NPC elsewhere)
@@ -296,6 +334,9 @@ class Watch:
                     P.known_secret[k] = near.id
         self.before = {sid: (sec.pos, sec.food_type, sec.amount) for sid, sec in s.deity.secrets.items()}
         self.prev = (live.copy(), P.pos[live].copy(), P.collapses[live].copy())
+        if self.tracked:
+            self.tracked_prev = [(k, int(P.id[k]), int(P.collapses[k])) for k in live.tolist()
+                                 if int(P.id[k]) in self.tracked]
         self.knowers = {k: (tuple(int(v) for v in P.pos[k]), self.before[int(P.known_secret[k])][0])
                         for k in live[P.known_secret[live] >= 0].tolist() if int(P.known_secret[k]) in self.before}
 
@@ -304,6 +345,10 @@ class Watch:
         P = s.pop
         live = P.live(s.index)
         self.npc_ticks += int(live.size)
+        for k, nid, before in self.tracked_prev:     # a founder that died leaves its slot (id changes): no count
+            if int(P.id[k]) == nid and P.alive[k]:
+                self.tracked_ticks += 1
+                self.tracked_collapses += int(P.collapses[k]) - before
         known = P.known_secret[live]
         self.knower_ticks += int((known >= 0).sum())
         _, counts = np.unique(known[known >= 0], return_counts=True)
@@ -331,10 +376,12 @@ class Watch:
             if sid in s.deity.secrets:
                 continue
             here = live[(known == sid)]
-            on = any(tuple(int(v) for v in P.pos[k]) == pos for k in here.tolist())
+            claimers = [k for k in here.tolist() if tuple(int(v) for v in P.pos[k]) == pos]
+            on = bool(claimers)
             self.stolen += int(here.size > 0 and not on)
             if on:
                 self.guided += 1
+                self.right += int(s.world.rich[ftype] == int(np.argmin(P.nutrients[claimers[0]])))
                 idx = (ftype,) + pos
                 self.pending.append((s.tick + self.eat_window, idx, float(s.world.food[idx]), amount))
         keep = []
@@ -351,22 +398,27 @@ class Watch:
         return {"npc_ticks": self.npc_ticks, "knower_ticks": self.knower_ticks, "guided": self.guided,
                 "toward": self.toward, "away": self.away, "excess": self.excess, "moves": self.moves,
                 "revealed": self.revealed, "eaten": self.eaten, "stolen": self.stolen, "shared_ticks": self.shared_ticks,
+                "right": self.right, "tracked_ticks": self.tracked_ticks, "tracked_collapses": self.tracked_collapses,
                 "bin_toward": self.bin_toward, "bin_away": self.bin_away, "bin_chance": self.bin_chance,
                 **{c: int(w.get(c, 0)) for c in COUNTS + CAUSE_COUNTS}}
 
 
 def measure(task: tuple) -> list[dict]:
     """One brain on the scenarios, one batch: its counts per world. `script`: None (the brains alone), or
-    True/False for PrayerScript with worship on/off (the best case). `scaffold`: (piety hold or None, --reveal,
-    --blind-pray, --follow-axes, --follow-near, --hungry, --hungry-nutrient, --bank), the last six for the best case only."""
+    True/False for PrayerScript with worship on/off (the best case). `scaffold` (`setup`): "hold" (piety hold or
+    None), "reveal", "scripted" (--scripted k: only the first k founders get the script, and their own NPC-ticks and
+    collapses are tracked, in the floor too; None: everyone, top-ups included), and PrayerScript's keyword
+    arguments (the best case only)."""
     key, brain, rules, seeds, ticks, founders, scaffold, eat_window, script = task
-    hold, reveal, blind, axes, near, hungry, hungry_nutrient, bank = scaffold
+    hold, reveal, scripted = scaffold["hold"], scaffold["reveal"], scaffold["scripted"]
+    kw = {k: v for k, v in scaffold.items() if k not in ("hold", "reveal", "scripted")}
     sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
+    tracked = [sorted(n.id for n in s.npcs)[:scripted] if scripted is not None else [] for s in sims]
     if script is not None:
-        for s in sims:
-            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind, axes=axes, near=near, hungry=hungry,
-                                                       hungry_nutrient=hungry_nutrient, bank=bank))
-    watches = [Watch(s, eat_window) for s in sims]
+        for s, ids in zip(sims, tracked):
+            one = PrayerScript(worship=script, **kw)
+            s.overrides = {i: one for i in ids} if scripted is not None else _Everyone(one)
+    watches = [Watch(s, eat_window, ids) for s, ids in zip(sims, tracked)]
     batch = Batch(sims)
     for _ in range(ticks):
         for w in watches:
@@ -384,6 +436,11 @@ def totals(rows: list[dict]) -> dict:
         t.update({c: sum(r[c] for r in rows) for c in CAUSE_COUNTS})
         k1 = 1000.0 / t["npc_ticks"] if t["npc_ticks"] else float("nan")
         t.update(hunger_k=sum(t[c] for c in HUNGER_CAUSES) * k1, stink_k=t["collapse_stink"] * k1)
+    if rows and "right" in rows[0]:                        # rows saved before leg-20261211-100402 lack these
+        t.update({c: sum(r[c] for r in rows) for c in ("right", "tracked_ticks", "tracked_collapses")})
+        t["tracked_collapses_k"] = (t["tracked_collapses"] * 1000.0 / t["tracked_ticks"] if t["tracked_ticks"]
+                                    else float("nan"))
+        t["right_share"] = t["right"] / t["guided"] if t["guided"] else float("nan")
     if rows and "stolen" in rows[0]:                       # U6 and U7's counts (rows saved before them lack these)
         t.update({c: sum(r[c] for r in rows) for c in ("stolen", "shared_ticks")})
         bins = {c: np.sum([r[c] for r in rows], axis=0) for c in ("bin_toward", "bin_away", "bin_chance")}
@@ -412,8 +469,9 @@ def setup(a):
     if probe.cfg.size % 2:       # the nulls by distance (and lean) assume every move changes the distance (fresh review F3)
         raise SystemExit(f"world size {probe.cfg.size} is odd: the gym's lean nulls need an even size")
     hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
-    scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes, a.follow_near, a.hungry,
-                a.hungry_nutrient, a.bank)  # measure's 7th field
+    scaffold = {"hold": a.hold if a.step == 1 else None, "reveal": a.reveal, "scripted": a.scripted,
+                "blind": a.blind_pray, "axes": a.follow_axes, "near": a.follow_near, "hungry": a.hungry,
+                "hungry_nutrient": a.hungry_nutrient, "bank": a.bank}   # measure's 7th field
     return rules, probe, hall, scaffold
 
 
@@ -561,6 +619,9 @@ def parser() -> argparse.ArgumentParser:
                     help="--calibrate: the same, gated on hunger: only while the lowest nutrient is under this (0..1)")
     ap.add_argument("--bank", action="store_true",
                     help="--calibrate --hungry-nutrient: the best case worships only while fed and prays only while hungry")
+    ap.add_argument("--scripted", type=int, default=None,
+                    help="--calibrate: only the first k founders get the best case's script (the rest and top-ups are "
+                         "the brain); their own collapses per 1,000 of their NPC-ticks are tracked in the floor too")
     ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
     ap.add_argument("--parts", default="prayer", choices=("prayer", "moves", "worship"),
                     help="which weights mutate (the docstring's 'What changes')")
