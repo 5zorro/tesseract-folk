@@ -42,5 +42,5 @@ cooldown"), so half of it (2.45) would pass brains that follow less well than th
 
 | Step | State |
 |---|---|
-| 1 | in progress (relay item PR, leg-20261211-010403): built and measured (RELATIONSHIPS "Prayer"); the Z halls don't walk, so step 1 moved to the M2 forager world and halls (`--world forager`, the AI-LLM's change, vetoable). 2D climbs slowly (4.29 of the pass mark 5.0 after 100 generations, `snapshots/pr-step1-f3-2d`); 4D stays near 0.15 (`pr-step1-f-4d`, `pr-step1-fm-4d`). Next: 2D more generations from `pr-step1-f3-2d`; 4D the proxy search, then a fresh subagent's assumption list (`predictions.md` item PR) |
+| 1 | in progress (relay item PR, leg-20261211-020236): 2D passed (held-out 5.10 at generation 153 with `--fresh-seeds`, confirmed 5.28 on 16 held-out scenarios, `snapshots/pr-step1-f5-2d`; RELATIONSHIPS "Prayer"). 4D not passed: 0.10-0.33 under every score tried, including `--reveal` (follow first) with the guided, approach and excess scores; each graded score opened an escape. Next: 4D on the fresh review's untested assumptions in cost order (U3, U4, U7, U6, U11, U10; `predictions.md` item PR, the end of PR1); then the 3D check (R6) |
 | 2-3 | queued (relay item PR) |

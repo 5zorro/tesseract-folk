@@ -66,6 +66,7 @@ def test_a_knower_walking_onto_its_secret_is_a_guided_claim():
     walk(sim, w)
     assert not sim.deity.secrets and w.guided == 1 and w.knower_ticks >= 1
     assert w.toward == 3 and w.away == 0 and w.moves == 3   # three steps, each closer
+    assert abs(w.excess - 3 * (1 - 1 / 4)) < 1e-9          # 2D, offset on one axis: a random move goes closer 1 in 4
 
 
 class East:
@@ -114,11 +115,12 @@ def test_script_prays_when_allowed_and_worships_when_low():
 
 def test_totals_rates_per_thousand_npc_ticks():
     row = {"npc_ticks": 2000, "knower_ticks": 500, "guided": 6, "revealed": 3.0, "eaten": 1.5, "toward": 30, "away": 10, "moves": 40,
+           "excess": 4.0,
            "prayers_answered": 10, "prayers_ignored": 40, "prayers_silent": 0, "worships": 0,
            "secrets_claimed": 8, "collapses": 1}
     t = pr_gym.totals([row])
     assert (t["guided_k"], t["stumbled_k"], t["ignored_k"], t["knowing"], t["eaten_share"]) == (3.0, 1.0, 20.0, 0.25, 0.5)
-    assert (t["approach_k"], t["lean"]) == (10.0, 0.75)
+    assert (t["approach_k"], t["lean"], t["excess_k"]) == (10.0, 0.75, 2.0)
     assert np.isnan(pr_gym.spearman([1, 1, 1], [1, 2, 3]))
     assert pr_gym.spearman([1, 2, 3], [3, 2, 1]) == -1.0
 
@@ -135,3 +137,33 @@ def test_a_collapse_respawn_is_not_a_move():
     P.pos[k] = sim.world.neighbor(tuple(int(v) for v in P.pos[k]), 0, 1)
     w.post()
     assert w.moves == 0 and w.toward == w.away == 0
+
+
+def test_reveal_tells_a_founder_that_knows_none_the_nearest_secret():
+    sim = quiet()
+    plant(sim, 2)
+    sim.deity.secrets[1] = Secret(1, sim.world.neighbor(tuple(sim.npcs[0].pos), 1, -1), 0, 0.5, 0, 10**6)
+    sim.deity.next_id = 2
+    Batch([sim])
+    w = pr_gym.Watch(sim, eat_window=2)
+    P, k = sim.pop, int(sim.pop.live(sim.index)[0])
+    w.pre(None)
+    assert P.known_secret[k] == -1                       # off by default
+    w.pre(None, reveal=True)
+    assert P.known_secret[k] == 1                        # the nearer one (1 step, not 2)
+    P.known_secret[k] = 0
+    w.pre(None, reveal=True)
+    assert P.known_secret[k] == 0                        # a founder that knows one keeps it
+
+
+def test_blind_script_prays_by_chance_not_by_the_cooldown():
+    sim = quiet()
+    A = {a: i for i, a in enumerate(sim.actions)}
+    npc = sim.npcs[0]
+    obs = np.zeros(sim.n_inputs)
+    obs[sim.sense_layout()["piety"].start] = 1.0
+    sim.tick, npc.last_prayer = 100, 99                 # in the cooldown
+    assert pr_gym.PrayerScript(worship=False).decide(sim, npc, obs) is None
+    assert pr_gym.PrayerScript(worship=False, blind=1.0).decide(sim, npc, obs) == A["pray"]
+    sim.tick, npc.last_prayer = 100, 0                  # allowed, but the blind script never sees it
+    assert pr_gym.PrayerScript(worship=False, blind=0.0).decide(sim, npc, obs) is None
