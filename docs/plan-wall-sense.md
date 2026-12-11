@@ -33,19 +33,32 @@
 - **Range:** 4 cells to start (the AI-LLM's number: in 2D's size 32 the rooms' wall runs 16 cells from the border,
   so a ray of 4 sees a wall well before a bump but not across a room). WS2 may ladder it.
 
-## WS2: walls trained where travel time to food is the pressure (the AI-LLM's sketch, vetoable)
+## WS2: walls trained where travel time to food is the pressure (the AI-LLM's design, vetoable)
 
-- **World:** `walls=rooms` (one wall across the map with a doorway), breeding on (5zorro: "breeding left on"),
-  wild food as in the play world, so a brain that wastes moves on walls reaches food later and eats less.
-- **Arms:** the same nursery, from the same start pool, with `wall_sight=4` and with `wall_sight=0` (the blind
-  control: bumps only). The start pool, rounds and lengths are taken from item E1's run (`runs/relay-E1/commands.txt`,
-  Z3's 2D hall) when WS2 starts; 4D after 2D (relay rule R6), 3D as the cheap check.
-- **Measures:** in fresh rooms worlds (held-out seeds), each arm's founders' own collapses (`scripts/t1_walls.py`:
-  pools that breed differently crowd their worlds), blocked moves per move the brains chose (the walk's moves left
-  out: gotchas "A brain's chosen action isn't the action taken") and food eaten per NPC-tick; first the same pool with
-  and without the rays' inputs (zero weight) as the floor, and the price check (relay rule R2): in the start pool's
-  round-0 rows, the link between blocked moves and the score.
+- **World:** the M2 forager world (`scripts/ws2_walls.py` `forager_world`: the play world's shape per dimension, no
+  posts, wild food) with `walls=rooms` (one wall across the map with a doorway), breeding on (5zorro: "breeding left
+  on"), so a brain that wastes moves on walls reaches food later and eats less. Changed from the sketch's start (item
+  E1's zero-food posts world) when WS2 started: there the wage arrives at the post and the posts' walk, wall-aware since
+  2026-12-08, does the travelling, so rooms cost its founders little (RELATIONSHIPS "Walls": 1.80 vs 0.99 per 1,000),
+  and every move here is the brain's own (no walk to separate out).
+- **Step 0** (relay rules R1, R2; `scripts/ws2_walls.py`, clonal worlds, 12 entries x 4 seeds x 3,000 ticks): the
+  forager pools on rooms vs no walls, the zero-weight floor (the same pool with the rays at zero weight) and the price
+  check (over entries, the link between blocked moves and founders' collapses). The numbers: RELATIONSHIPS "Walls".
+  The floor isn't identical to the blind arm, only equal within noise: a new sense moves the founders' start cells
+  (gotchas).
+- **Nursery** (`scripts/ws2_nursery.py`): the forager world with rooms and the nursery rules, `wall_sight` 4 and 0
+  (the blind control: bumps only) on the same nursery seeds, 3 seeds per arm, 3 chained rounds of 20,000 ticks, from
+  the M2 forager pool (2D `hdist/d2-s32-r4-h16-...-n100`, 4D `arena-fixed/persist-n100-r35`).
+- **Measures:** each round-3 hall in fresh rooms worlds (`ws2_walls.py --seed-base 1000`, at its own sight): the
+  founders' own collapses (pools that breed differently crowd their worlds), collapses by cause, blocked moves per
+  1,000 moves made, eats per NPC-tick; arms compared by nursery (3 vs 3). 2D and 4D (relay rule R6), 3D as the cheap
+  check.
 - **Prediction** before each run, in the private predictions log.
+- **Results (2026-12-10/11):** RELATIONSHIPS "Walls" holds the numbers. In short: the sense is used and pays modestly
+  (a paired ablation shows it, 10 lineages an arm; 3 halls an arm can't resolve gaps under ~25%). The walls' cost is
+  mostly stink near the wall, not the trip to food, which is why the gain is small. Commands: `runs/relay-WS/commands.txt`.
+- **Next:** the 3D check (relay rule R6): step 0, 3 rounds of nurseries both arms, and the paired ablation, at 3D's
+  forager pool (`hdist/d3-s14-r1.88-h16-metabolism_rate0.009-nutrient_decay0.0027-n100`, its hunger via --set).
 
 ## Transition points
 
@@ -57,4 +70,4 @@ the 3D check.
 | Step | State |
 |---|---|
 | WS1 | done 2026-12-10 (relay leg-20261210-203411) |
-| WS2 | not started (relay item WS) |
+| WS2 | in progress (relay item WS, leg-20261210-220342): 2D and 4D measured; the 3D check next |

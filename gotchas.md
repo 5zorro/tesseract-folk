@@ -381,6 +381,13 @@ Traps that already bit us, by area. Add to this when something surprises you.
 - **A new sense goes into three places:** `Simulation.sensor_size`,
   `ReferenceSimulation.sensor_size` (its own copy) and `sense_layout`, plus both
   engines' sense code. `tests/test_senses.py` checks the counts match.
+- **A new sense moves the founders' start cells (found 2026-12-10).** Each founder's keyed INIT stream draws
+  its random brain first, then its start cell (`Simulation.__init__`'s populate loop), so a world with more
+  inputs (e.g. `wall_sight` on) puts every founder somewhere else, even when the brains are then replaced by a
+  pool's (clonal worlds, `seed_brains`). Two arms that differ only in a sense are not paired on start cells:
+  a zero-weight pool reads differently from tick 0. Compare such arms over seeds, with the zero-weight pool as
+  the noise floor. Status: noted, no guard (changing the draw order would re-baseline the fingerprints).
+  Found in: the private predictions log, 2026-12-10, "item WS step WS2", WS2-0.
 - **`ladder.py --set` applies to play worlds too,** so a rule tested that way
   also changes scratch (crossover top-ups raised scratch collapses ~0.3).
   Compare nursery rows against their own scratch, or set nursery-only rules
