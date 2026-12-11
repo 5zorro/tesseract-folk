@@ -133,3 +133,19 @@ def test_the_probes_oracle_strikes_in_reach_and_walks_to_the_nearest_creature():
     assert oracle.decide(sim, npc, obs) == A["move-1"]
     sim.creatures, sim.tick = [], sim.tick + 1
     assert oracle.decide(sim, npc, obs) == A["stay"]
+
+
+def test_the_mate_probe_counts_a_ready_partner_in_reach_only():
+    """scripts/hu4_mate_probe.py: `near` counts a ready NPC with another ready NPC on its cell or a face neighbour;
+    an NPC that isn't ready neither counts nor is a partner; took-and-near needs both."""
+    import hu4_mate_probe
+    sim = Simulation(Config(**hu4_gym.stage_rules(4, 1.0, 4, {})))
+    a = (1, 1, 1, 1)
+    b = sim.world.neighbor(a, 3, 1)                         # a face neighbour of a
+    c = sim.world.neighbor(sim.world.neighbor(a, 0, 1), 1, 1)   # a diagonal: out of a strike's and a mate's reach
+    cells = [a, b, c, a]
+    ready = np.array([True, True, True, False])
+    reach = [{x, *sim.world.adjacent(x)} for x in cells]
+    got = hu4_mate_probe.links(ready, np.array([True, False, True, True]), np.array([True, False, False, True]),
+                               cells, reach)
+    assert got == {"ready": 3, "chose": 2, "took": 1, "near": 2, "took_near": 1}

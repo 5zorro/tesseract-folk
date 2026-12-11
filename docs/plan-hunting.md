@@ -290,6 +290,21 @@ gets a prediction in `predictions.md` before its run.
   creatures, where the ladder's fed to mate is 0.6-0.86), to see whether births start and selection grips; whether a
   gym may select the mate action (the gym had births off) is 5zorro's call (rule 6), a card if the denser nursery
   doesn't breed either.
+  **Corrected the same day:** "flat" held for 2D at 12 creatures only. Judged in fresh worlds (the halls against the
+  start group, held-out seeds: `hu2_ladder.py --pools`), the 4D halls gained (collapses -35%); the nursery's own
+  population understates a hall's gain.
+- **HU4d, the nursery at denser prey (2026-12-10):** 2D at 32 and 64 creatures (`hu4_nursery.py --creatures`), then a
+  second round at 64 from the one seed that began to breed, and 4D at 174 creatures. Selection grips where the start
+  group is fed: the halls' gain in fresh worlds rises with the start group's fed to mate, one curve across 2D and 4D
+  (numbers: RELATIONSHIPS, the hunter-nursery row). Mating comes back in the line that bred: its second round chooses
+  mate 10x as often as the gym group and breeds as much as the forager pools (`scripts/hu4_mate_probe.py`, the AI-LLM's
+  probe), so no card on gym-selected mating is needed in 2D; 4D doesn't breed, as 4D foragers don't. Snapshots
+  `hu4-nursery-2d-c32-s*`, `-c64-s*`, `-c64r2-s*` (the breeding line: `-c64r2-s101`), `hu4-nursery-4d-c174-s*`.
+  Open: why ranking fails at 12 creatures (luck, not measured: the share of between-life variance that is between
+  brains, in clonal worlds at 12 vs 64 creatures).
+- **HU4, the 3D check (2026-12-10, relay rule R6):** the gym from random brains in 3D (upkeep 9.8, near 2D's) passes
+  steps 1-3 in 3, 1 and 1 generations and climbs on step 4 as 2D does; its group is far better fed than random brains
+  in the play world (numbers: RELATIONSHIPS, the hunter-gym row). Pool `snapshots/hu4-gym-3d`. HU4 is done; HU5 next.
 
 ### HU5: record, then level 2
 
@@ -344,5 +359,5 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decid
 | HU1 | done 2026-12-08 (creatures exist; this plan's HU1 "Done") |
 | HU2 | done 2026-12-08 (code; the hunger ladder ran flat, relay item HU2L) |
 | HU3 | not started |
-| HU4 | in progress (relay item HU4): HU4a built, HU4b (2D) and HU4c (4D) run 2026-12-10; HU4d: the gym's net score and reach fix, step 4 stalled (the action queue caps any hunter), the prey ladder and a first nursery (flat) run 2026-12-10 (results above); next the nursery at denser prey |
+| HU4 | done 2026-12-10 (relay item HU4): the gym (HU4a-c), its net score and reach fix, step 4 stalled (the action queue caps any hunter), the prey ladder, the nursery (selection grips where the hunters are fed; one 2D line breeds), the 3D check (results above) |
 | HU5 | not started |
