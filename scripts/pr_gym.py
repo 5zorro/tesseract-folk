@@ -144,8 +144,10 @@ class PrayerScript:
     is over and no prayer is queued; else, with `worship` on, go to the nearest shrine and worship on
     it while piety is under the threshold; else None (the brain decides: foraging stays the hall's)."""
 
-    def __init__(self, worship: bool, blind: float | None = None, axes: int | None = None, near: int | None = None):
+    def __init__(self, worship: bool, blind: float | None = None, axes: int | None = None, near: int | None = None,
+                 hungry: float | None = None):
         self.worship = worship
+        self.hungry = hungry   # --hungry s: the prayer part acts only while some nutrient's satiation is under s (step 3a)
         self.axes = axes       # --follow-axes k: walk toward the secret along the first k axes only (fresh review U3)
         self.blind = blind     # --blind-pray p: pray with chance p a tick, without reading the cooldown (fresh review U1)
         self.near = near       # --follow-near r: step toward a known secret only within r steps, else the brain decides (U7)
@@ -155,6 +157,8 @@ class PrayerScript:
         A = {name: i for i, name in enumerate(sim.actions)}
         L = sim.sense_layout()
         secret = obs[L["secret"]]
+        if self.hungry is not None and obs[L["satiation"]].min() >= self.hungry:
+            return None                                # fed enough: the brain forages as bred
         if self.near is not None:                      # only the last r steps are scripted; everything else is the brain's
             steps = int(np.rint(np.abs(np.asarray(secret[1:], dtype=float)) * (cfg.size / 2)).sum())   # the sense is offset / (size / 2): `sense`
             return step_toward(secret[1:], A) if secret[0] > 0.5 and steps <= self.near else None
@@ -325,13 +329,13 @@ class Watch:
 def measure(task: tuple) -> list[dict]:
     """One brain on the scenarios, one batch: its counts per world. `script`: None (the brains alone), or
     True/False for PrayerScript with worship on/off (the best case). `scaffold`: (piety hold or None, --reveal,
-    --blind-pray, --follow-axes, --follow-near), the last three for the best case only."""
+    --blind-pray, --follow-axes, --follow-near, --hungry), the last four for the best case only."""
     key, brain, rules, seeds, ticks, founders, scaffold, eat_window, script = task
-    hold, reveal, blind, axes, near = scaffold
+    hold, reveal, blind, axes, near, hungry = scaffold
     sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
     if script is not None:
         for s in sims:
-            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind, axes=axes, near=near))
+            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind, axes=axes, near=near, hungry=hungry))
     watches = [Watch(s, eat_window) for s in sims]
     batch = Batch(sims)
     for _ in range(ticks):
@@ -374,7 +378,7 @@ def setup(a):
     if probe.cfg.size % 2:       # the nulls by distance (and lean) assume every move changes the distance (fresh review F3)
         raise SystemExit(f"world size {probe.cfg.size} is odd: the gym's lean nulls need an even size")
     hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
-    scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes, a.follow_near)  # measure's 7th field
+    scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes, a.follow_near, a.hungry)  # measure's 7th field
     return rules, probe, hall, scaffold
 
 
@@ -513,6 +517,8 @@ def parser() -> argparse.ArgumentParser:
                     help="--calibrate: the best case walks toward a secret along the first k axes only (1..dims)")
     ap.add_argument("--follow-near", type=int, default=None, dest="follow_near",
                     help="--calibrate: the best case only steps toward a known secret within this many steps; the brain does the rest")
+    ap.add_argument("--hungry", type=float, default=None,
+                    help="--calibrate: the best case prays, worships and follows only while a nutrient's satiation is under this (0..1)")
     ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
     ap.add_argument("--parts", default="prayer", choices=("prayer", "moves", "worship"),
                     help="which weights mutate (the docstring's 'What changes')")
@@ -559,6 +565,8 @@ def main() -> None:
     a.extra = parse_overrides(a.set) if a.set else {}
     if (a.blind_pray is not None or a.follow_axes is not None or a.follow_near is not None) and not a.calibrate:
         ap.error("--blind-pray, --follow-axes and --follow-near shape the best case: use them with --calibrate")
+    if a.hungry is not None and not (a.calibrate and 0.0 < a.hungry <= 1.0):
+        ap.error("--hungry shapes the best case: with --calibrate, a satiation in (0, 1]")
     if a.blind_pray is not None and not 0.0 <= a.blind_pray <= 1.0:
         ap.error("--blind-pray is a chance per tick, 0..1")
     if a.follow_axes is not None and not 1 <= a.follow_axes <= a.dims:

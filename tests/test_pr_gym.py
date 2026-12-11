@@ -147,6 +147,11 @@ def test_script_prays_when_allowed_and_worships_when_low():
     obs[L["shrine"].start + 1] = -0.5                  # the shrine is the minus way along axis 1
     assert script.decide(sim, npc, obs) == A["move-1"]
     assert pr_gym.PrayerScript(worship=False).decide(sim, npc, obs) is None   # step 1: the brain forages
+    hungry = pr_gym.PrayerScript(worship=True, hungry=0.5)                    # --hungry: only while a nutrient is low
+    obs[L["satiation"]] = 1.0
+    assert hungry.decide(sim, npc, obs) is None
+    obs[L["satiation"].start] = 0.2
+    assert hungry.decide(sim, npc, obs) == A["move-1"]
 
 
 def test_totals_rates_per_thousand_npc_ticks():
