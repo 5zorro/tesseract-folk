@@ -113,7 +113,7 @@ def test_script_prays_when_allowed_and_worships_when_low():
 
 
 def test_totals_rates_per_thousand_npc_ticks():
-    row = {"npc_ticks": 2000, "knower_ticks": 500, "guided": 6, "revealed": 3.0, "eaten": 1.5, "toward": 30, "away": 10,
+    row = {"npc_ticks": 2000, "knower_ticks": 500, "guided": 6, "revealed": 3.0, "eaten": 1.5, "toward": 30, "away": 10, "moves": 40,
            "prayers_answered": 10, "prayers_ignored": 40, "prayers_silent": 0, "worships": 0,
            "secrets_claimed": 8, "collapses": 1}
     t = pr_gym.totals([row])
@@ -121,3 +121,17 @@ def test_totals_rates_per_thousand_npc_ticks():
     assert (t["approach_k"], t["lean"]) == (10.0, 0.75)
     assert np.isnan(pr_gym.spearman([1, 1, 1], [1, 2, 3]))
     assert pr_gym.spearman([1, 2, 3], [3, 2, 1]) == -1.0
+
+
+def test_a_collapse_respawn_is_not_a_move():
+    sim = quiet()
+    plant(sim, 3)
+    sim.npcs[0].known_secret = 0
+    Batch([sim])
+    w = pr_gym.Watch(sim, eat_window=2)
+    w.pre(None)
+    P, k = sim.pop, int(sim.pop.live(sim.index)[0])
+    P.collapses[k] += 1                                   # as `_collapse` does, then a respawn elsewhere
+    P.pos[k] = sim.world.neighbor(tuple(int(v) for v in P.pos[k]), 0, 1)
+    w.post()
+    assert w.moves == 0 and w.toward == w.away == 0

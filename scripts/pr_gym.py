@@ -17,7 +17,8 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   raises it (`worship_piety_gain` 0.05 a worship, threshold 0.5: 10 worships before a prayer can be
   answered); more shrines with `--set n_shrines=N`.
 - **Events:** a *guided claim* is a secret that leaves the world (not gone stale) while an NPC that knows it
-  (`known_secret`, learned only from an answered prayer or a `share`) stands on its cell. Every other claim
+  (`known_secret`, learned only from an answered prayer or a `share`) stands on its cell (a secret going
+  stale under a knower would count too; it can't at --ticks under `secret_lifetime`, 400). Every other claim
   is a stumble. Also counted: answered, ignored and silent prayers, worships, NPC-ticks spent knowing a
   secret, and the *eaten share*: of the food a guided claim reveals, how much has left that cell (eaten, by
   anyone) --eat-window ticks later. A cell's food also grows, so this undercounts a little.
@@ -26,7 +27,9 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   1,000 NPC-ticks are reported beside the score, to see whether that escape route opens (as dig spam did in
   the potty gym, gotchas.md). `--score approach` ranks instead on the knowers' moves toward their secret minus
   moves away (wrapped steps), per 1,000 NPC-ticks: a graded score, added by slow thinking on step 1's misses
-  (`predictions.md`, PR1); `lean` is toward / (toward + away), 0.5 for a walk that ignores the secret.
+  (`predictions.md`, PR1); `lean` is toward / (toward + away). A walk that ignores the secret leans under 0.5: read
+  a lean against the start hall's own (its values: RELATIONSHIPS "Prayer"). Moves and lean leave out collapse
+  respawns (an NPC moved by a collapse).
 - **What changes:** only the prayer weights: the `pray` and `worship` outputs' rows and biases, and the
   piety, smite, secret and shrine input columns (weights into the hidden layer, so a hidden unit can carry
   the secret's direction to the hall's own move outputs). `--parts moves` adds the move outputs' rows.
@@ -36,8 +39,10 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   NPC-ticks, the kept group's held-out median) reads those.
 - **Calibration** (`--calibrate`, the plan's floor and best case): every hall entry on the held-out seeds
   as it is (the floor), then the same entry with `PrayerScript` deciding the prayer part (the best case:
-  walk to a known secret, else pray when allowed, else in step 2 walk to a shrine and worship when piety is
-  low, else the brain decides). Also the price check (relay rule R2): the Spearman link, across hall
+  walk to a known secret, else eat any cell holding half a secret's food or more while not full, else pray when
+  allowed, else in step 2 walk to a shrine and worship when piety is low, else the brain decides). Because the
+  brain decides the rest, a hall that spams `pray` restarts the cooldown and holds its own best case down
+  (gotchas "Every prayer restarts the prayer cooldown"; the 2D forager hall). Also the price check (relay rule R2): the Spearman link, across hall
   entries, between the guided claim rate and founders' collapses per 1,000 NPC-ticks.
 
     python scripts/pr_gym.py --smoke
@@ -66,6 +71,7 @@ from sim.world import wrapped_delta  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
 from o2_race import clonal_world, fit  # noqa: E402
 from o2_race_loop import scenario_seeds  # noqa: E402
+from o2_floor import spearman  # noqa: E402  (ties share their average rank)
 from pg_gym import POOLS, HOLDOUT_FROM, refuse_existing, save_pool, vary_weights  # noqa: E402
 
 GYM_SEED = 9_300        # keyed draws of the gym's mutations: Keys(GYM_SEED).stream(generation, child, SCRIPT)
@@ -160,20 +166,20 @@ class Watch:
         self.npc_ticks = self.knower_ticks = self.guided = 0
         self.revealed = self.eaten = 0.0
         self.toward = self.away = self.moves = 0
-        self.prev = (np.zeros(0, dtype=np.int64), np.zeros((0, 0)))   # live slots and their cells before the tick
+        self.prev = (np.zeros(0, dtype=np.int64), np.zeros((0, 0)), np.zeros(0, dtype=np.int64))
+        # ^ live slots, their cells and their collapse counts before the tick (a collapse respawns an NPC elsewhere)
         self.pending: list = []              # (due tick, food index, level just after the claim, amount)
         self.before: dict = {}
         self.knowers: dict = {}              # slot -> (its cell, its secret's cell) before the tick
 
     def pre(self, hold: float | None) -> None:
         s = self.sim
-        if hold is not None:
-            live = s.pop.live(s.index)
-            s.pop.piety[live] = hold
-        self.before = {sid: (sec.pos, sec.food_type, sec.amount) for sid, sec in s.deity.secrets.items()}
         P = s.pop
         live = P.live(s.index)
-        self.prev = (live.copy(), P.pos[live].copy())
+        if hold is not None:
+            P.piety[live] = hold
+        self.before = {sid: (sec.pos, sec.food_type, sec.amount) for sid, sec in s.deity.secrets.items()}
+        self.prev = (live.copy(), P.pos[live].copy(), P.collapses[live].copy())
         self.knowers = {k: (tuple(int(v) for v in P.pos[k]), self.before[int(P.known_secret[k])][0])
                         for k in live[P.known_secret[live] >= 0].tolist() if int(P.known_secret[k]) in self.before}
 
@@ -185,11 +191,13 @@ class Watch:
         known = P.known_secret[live]
         self.knower_ticks += int((known >= 0).sum())
         size = s.cfg.size
-        slots, cells = self.prev
-        self.moves += int(((P.pos[slots] != cells).any(axis=1) & P.alive[slots]).sum())
+        slots, cells, collapses = self.prev
+        walked = P.alive[slots] & (P.collapses[slots] == collapses)      # a collapse respawn isn't a move
+        self.moves += int(((P.pos[slots] != cells).any(axis=1) & walked).sum())
+        walkers = set(slots[walked].tolist())
         for k, (cell, target) in self.knowers.items():   # approach: a knower's moves toward its secret
             now = tuple(int(v) for v in P.pos[k])
-            if now != cell and P.alive[k]:
+            if now != cell and k in walkers:
                 d0 = np.abs(wrapped_delta(cell, target, size)).sum()
                 d1 = np.abs(wrapped_delta(now, target, size)).sum()
                 self.toward += int(d1 < d0)
@@ -219,8 +227,8 @@ class Watch:
 
 
 def measure(task: tuple) -> list[dict]:
-    """One brain on the scenarios, one batch: its counts per world. `script`: None, or True/False for
-    PrayerScript with worship off/on (the best case)."""
+    """One brain on the scenarios, one batch: its counts per world. `script`: None (the brains alone), or
+    True/False for PrayerScript with worship on/off (the best case)."""
     key, brain, rules, seeds, ticks, founders, hold, eat_window, script = task
     sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
     if script is not None:
@@ -238,9 +246,7 @@ def measure(task: tuple) -> list[dict]:
 
 
 def totals(rows: list[dict]) -> dict:
-    keys = ("npc_ticks", "knower_ticks", "guided", "revealed", "eaten", "toward", "away") + COUNTS
-    rows = [{"moves": 0, **r} for r in rows]              # runs from before the moves count
-    keys += ("moves",)
+    keys = ("npc_ticks", "knower_ticks", "guided", "revealed", "eaten", "toward", "away", "moves") + COUNTS
     t = {c: sum(r[c] for r in rows) for c in keys}
     k = 1000.0 / t["npc_ticks"] if t["npc_ticks"] else float("nan")
     t.update(guided_k=t["guided"] * k, stumbled_k=(t["secrets_claimed"] - t["guided"]) * k,
@@ -251,14 +257,6 @@ def totals(rows: list[dict]) -> dict:
              knowing=t["knower_ticks"] / t["npc_ticks"] if t["npc_ticks"] else float("nan"),
              eaten_share=t["eaten"] / t["revealed"] if t["revealed"] else float("nan"))
     return t
-
-
-def spearman(x, y) -> float:
-    x, y = np.asarray(x, float), np.asarray(y, float)
-    if x.size < 3 or np.ptp(x) == 0 or np.ptp(y) == 0:
-        return float("nan")
-    rx, ry = np.argsort(np.argsort(x)), np.argsort(np.argsort(y))
-    return float(np.corrcoef(rx, ry)[0, 1])
 
 
 def setup(a):
@@ -323,7 +321,8 @@ def settings(a) -> dict:
 
 
 def med(ts: list[dict], key: str) -> float:
-    vals = [t[key] for t in ts if np.isfinite(t[key])]
+    """The median of `key` over `ts`, nan when no entry has it (results saved before a measure was added)."""
+    vals = [t[key] for t in ts if key in t and np.isfinite(t[key])]
     return float(np.median(vals)) if vals else float("nan")
 
 
@@ -348,8 +347,9 @@ def summary(label: str, ts: list[dict]) -> None:
 def report(saved: dict) -> None:
     s = saved["settings"]
     print(f"PR prayer gym step {s['step']}, {s.get('world', 'posts')} world, {s['dims']}D, start {s.get('start') or s['pool']}, "
-          f"{s['scenarios']} scenarios x {s['ticks']} ticks x {s['founders']} founders, hunger x{s['scale']}, "
-          f"max_secrets {s['secrets']}" + (f", piety held at {s['hold']}" if s["step"] == 1 else ""))
+          f"{s['scenarios']} scenarios x {s['ticks']} ticks x {s['founders']} founders, "
+          + (f"hunger x{s['scale']}, " if s.get("world", "posts") == "posts" else "the forager world's hunger, ")
+          + f"max_secrets {s['secrets']}" + (f", piety held at {s['hold']}" if s["step"] == 1 else ""))
     print("per 1,000 NPC-ticks: guided = secrets claimed by an NPC that knew them; knowing = share of NPC-ticks "
           f"knowing a secret; eaten = share of a guided claim's food gone {s['eat_window']} ticks later")
     if "floor" in saved:
@@ -370,7 +370,8 @@ def parser() -> argparse.ArgumentParser:
                     help="posts: the Z halls' world (default); forager: the M2 forager world and halls (FORAGER_POOLS)")
     ap.add_argument("--step", type=int, default=1, choices=(1, 2), help="1: piety held; 2: worship first")
     ap.add_argument("--pool", default=None, help="default: the zero-food hall for --dims (pg_gym.POOLS)")
-    ap.add_argument("--start", default=None, help="begin from this pool instead of the hall (e.g. a gym group)")
+    ap.add_argument("--start", default=None, help="begin from this pool instead of the hall (e.g. a gym group); generations count from 0 again and reuse "
+                         "the same keyed mutation draws, so a continuation's generation g is the g-th after --start")
     ap.add_argument("--entries", type=int, default=0, help="use only the first N hall entries (0: all)")
     ap.add_argument("--scale", type=float, default=0.6, help="hunger scale (pg_gym's)")
     ap.add_argument("--secrets", type=int, default=30, help="max_secrets in the gym world")

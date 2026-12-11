@@ -135,15 +135,16 @@ open any section a line here names.
 ## Prayer
 
 Measured by the prayer gym (`scripts/pr_gym.py`, item PR; numbers per 1,000 NPC-ticks in its 240-tick clonal worlds
-with secrets near everyone; "guided" = a secret claimed by an NPC that learned it from a prayer).
+with secrets near everyone; "guided" = a secret claimed by an NPC that knew it, from a prayer or a `share`; moves
+count a collapse respawn too, up to ~10% of the posts world's moves at hunger x2.0).
 
 | Relationship | Label | Evidence |
 |---|---|---|
 | The posts-world halls (Z3 2D, Z5 4D) almost never pray (0.3-0.6 answered prayers with piety held full) and barely move (2D 57-84 moves per 1,000 NPC-ticks, from hunger x0.6 to x2.0): the posts world's fallback walk travelled for them. The M2 forager halls walk (2D 450, 4D 513) and pray (8-10 answered) but don't follow the secret (lean, a knower's moves toward its secret over toward plus away, 0.39-0.42: the random-walk null) | finding | plan-prayer-gym step 1; `predictions.md` item PR (PR1-1 to PR1-14) |
 | Selecting on guided claims finds praying within ~4 generations (answered 1 -> 12; a cooldown allows 33) but not following where the hall doesn't walk: the posts halls stay at 1.0 (2D) and 0.17 (4D) guided in 20 generations, with move rows mutating or a graded approach score too | finding (2D and 4D) | plan-prayer-gym step 1 (PR1-5 to PR1-11) |
-| In a walking hall, 2D selection finds following slowly: held-out guided 1.04 -> 3.14 in 60 generations (lean 0.35 -> 0.52), against the hand-built script's 4.9 on the same hall; 4D stays at 0.10-0.17 in 20 generations, with or without move rows. 3D not checked | finding | plan-prayer-gym step 1 (PR1-15 to PR1-18) |
-| A walked prayer pays against hunger: the script's prayer part on the Z3 hall cuts collapses 39% at hunger x1.5 (4.44 -> 2.71) and 35% at x2.0 (7.74 -> 5.07). 2D only: the 4D check waits for step 3's nursery, where the price is measured | finding (2D only) | plan-prayer-gym step 1 (PR1-13) |
-| Every prayer restarts the cooldown, so prayer spam blocks answers: the script on the 2D forager hall (64 ignored prayers per 1,000) claims 4.9, on the 4D hall (9 ignored) 20.9 | measured | gotchas "Every prayer restarts the prayer cooldown" |
+| In a walking hall, 2D selection finds following slowly: held-out guided 1.04 -> 3.14 in 60 generations, 4.29 in 100 (lean 0.35 -> 0.56; the pass mark 5.0), against the hand-built script's 4.9 on the same hall; 4D stays at 0.10-0.17 in 20 generations, with or without move rows. 3D not checked | finding | plan-prayer-gym step 1 (PR1-15 to PR1-18) |
+| A walked prayer pays against hunger: the script's prayer part (which also eats any cell holding half a secret's food or more, so part of the cut may be the eat rule) on the Z3 hall cuts collapses 39% at hunger x1.5 (4.44 -> 2.71) and 35% at x2.0 (7.74 -> 5.07). 2D only: the 4D check waits for step 3's nursery, where the price is measured | finding (2D only) | plan-prayer-gym step 1 (PR1-13) |
+| Every prayer restarts the cooldown, so prayer spam blocks answers: the script on the 2D forager hall (64 ignored prayers per 1,000) claims 4.9, on the 4D hall (9 ignored) 20.9 | primary source (the code) for the mechanism; the counts measured; that spam explains the gap is model (untested) | gotchas "Every prayer restarts the prayer cooldown" |
 
 ## Engines, speed and the port
 
