@@ -35,6 +35,10 @@ def test_vary_changes_only_the_prayer_weights():
     assert np.array_equal(new.b1, base.b1)
     moves, _ = pr_gym.prayer_parts(sim, moves=True)
     assert set(moves) - set(rows) == {i for i, a in enumerate(sim.actions) if a.startswith("move")}
+    w_rows, w_cols = pr_gym.prayer_parts(sim, moves=False, senses=pr_gym.WORSHIP_SENSES)   # --parts worship
+    assert w_rows == rows
+    assert w_cols == list(range(lay["piety"].start, lay["piety"].stop)) + list(range(lay["shrine"].start, lay["shrine"].stop))
+    assert not set(w_cols) & set(range(lay["secret"].start, lay["secret"].stop))
 
 
 def plant(sim, steps: int) -> tuple:

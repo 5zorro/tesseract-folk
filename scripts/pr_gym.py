@@ -51,6 +51,9 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
 - **What changes** (`--blocks`: each child changes one block of these, `mutation_blocks`)**:** only the prayer weights: the `pray` and `worship` outputs' rows and biases, and the
   piety, smite, secret and shrine input columns (weights into the hidden layer, so a hidden unit can carry
   the secret's direction to the hall's own move outputs). `--parts moves` adds the move outputs' rows.
+  `--parts worship` (step 2, added by leg-20261211-070401 when worship selection let the learned following drift,
+  `predictions.md` PR2-c) keeps the rows but mutates only the piety and shrine columns (`WORSHIP_SENSES`), so the
+  secret's columns stay as step 1 left them.
   Every other weight stays the hall's, so foraging is kept as bred.
 - **Selection:** truncation on the same --scenarios training seeds every generation, as `pg_gym.py` (`--fresh-seeds`:
   new ones each generation, parents re-scored on them; added for the 2D stall, `predictions.md` U5; generation g
@@ -102,6 +105,7 @@ DIST_BINS = (1, 2, 3, 4, 6, 10)   # lean by distance (fresh review U7): a knower
 #                                   binned 1, 2, 3, 4-5, 6-9, 10+
 NEAR_BINS = 3                     # --score near: the excess of knower moves within 1-3 steps (bins 1, 2, 3)
 PRAYER_SENSES = ("piety", "smite", "secret", "shrine")
+WORSHIP_SENSES = ("piety", "shrine")   # --parts worship: step 2 without touching the secret's columns
 
 
 # --world forager: the M2 forager halls item WS started from (runs/relay-WS/commands.txt), which walk to their food
@@ -124,13 +128,13 @@ def gym_rules(dims: int, scale: float, secrets: int, extra: dict, world: str = "
     return {**base, "secret_interval": 1, "max_secrets": secrets, **extra}
 
 
-def prayer_parts(sim, moves: bool) -> tuple[list[int], list[int]]:
-    """(output rows, input columns) of the prayer weights of a brain fitted to `sim`."""
+def prayer_parts(sim, moves: bool, senses: tuple = PRAYER_SENSES) -> tuple[list[int], list[int]]:
+    """(output rows, input columns) of the prayer weights of a brain fitted to `sim`; `senses` names the columns."""
     rows = [sim.actions.index("pray"), sim.actions.index("worship")]
     if moves:
         rows += [i for i, a in enumerate(sim.actions) if a.startswith("move")]
     lay = sim.sense_layout()
-    cols = [c for name in PRAYER_SENSES for c in range(lay[name].start, lay[name].stop)]
+    cols = [c for name in senses for c in range(lay[name].start, lay[name].stop)]
     return rows, cols
 
 
@@ -389,7 +393,7 @@ def calibrate(a) -> dict:
 
 def run(a) -> dict:
     rules, probe, hall, scaffold = setup(a)
-    parts = prayer_parts(probe, a.parts == "moves")
+    parts = prayer_parts(probe, a.parts == "moves", WORSHIP_SENSES if a.parts == "worship" else PRAYER_SENSES)
     held = scenario_seeds(HOLDOUT_FROM, a.scenarios)
     if a.fresh_seeds and a.generations >= HOLDOUT_FROM:
         raise SystemExit("--fresh-seeds: generation seeds would reach the held-out ones")
@@ -510,7 +514,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--follow-near", type=int, default=None, dest="follow_near",
                     help="--calibrate: the best case only steps toward a known secret within this many steps; the brain does the rest")
     ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
-    ap.add_argument("--parts", default="prayer", choices=("prayer", "moves"))
+    ap.add_argument("--parts", default="prayer", choices=("prayer", "moves", "worship"),
+                    help="which weights mutate (the docstring's 'What changes')")
     ap.add_argument("--score", default="guided", choices=tuple(SCORES),
                     help="guided claims; approach: knowers' moves toward their secret minus away; excess: knowers' moves "
                          "closer minus each move's chance of that if random (per 1,000 NPC-ticks); near: excess within 1-3 steps (pays hovering there: RELATIONSHIPS 'Prayer')")
@@ -562,6 +567,8 @@ def main() -> None:
         ap.error("--follow-near is a number of steps, 1 or more")
     if a.follow_near is not None and (a.follow_axes is not None or a.blind_pray is not None or a.step == 2):
         ap.error("--follow-near hands everything but the last steps to the brain: not with --follow-axes, --blind-pray or --step 2")
+    if a.parts == "worship" and (a.blocks or a.step != 2):
+        ap.error("--parts worship is for step 2 without --blocks")
     if a.blocks and a.calibrate:
         ap.error("--blocks shapes the children of a gym run: not with --calibrate")
     if a.smoke:
