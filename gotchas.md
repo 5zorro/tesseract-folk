@@ -282,10 +282,12 @@ Traps that already bit us, by area. Add to this when something surprises you.
   needed food" scores positive by chance. Always subtract the random-step null
   (`approach_null`, M2 slice 3c), and treat "scratch" brains as partly
   evolved, not blank. On a lattice the null is far from 0.5: a random move goes
-  closer with chance n / 2d (n the axes the offset is non-zero on), 1 in 8 in 4D
-  for a target straight along an axis, so a "toward minus away" score pays
+  closer with chance n / 2d (n the axes the offset is non-zero on; an axis offset
+  by exactly half an even world counts twice), 1 in 8 in 4D for a target straight
+  along an axis, so a "toward minus away" score pays
   standing still (prayer gym, `predictions.md` PR1-28; `pr_gym.py --score excess`
-  subtracts the chance per move, but then pays walking more, PR1-35).
+  subtracts the chance per move; its first version missed the half-world case and
+  paid a random walk +0.05 a move in 4D, fresh review F1).
 - **Matching cell counts across dimensions shrinks the world.** ~1,000 cells is
   32 wide in 2D but 10 in 3D and 6 in 4D, so every food is a few steps away and
   diet needs no travel. Match distances between foods too, not just coverage

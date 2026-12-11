@@ -181,3 +181,31 @@ def test_follow_axes_walks_only_the_first_k_axes():
     assert pr_gym.PrayerScript(worship=False, axes=1).decide(sim, npc, obs) is None    # axis 0 matched: the brain
     obs[L["secret"].start + 1] = -0.25
     assert pr_gym.PrayerScript(worship=False, axes=1).decide(sim, npc, obs) == A["move-0"]
+
+
+def test_closer_chance_counts_both_moves_on_a_half_world_axis():
+    assert pr_gym.closer_chance(np.array([3, 0, 0, 0]), 10) == 1 / 8
+    assert pr_gym.closer_chance(np.array([5, 0, 0, 0]), 10) == 2 / 8      # both ways go closer
+    assert pr_gym.closer_chance(np.array([5, 2]), 11) == 2 / 4            # odd world: no half-world case
+    rng = np.random.default_rng(0)                                         # a uniform random move scores 0 on average
+    size, d = 10, 4
+    total, n = 0.0, 20000
+    for _ in range(n):
+        delta = rng.integers(-size // 2 + 1, size // 2 + 1, d)
+        axis, sign = rng.integers(d), rng.choice([-1, 1])
+        moved = delta.copy()
+        moved[axis] -= sign
+        moved = (moved + size // 2) % size - size // 2                     # wrap into [-size/2, size/2)
+        closer = np.abs(moved).sum() < np.abs(((delta + size // 2) % size) - size // 2).sum()
+        total += closer - pr_gym.closer_chance(np.abs((delta + size // 2) % size - size // 2), size)
+    assert abs(total / n) < 0.01
+
+
+def test_reveal_replaces_a_secret_that_is_gone():
+    sim = quiet()
+    plant(sim, 2)
+    Batch([sim])
+    P, k = sim.pop, int(sim.pop.live(sim.index)[0])
+    P.known_secret[k] = 7                                  # claimed or stale since the last sense
+    pr_gym.Watch(sim, eat_window=2).pre(None, reveal=True)
+    assert P.known_secret[k] == 0

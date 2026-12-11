@@ -22,8 +22,9 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   approach score's escape route (stop praying, so knowers' net drift away can't count against you) is closed. A
   gym scaffold, not a world rule. `--calibrate --blind-pray p`: the best case prays with chance p a tick (keyed)
   instead of reading `last_prayer`, which no brain senses: the ceiling for a brain without a cooldown sense.
-  `--follow-axes k`: the best case walks toward a known secret along the first k axes only (the brain moves once
-  those are matched): does following on some axes pay (the fresh review's U3)?
+  `--follow-axes k`: the best case walks toward a known secret along the first k axes only; once those match, its
+  eat and pray rules act as usual (so its prayers stay timed, and an answered one retargets to the nearest
+  secret), then the brain: does following on some axes pay (the fresh review's U3)?
 - **Events:** a *guided claim* is a secret that leaves the world (not gone stale) while an NPC that knows it
   (`known_secret`, learned only from an answered prayer or a `share`) stands on its cell (a secret going
   stale under a knower would count too; it can't at --ticks under `secret_lifetime`, 400). Every other claim
@@ -38,7 +39,8 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   (`predictions.md`, PR1); `lean` is toward / (toward + away). A walk that ignores the secret leans under 0.5: read
   a lean against the start hall's own (its values: RELATIONSHIPS "Prayer"). Moves and lean leave out collapse
   respawns (an NPC moved by a collapse). The approach score's null is below 0 (a random move goes closer with chance
-  n / 2d, n the axes the offset is non-zero on), so it pays for standing still (`predictions.md` PR1-28);
+  n / 2d, n the axes the offset is non-zero on, an axis offset by exactly half an even world counting twice:
+  `closer_chance`), so it pays for standing still (`predictions.md` PR1-28);
   `--score excess` (added then) subtracts that chance from each knower move: a random walk and standing still both
   score 0.
 - **What changes:** only the prayer weights: the `pray` and `worship` outputs' rows and biases, and the
@@ -46,7 +48,9 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   the secret's direction to the hall's own move outputs). `--parts moves` adds the move outputs' rows.
   Every other weight stays the hall's, so foraging is kept as bred.
 - **Selection:** truncation on the same --scenarios training seeds every generation, as `pg_gym.py` (`--fresh-seeds`:
-  new ones each generation, parents re-scored on them; added for the 2D stall, `predictions.md` U5); the
+  new ones each generation, parents re-scored on them; added for the 2D stall, `predictions.md` U5; generation g
+  uses round g's seeds, and round 0 is the fixed training set, so a continuation from --start reuses the rounds its
+  start pool was selected on); the
   kept group is also measured on held-out seeds, and the pass mark (--pass-mark guided claims per 1,000
   NPC-ticks, the kept group's held-out median) reads those.
 - **Calibration** (`--calibrate`, the plan's floor and best case): every hall entry on the held-out seeds
@@ -169,6 +173,14 @@ def step_toward(delta, A: dict):
     return A[f"move{'+' if delta[axis] > 0 else '-'}{axis}"]
 
 
+def closer_chance(delta: np.ndarray, size: int) -> float:
+    """A uniform random move's chance of going closer to a target `delta` away (absolute, wrapped): one of the
+    2 moves on each axis the offset is non-zero on, both on an axis offset by exactly half an even world (fresh
+    review F1: missing that case paid a random walk +0.05 a move in 4D, size 10)."""
+    half = (size % 2 == 0) & (delta == size // 2)
+    return float((delta > 0).sum() + half.sum()) / (2 * len(delta))
+
+
 class _Everyone(dict):
     """sim.overrides for every NPC id, top-ups included (gotchas: overrides are keyed by id)."""
 
@@ -202,7 +214,8 @@ class Watch:
         if hold is not None:
             P.piety[live] = hold
         if reveal:                                       # --reveal: tell every founder that knows none the nearest
-            for k in live[P.known_secret[live] < 0].tolist():
+            gone = ~np.isin(P.known_secret[live], list(s.deity.secrets))   # unknown, or claimed or stale since
+            for k in live[gone].tolist():
                 near = s.deity.nearest(tuple(int(v) for v in P.pos[k]))
                 if near is not None:
                     P.known_secret[k] = near.id
@@ -230,7 +243,7 @@ class Watch:
                 d0, d1 = delta.sum(), np.abs(wrapped_delta(now, target, size)).sum()
                 self.toward += int(d1 < d0)
                 self.away += int(d1 > d0)
-                self.excess += int(d1 < d0) - np.count_nonzero(delta) / (2 * len(delta))
+                self.excess += int(d1 < d0) - closer_chance(delta, size)
         for sid, (pos, ftype, amount) in self.before.items():
             if sid in s.deity.secrets:
                 continue
@@ -257,7 +270,8 @@ class Watch:
 
 def measure(task: tuple) -> list[dict]:
     """One brain on the scenarios, one batch: its counts per world. `script`: None (the brains alone), or
-    True/False for PrayerScript with worship on/off (the best case)."""
+    True/False for PrayerScript with worship on/off (the best case). `scaffold`: (piety hold or None, --reveal,
+    --blind-pray, --follow-axes), the last two for the best case only."""
     key, brain, rules, seeds, ticks, founders, scaffold, eat_window, script = task
     hold, reveal, blind, axes = scaffold
     sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
@@ -276,9 +290,8 @@ def measure(task: tuple) -> list[dict]:
 
 
 def totals(rows: list[dict]) -> dict:
-    keys = ("npc_ticks", "knower_ticks", "guided", "revealed", "eaten", "toward", "away", "moves") + COUNTS
+    keys = ("npc_ticks", "knower_ticks", "guided", "revealed", "eaten", "toward", "away", "excess", "moves") + COUNTS
     t = {c: sum(r[c] for r in rows) for c in keys}
-    t["excess"] = sum(r.get("excess", float("nan")) for r in rows)     # nan in results saved before it existed
     k = 1000.0 / t["npc_ticks"] if t["npc_ticks"] else float("nan")
     t.update(guided_k=t["guided"] * k, stumbled_k=(t["secrets_claimed"] - t["guided"]) * k,
              answered_k=t["prayers_answered"] * k, ignored_k=t["prayers_ignored"] * k,
@@ -294,14 +307,14 @@ def setup(a):
     rules = gym_rules(a.dims, a.scale, a.secrets, a.extra, a.world)
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
     hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
-    hold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes)   # the scaffold and best-case options
-    return rules, probe, hall, hold
+    scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes)  # measure's 7th field
+    return rules, probe, hall, scaffold
 
 
 def calibrate(a) -> dict:
-    rules, _, hall, hold = setup(a)
+    rules, _, hall, scaffold = setup(a)
     held = scenario_seeds(HOLDOUT_FROM, a.scenarios)
-    base = (rules, held, a.ticks, a.founders, hold, a.eat_window)
+    base = (rules, held, a.ticks, a.founders, scaffold, a.eat_window)
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         floor = list(ex.map(measure, [(i, b, *base, None) for i, b in enumerate(hall)]))
         best = list(ex.map(measure, [(i, b, *base, a.step == 2) for i, b in enumerate(hall)]))
@@ -312,7 +325,7 @@ def calibrate(a) -> dict:
 
 
 def run(a) -> dict:
-    rules, probe, hall, hold = setup(a)
+    rules, probe, hall, scaffold = setup(a)
     parts = prayer_parts(probe, a.parts == "moves")
     held = scenario_seeds(HOLDOUT_FROM, a.scenarios)
     if a.fresh_seeds and a.generations >= HOLDOUT_FROM:
@@ -322,11 +335,11 @@ def run(a) -> dict:
     for c in range(a.size - len(pop)):                       # generation 0: the hall, then mutated copies
         pop.append(vary_weights(hall[c % len(hall)], *parts, keyed.Keys(GYM_SEED).stream(0, c, keyed.SCRIPT), *mut))
     gens, final = [], []
-    hbase = (rules, held, a.ticks, a.founders, hold, a.eat_window, None)
+    hbase = (rules, held, a.ticks, a.founders, scaffold, a.eat_window, None)
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         for g in range(a.generations):
             train = scenario_seeds(g if a.fresh_seeds else 0, a.scenarios)   # --fresh-seeds: new ones each generation
-            base = (rules, train, a.ticks, a.founders, hold, a.eat_window, None)
+            base = (rules, train, a.ticks, a.founders, scaffold, a.eat_window, None)
             by = list(ex.map(measure, [(i, b, *base) for i, b in enumerate(pop)]))
             alls = [totals(r) for r in by]
             kept = sorted(range(len(pop)), key=lambda i: -alls[i][SCORES[a.score]])[: a.keep]
@@ -383,7 +396,11 @@ def report(saved: dict) -> None:
           f"{s['scenarios']} scenarios x {s['ticks']} ticks x {s['founders']} founders, "
           + (f"hunger x{s['scale']}, " if s.get("world", "posts") == "posts" else "the forager world's hunger, ")
           + f"max_secrets {s['secrets']}" + (f", piety held at {s['hold']}" if s["step"] == 1 else "")
-          + (", every founder told the nearest secret (--reveal)" if s.get("reveal") else ""))
+          + (", every founder told the nearest secret (--reveal)" if s.get("reveal") else "")
+          + (", fresh training seeds each generation" if s.get("fresh_seeds") else "")
+          + f", mutation rate {s.get('rate')} scale {s.get('mut_scale')}"
+          + (f"; best case prays blind at {s['blind_pray']}" if s.get("blind_pray") is not None else "")
+          + (f"; best case follows {s['follow_axes']} axes" if s.get("follow_axes") is not None else ""))
     print("per 1,000 NPC-ticks: guided = secrets claimed by an NPC that knew them; knowing = share of NPC-ticks "
           f"knowing a secret; eaten = share of a guided claim's food gone {s['eat_window']} ticks later")
     if "floor" in saved:
@@ -415,7 +432,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--blind-pray", type=float, default=None, dest="blind_pray",
                     help="--calibrate: the best case prays with this chance a tick instead of reading the cooldown")
     ap.add_argument("--follow-axes", type=int, default=None, dest="follow_axes",
-                    help="--calibrate: the best case walks toward a secret along the first k axes only")
+                    help="--calibrate: the best case walks toward a secret along the first k axes only (1..dims)")
     ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
     ap.add_argument("--parts", default="prayer", choices=("prayer", "moves"))
     ap.add_argument("--score", default="guided", choices=tuple(SCORES),
@@ -457,6 +474,12 @@ def main() -> None:
     refuse_existing(ap, a.save)
     a.pool = a.pool or (FORAGER_POOLS if a.world == "forager" else POOLS)[a.dims]
     a.extra = parse_overrides(a.set) if a.set else {}
+    if (a.blind_pray is not None or a.follow_axes is not None) and not a.calibrate:
+        ap.error("--blind-pray and --follow-axes shape the best case: use them with --calibrate")
+    if a.blind_pray is not None and not 0.0 <= a.blind_pray <= 1.0:
+        ap.error("--blind-pray is a chance per tick, 0..1")
+    if a.follow_axes is not None and not 1 <= a.follow_axes <= a.dims:
+        ap.error("--follow-axes must be 1..dims")
     if a.smoke:
         a.entries, a.size, a.keep, a.generations, a.scenarios, a.ticks = 3, 6, 2, 2, 2, 60
     saved = calibrate(a) if a.calibrate else run(a)
