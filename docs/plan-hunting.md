@@ -246,6 +246,19 @@ gets a prediction in `predictions.md` before its run.
 - **Transition points (marked by leg-20261210-150340):** HU4a the gym script built (the AI-LLM's design, vetoable),
   tests passing, information card posted; HU4b the gym's steps run in 2D against the random floor, with the pass
   marks; HU4c the same in 4D (rule R6); HU4d the nursery from the gym's group, measured.
+- **HU4a built (2026-12-10, leg-20261210-150340):** `scripts/hu4_gym.py`, the AI-LLM's design, vetoable (card HU4-i);
+  its docstring is the one home of the steps, the score (food eaten per 1,000 NPC-ticks, all from kills) and the pass
+  mark (the kept group's held-out middle brain eats its upkeep, the food that replaces hunger; a kill count said
+  nothing: random brains already make ~20 kills per 1,000 NPC-ticks on step 1's prey).
+- **HU4b, 2D (2026-12-10):** random brains eat 5.75 per 1,000 NPC-ticks (upkeep 10.9); steps 1-3 pass at generations
+  1, 3 and 6; step 4 (one creature per 64 cells, moving every 3 ticks) climbs 4.7 -> 6.8 in 10 generations, still
+  rising, with strike spam growing (refused 248 -> 445 per 1,000). Pool `snapshots/hu4-gym-2d`.
+- **HU4c, 4D (2026-12-10):** every step passes at its first generation (upkeep 3.9, no collapses): a strike reaches 81
+  cells in 4D against 9 in 2D, so thinning by prey per cell leaves ~9x more prey in reach. With step 4's prey cut to
+  the same count in reach as 2D's (17 creatures, `--set creature_counts=17+0`) the 4D group starts at 0.32 of its
+  upkeep and climbs to 0.51 in 10 generations, as 2D's step 4 did (0.43 -> 0.62). Pools `snapshots/hu4-gym-4d`,
+  `hu4-gym-4d-reach`. Next (HU4d): thin by prey in reach in every dimension (a change to `STAGES`), carry step 4 on
+  until it passes or stalls, then the nursery. Numbers: `predictions.md` "item HU4" (private).
 
 ### HU5: record, then level 2
 
@@ -300,5 +313,5 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decid
 | HU1 | done 2026-12-08 (creatures exist; this plan's HU1 "Done") |
 | HU2 | done 2026-12-08 (code; the hunger ladder ran flat, relay item HU2L) |
 | HU3 | not started |
-| HU4 | queued (relay item HU4; redesigned by 5zorro 2026-12-09, card HU2L-a) |
+| HU4 | in progress (relay item HU4): HU4a built, HU4b (2D) and HU4c (4D) run 2026-12-10 (results above); HU4d next |
 | HU5 | not started |
