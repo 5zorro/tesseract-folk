@@ -296,9 +296,9 @@ gets a prediction in `predictions.md` before its run.
 - **HU4d, the nursery at denser prey (2026-12-10):** 2D at 32 and 64 creatures (`hu4_nursery.py --creatures`), then a
   second round at 64 from the one seed that began to breed, and 4D at 174 creatures. Selection grips where the start
   group is fed: the halls' gain in fresh worlds rises with the start group's fed to mate, one curve across 2D and 4D
-  (numbers: RELATIONSHIPS, the hunter-nursery row). Mating comes back in the line that bred: its second round chooses
-  mate 10x as often as the gym group and breeds as much as the forager pools (`scripts/hu4_mate_probe.py`, the AI-LLM's
-  probe), so no card on gym-selected mating is needed in 2D; 4D doesn't breed, as 4D foragers don't. Snapshots
+  (numbers: RELATIONSHIPS, the hunter-nursery row). Mating comes back in the line that bred, whose second round
+  chooses mate far more often than the gym group (`scripts/hu4_mate_probe.py`, the AI-LLM's probe; numbers in the
+  same row), so no card on gym-selected mating is needed in 2D; 4D doesn't breed, as 4D foragers don't. Snapshots
   `hu4-nursery-2d-c32-s*`, `-c64-s*`, `-c64r2-s*` (the breeding line: `-c64r2-s101`), `hu4-nursery-4d-c174-s*`.
   Open: why ranking fails at 12 creatures (luck, not measured: the share of between-life variance that is between
   brains, in clonal worlds at 12 vs 64 creatures).

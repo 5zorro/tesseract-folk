@@ -18,9 +18,9 @@
 
 ## WS1: the sense (the AI-LLM's design, vetoable; built 2026-12-10)
 
-- `Config.wall_sight` (range in cells, 0 off; `sim/sight.py`): 2 x dims inputs, in `World.adjacent`'s order (+1
-  then -1 along each axis), each `(range + 1 - k) / range` for the first wall k cells away. Walls only: NPCs,
-  creatures and food don't block a ray. No facing: every NPC sees along all axes (SC1-a's forager cone).
+- `Config.wall_sight` (range in cells, 0 off): 2 x dims rays, each reporting its nearness (Terms); the exact
+  formula and order are in `sim/sight.py`'s docstring, their one home. Walls only: NPCs, creatures and food don't
+  block a ray. No facing: every NPC sees along all axes (SC1-a's forager cone).
 - Why rays and not bumps or sound (5zorro named all three): rays are the sight model 5zorro decided (SC1-a), and the
   bump sense already exists (`moved` = 0 after a blocked move; ARCHITECTURE section 1). Sound and a learned
   passability map (`openitems.md` "Passability learned into a map") would be later senses.

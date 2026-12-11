@@ -1132,9 +1132,12 @@ class Batch:
         if self.sims[0].cfg.hole_sense:  # relay item PG: one NPC at a time through compost.sense (exact)
             parts.append(np.array([compost.sense(self.sims[w], NPCView(P, s))
                                    for s, w in zip(slots.tolist(), wn.tolist())]).reshape(n, -1))
-        if self.sims[0].cfg.wall_sight:  # relay item WS: one NPC at a time through sight.sense (exact)
-            parts.append(np.array([sight.sense(self.sims[w], NPCView(P, s))
-                                   for s, w in zip(slots.tolist(), wn.tolist())]).reshape(n, -1))
+        if self.sims[0].cfg.wall_sight:  # relay item WS: each world's ray table (sight.table), looked up
+            rays = np.zeros((n, sight.inputs(self.sims[0].cfg)))
+            for w in np.unique(wn).tolist():
+                at = wn == w
+                rays[at] = sight.sense_many(self.sims[w].world, int(self.sims[w].cfg.wall_sight), P.pos[slots[at]])
+            parts.append(rays)
         obs = np.concatenate(parts, axis=1, dtype=self.float)
         assert obs.shape == (n, self.sims[0].n_inputs), obs.shape
         return obs

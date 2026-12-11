@@ -17,7 +17,7 @@ def rays(sim, npc):
     return sim.sense(npc, sim._spatial_index())[-sight.inputs(sim.cfg):]
 
 
-def place(sim, npc, cell):
+def place(npc, cell):
     npc.pos = tuple(cell)
 
 
@@ -27,13 +27,14 @@ def test_off_by_default_last_and_checked():
     assert Config().wall_sight == 0 and "wall_rays" not in plain.sense_layout()
     assert on.n_inputs == plain.n_inputs + 4
     assert on.sense_layout()["wall_rays"] == slice(on.n_inputs - 4, on.n_inputs)   # last: old brains widen
-    for bad in (-1, 2.5, True):
+    for bad in (-1, 2.5, True, None, [1], 12):         # 12: not under size
         with pytest.raises(ValueError, match="wall_sight"):
             Simulation(Config(**BASE, wall_sight=bad))
 
 
 def test_rays_measure_the_first_wall_in_adjacent_order():
-    """2D border, size 12: walls at coordinate 0 and 11. From (3, 9), range 4: +axis 0 sees nothing within 4 (wall
+    """A hand-built 2D wall array, size 12, walls at coordinate 0 and 11 (not the "border" pattern, which is 0 only).
+    From (3, 9), range 4: +axis 0 sees nothing within 4 (wall
     at 11 is 8 away), -axis 0 the wall 3 away, +axis 1 the wall 2 away, -axis 1 nothing (9 away)."""
     wall = np.zeros((12, 12), dtype=bool)
     wall[0, :] = wall[-1, :] = wall[:, 0] = wall[:, -1] = True
@@ -59,7 +60,7 @@ def test_both_engines_feed_the_brain_the_rays(engine, dims):
     sim = engine(Config(**{**BASE, "dims": dims, "size": size}, wall_sight=3))
     npc = sim.npcs[0]
     cell = (1,) + (size // 2,) * (dims - 1)              # next to the border along -axis 0 only
-    place(sim, npc, cell)
+    place(npc, cell)
     want = sight.rays(sim.world.wall, size, cell, 3)
     assert want[1] == 1.0 and np.allclose(rays(sim, npc), want)
 

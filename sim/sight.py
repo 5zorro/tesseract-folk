@@ -8,7 +8,8 @@
 - walls only (`Config.walls`): NPCs, creatures and food don't block a ray;
 - last in the sense vector, so older brains widen at zero weight by appending (`Brain.widen`).
 
-Both engines call `sense`, so they match exactly. Off by default (`wall_sight` 0: no inputs).
+Both engines read one table of every cell's rays (`table`: the reference through `sense`, the array engine through
+`sense_many`), so they match exactly. Off by default (`wall_sight` 0: no inputs).
 """
 from __future__ import annotations
 
@@ -16,9 +17,12 @@ import numpy as np
 
 
 def check_settings(cfg) -> None:
+    """A snapshot's config is untrusted (docs/SAFETY.md section 4): a whole number, 0 (off) to size - 1 (a longer ray
+    only crosses the world again)."""
     r = cfg.wall_sight
-    if isinstance(r, bool) or int(r) != r or r < 0:
-        raise ValueError(f"wall_sight must be a whole number of cells, 0 (off) or more, got {r!r}")
+    if isinstance(r, bool) or not isinstance(r, (int, np.integer)) or not 0 <= r < cfg.size:
+        raise ValueError(f"wall_sight must be a whole number of cells from 0 (off) to size - 1 ({cfg.size - 1}), "
+                         f"got {r!r}")
 
 
 def inputs(cfg) -> int:
@@ -43,5 +47,20 @@ def rays(wall: np.ndarray | None, size: int, pos: tuple, sight: int) -> np.ndarr
     return out
 
 
+def table(world, sight: int) -> np.ndarray:
+    """Every cell's rays, (cells, 2 x dims) in flat cell order: built once a world, as walls never move (not saved; a
+    loaded world rebuilds it). Both engines read it, so they match exactly."""
+    if world._rays is None:                      # wall_sight is structural: one range a world
+        cells = np.indices(world.shape).reshape(len(world.shape), -1).T
+        world._rays = np.array([rays(world.wall, world.cfg.size, tuple(int(v) for v in c), sight) for c in cells])
+    return world._rays
+
+
 def sense(sim, npc) -> np.ndarray:
-    return rays(sim.world.wall, sim.cfg.size, tuple(int(v) for v in npc.pos), int(sim.cfg.wall_sight))
+    pos = tuple(int(v) for v in npc.pos)
+    return table(sim.world, int(sim.cfg.wall_sight))[int(np.ravel_multi_index(pos, sim.world.shape))]
+
+
+def sense_many(world, sight: int, positions: np.ndarray) -> np.ndarray:
+    """`sense` for many NPCs of one world: positions (n, dims) -> (n, 2 x dims)."""
+    return table(world, sight)[world.flat(positions)]

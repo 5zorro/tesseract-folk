@@ -352,10 +352,9 @@ class Config:
     # an open hole. Needs compost_holes. Last in the sense vector, so older brains widen by appending.
     hole_sense: bool = False
     # Wall sight (relay item WS; 5zorro on cards E1-a and SC1-a, 2026-12-05: "axis rays under the hood"; the
-    # AI-LLM's design, vetoable, docs/plan-wall-sense.md; sim/sight.py): 2 x dims inputs, one ray per axis
-    # direction (World.adjacent's order), each the nearness of the first wall within wall_sight cells:
-    # (wall_sight + 1 - k) / wall_sight for a wall k cells away, 0 if none. 0 is off (no inputs). Last in the
-    # sense vector, after hole_sense, so older brains widen by appending. Without walls it reads all zeros.
+    # AI-LLM's design, vetoable, docs/plan-wall-sense.md): the range in cells (0 is off, no inputs; at most size - 1)
+    # of 2 x dims rays, each the nearness of the first wall along one axis direction (formula and order: sim/sight.py).
+    # Last in the sense vector, after hole_sense, so older brains widen by appending. Without walls it reads zeros.
     wall_sight: int = 0
     # Sandbox duties (plan-occupations O5, 5zorro 2026-11-29; sim/sandbox.py): an
     # occupation area of sandbox_width x sandbox_depth cells (axes 0 and 1) from each

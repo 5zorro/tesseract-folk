@@ -1,12 +1,13 @@
 """Relay item HU4 step HU4d: where breeding breaks for the hunters (the AI-LLM's probe). A birth needs two NPCs that
 can mate (adult, body >= `reproduce_min_mass`, health > 0.5, past the cooldown: `reference._can_mate`), on the same
 cell or one step apart, both having signalled `mate` within `mate_window` ticks. This counts each link on one run,
-over the late half, per pool:
+over the late half, per pool, **in 2D only** (the hunting world, the forager pools and their world are 2D's):
 
 - ready: the share of adult NPC-ticks that can mate ("fed to mate" plus the health and cooldown terms);
 - chose: the share of ready NPC-ticks whose brain picked `mate` (`Batch.decide_all`, before the reaction queue);
 - took: the share of ready NPC-ticks whose `mate` was the action taken (after the queue, `Batch.queued`);
-- near: the share of ready NPC-ticks with another ready NPC in reach (the cell and its face neighbours);
+- near: the share of ready NPC-ticks with another ready NPC in reach (the cell and its face neighbours), at the start
+  of the tick (mating itself pairs by the cells after the moves, so this is the chance of meeting, not the rule);
 - took and near: both at once (a birth also needs the partner to have signalled);
 - births per 1,000 NPC-ticks.
 
@@ -59,6 +60,8 @@ def probe(task: tuple) -> dict:
     cfg = sim.cfg
     mate = sim.actions.index("mate")
     seen: dict = {}
+    # The hooks: Batch._step calls self.decide_all and then self.queued, so instance attributes set here take over
+    # for this world's batch alone (a batch of one); they pass every result through unchanged.
     counts = dict.fromkeys(KEYS, 0)
     counts["npc_ticks"] = 0
     decide, queue = batch.decide_all, batch.queued
@@ -72,8 +75,7 @@ def probe(task: tuple) -> dict:
         if sim.tick > ticks // 2 and order.size:
             P = batch.pop
             adult = P.age[order] >= cfg.adult_age
-            ready = (P.alive[order] & adult & (P.body[order] >= cfg.reproduce_min_mass)
-                     & (P.health[order] > 0.5) & (sim.tick >= P.mate_cooldown_until[order]))
+            ready = batch._able(order)[order]           # the engine's own can-mate rule
             cells = [tuple(int(v) for v in P.pos[s]) for s in order]
             reach = [{c, *sim.world.adjacent(c)} if ready[i] else set() for i, c in enumerate(cells)]
             one = links(ready, seen["chose"] == mate, actions == mate, cells, reach)
@@ -119,6 +121,9 @@ def main() -> None:
     ap.add_argument("--jobs", type=int, default=None)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    if a.ticks % (2 * LOG_EVERY):
+        ap.error(f"--ticks must be a multiple of {2 * LOG_EVERY}: births are counted from the stats windows "
+                 f"(every {LOG_EVERY} ticks), the rest tick by tick, over the late half")
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         rows = list(ex.map(probe, tasks(a)))
     out = ROOT / a.out

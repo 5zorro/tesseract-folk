@@ -107,6 +107,7 @@ class World:
                            self._neighbor_mean(self.wall.astype(float)))
         self.open = None if self.wall is None else ~self.wall
         self._paths: dict[Pos, np.ndarray] = {}            # path_steps' cache (walls don't move; not saved)
+        self._rays: np.ndarray | None = None               # sight.table's cache (Config.wall_sight; the same)
         self.soil = np.full(self.shape, cfg.initial_soil_per_cell, dtype=float)
         self.patch_centers: list[list[Pos]] = []          # per food type
         self.zones = np.empty(0)                           # set by _make_capacity
