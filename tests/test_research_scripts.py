@@ -690,7 +690,7 @@ def test_hu2_ladder_arms_and_rules():
     food on, hunger x1, the first count); hunting worlds have no food and hunger scaled."""
     import scripts.hu2_ladder as hu
     a = hu.arms([1.0, 2.0], ["6+6", "12+12"])
-    assert len(a) == 5 and a[-1] == {"hunger": 1.0, "creatures": "6+6", "food": 1.0}
+    assert len(a) == 5 and a[-1] == {"dims": 2, "hunger": 1.0, "creatures": "6+6", "food": 1.0}
     assert all(x["food"] == 0.0 for x in a[:-1]) and {x["creatures"] for x in a[:-1]} == {"6+6", "12+12"}
     assert len(hu.arms([1.0], ["6+6"], anchor=False)) == 1
     assert len({hu.label(x) for x in a}) == 5
@@ -701,6 +701,32 @@ def test_hu2_ladder_arms_and_rules():
     assert hunt["nutrient_decay"] == pytest.approx(2 * base["nutrient_decay"])
     assert hunt["hunting"] and hunt["eat_pack_action"] and hunt["creature_counts"] == "12+12"
     assert not hunt.get("n_posts")
+
+
+def test_hu2_ladder_any_dimension_and_a_random_pool():
+    """Widened for relay item HU4d: arms at any dimension (HU2L's arms, without one, stay 2D), and `random` as a pool
+    (the world's own brains), reported a row per arm and pool."""
+    import scripts.hu2_ladder as hu
+    for dims in (2, 4):
+        [arm] = hu.arms([1.0], ["16+0"], anchor=False, dims=dims)
+        r = hu.world_rules(arm)
+        assert arm["dims"] == dims and r["dims"] == dims and r["hunting"] and r["initial_food_fraction"] == 0.0
+    assert hu.world_rules({"hunger": 1.0, "creatures": "6+6", "food": 0.0})["dims"] == 2
+    [arm] = hu.arms([1.0], ["16+0"], anchor=False)
+    rows = hu.run_arm((arm, hu.RANDOM, [0], 40))
+    assert rows[0]["source"] == "random" and rows[0]["npc_ticks"] > 0
+    assert "x1 c16+0 random" in hu.report(rows, by_pool=True)
+
+
+def test_hu4_nursery_thins_step_4_and_counts_quarters():
+    """Relay item HU4d's nursery: 3/4 of the gym's step-4 creatures by default; per-quarter rates from the history."""
+    import scripts.hu4_nursery as nu
+    assert (nu.default_creatures(2), nu.default_creatures(4)) == (12, 65)
+    hist = [{"tick": t, "population": 10, "births": 1, "collapses": 2, "kills": 0, "spawns": 0}
+            for t in range(nu.LOG_EVERY, 4 * nu.LOG_EVERY + 1, nu.LOG_EVERY)]
+    q = nu.quarters(hist, 4 * nu.LOG_EVERY)
+    assert [x["pop"] for x in q] == [10.0] * 4
+    assert q[0]["births"] == pytest.approx(1000 * 1 / (10 * nu.LOG_EVERY))
 
 
 def test_hu2_ladder_tiny_run(tmp_path):

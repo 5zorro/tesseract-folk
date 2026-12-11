@@ -20,13 +20,18 @@ AI-LLM's):
   level 2's: plan "Choices"). Gym-only: no births (`reproduce_min_mass`) and no top-ups (`min_population` 0), so
   every NPC-tick is a founder running the scored brain.
 - **Steps, easiest first** (STAGES: creatures within a strike's reach, ticks between a creature's moves, body mass).
-  A step is set by the prey a strike can reach, the hunter's cell and its neighbours (3^dims cells: 9 in 2D, 81 in
-  4D), not by prey per cell: thinned per cell, 4D's steps kept ~9x more prey in reach than 2D's and every 4D step
-  passed at once (HU4c; HU4-6 checked the reading, predictions.md "item HU4"). The creatures per cell are the count in
-  reach / 3^dims, so 2D's steps are the first build's (one creature per 1, 4, 16, 64 cells): 1 9 in reach,
-  stationary (a move every 100,000 ticks), body 0.25 (a full 2D map of default bodies would take all the soil: plan
-  HU4 "What the code needs first"); 2 9/4, moving every 10 ticks, body 0.25; 3 9/16, every 5 ticks, body 1.0 (the
-  default); 4 9/64, every 3 ticks (kind A's default), body 1.0. A step ends after
+  A step is set by the prey a strike can reach, the hunter's cell and its 2 x dims face neighbours (`creatures.strike`
+  uses `world.adjacent`: 5 cells in 2D, 9 in 4D), not by prey per cell: thinned per cell, 4D's steps kept 1.8x more
+  prey in reach than 2D's at a third of the hunger, and every 4D step passed at once (HU4c). The creatures per cell are
+  the count in reach / (1 + 2 x dims), so 2D's steps are the first build's (one creature per 1, 4, 16, 64 cells):
+  1 5 in reach, stationary (a move every 100,000 ticks), body 0.25 (a full 2D map of default bodies would take all the
+  soil: plan HU4 "What the code needs first"); 2 5/4, moving every 10 ticks, body 0.25; 3 5/16, every 5 ticks, body
+  1.0 (the default); 4 5/64, every 3 ticks (kind A's default), body 1.0. (HU4d's first version counted 3^dims cells,
+  9 and 81, a misreading of the reach; its 4D step 4 had 17 creatures, ~5x thinner in reach than 2D's.) The hunger
+  differs too (4D's upkeep is ~0.36 of 2D's), so 4D's steps stay easier per kill needed; the pass mark is each world's
+  own upkeep. Step 4 is out of reach for any hunter in the play world: every action waits `reaction_queue` (3) ticks
+  while kind A moves every 3, so even a hunter that knows where every creature is nets 0.82 of the upkeep in 2D and
+  0.50 in 4D (`scripts/hu4_probe.py`; with no queue 4.1x). A step ends after
   --gens generations, after --patience without a new best held-out median score (counted once that median is above
   0), or when it passes: the kept group's held-out median score reaches --pass x the upkeep, the food per 1,000
   NPC-ticks that replaces hunger at the best rate the world feeds (`task_gym.food_per_tick`), i.e. its hunters feed
@@ -49,7 +54,8 @@ AI-LLM's):
     python scripts/hu4_gym.py --dims 2 --out runs/relay-HU4/gym-2d.json --save snapshots/hu4-gym-2d
     python scripts/hu4_gym.py --report-only --out runs/relay-HU4/gym-2d.json
 
-Runs saved before HU4d (gym-2d, gym-4d, gym-4d-reach) scored food eaten, not net food, and 4D's steps by prey per cell.
+Runs saved before HU4d (gym-2d, gym-4d, gym-4d-reach) scored food eaten, not net food, and 4D's steps by prey per cell;
+gym-4d-d (HU4d's first version) had 4D's step 4 at 17 creatures (the 3^dims misreading).
 """
 from __future__ import annotations
 
@@ -76,15 +82,17 @@ from o2_step0 import Intake  # noqa: E402
 from pg_gym import HOLDOUT_FROM, refuse_existing, save_pool, vary_weights  # noqa: E402
 from task_gym import distinct, food_per_tick, ranked, selection_check  # noqa: E402
 
-REACH_BASE = 3          # a strike reaches the hunter's cell and its neighbours: 3^dims cells (creatures.strike)
+def reach_cells(dims: int) -> int:
+    """The cells a strike reaches: the hunter's own and its 2 x dims face neighbours (creatures.strike, world.adjacent)."""
+    return 1 + 2 * dims
 
 GYM_SEED = 9_400        # generation 0's random brains, and the mutations: Keys(GYM_SEED).stream(generation, child, SCRIPT)
 GYM_ONLY = {"reproduce_min_mass": 1e9, "min_population": 0}     # no births, no top-ups (the docstring)
 # step: (name, creatures within a strike's reach, ticks between a creature's moves, body mass); 2D: 1, 4, 16, 64 cells
-STAGES = {1: ("stationary, 9 in reach", 9.0, 100_000, 0.25),
-          2: ("9/4 in reach, moving every 10 ticks", 9 / 4, 10, 0.25),
-          3: ("9/16 in reach, moving every 5 ticks", 9 / 16, 5, 1.0),
-          4: ("9/64 in reach, moving every 3 ticks", 9 / 64, 3, 1.0)}
+STAGES = {1: ("stationary, 5 in reach", 5.0, 100_000, 0.25),
+          2: ("5/4 in reach, moving every 10 ticks", 5 / 4, 10, 0.25),
+          3: ("5/16 in reach, moving every 5 ticks", 5 / 16, 5, 1.0),
+          4: ("5/64 in reach, moving every 3 ticks", 5 / 64, 3, 1.0)}
 COUNTS = ("strikes", "strikes_refused", "kills", "collapses", "spawns", "deaths")
 MEASURES = ("score", "eaten_k", "kills_k", "strikes_k", "refused_k", "collapses_k")
 
@@ -94,7 +102,7 @@ def stage_rules(dims: int, hunger: float, stage: int, extra: dict) -> dict:
     _, in_reach, move, body = STAGES[stage]
     cells = r["size"] ** dims
     r.update(initial_food_fraction=0.0, hunting=True, eat_pack_action=True,
-             creature_counts=f"{max(1, round(cells * in_reach / REACH_BASE ** dims))}+0", creature_move_every=f"{move}+1",
+             creature_counts=f"{max(1, round(cells * in_reach / reach_cells(dims)))}+0", creature_move_every=f"{move}+1",
              creature_body=body, nutrient_decay=r["nutrient_decay"] * hunger, **GYM_ONLY)
     return {**r, **extra}
 
@@ -231,7 +239,7 @@ def report(saved: dict) -> None:
     print(f"floor (generation 0, every brain, training scenarios): score {f['score']:.2f} eaten/1k {f.get('eaten_k', np.nan):.2f} kills/1k {f['kills_k']:.2f} "
           f"strikes/1k {f['strikes_k']:.1f} refused/1k {f['refused_k']:.1f} collapses/1k {f['collapses_k']:.2f}")
     for st in sorted({g["stage"] for g in saved["generations"]}):
-        print(f"  step {st}: {STAGES[st][0]} ({REACH_BASE ** s['dims']} cells), body {STAGES[st][3]}")
+        print(f"  step {st}: {STAGES[st][0]} ({reach_cells(s['dims'])} cells), body {STAGES[st][3]}")
     if s.get("set"):
         print(f"  --set {s['set']} overrides these steps' rules")
     for gen in saved["generations"]:

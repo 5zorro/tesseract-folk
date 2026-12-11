@@ -18,6 +18,14 @@ NPC-ticks, the refused share of strikes, kills per kind per 1,000 NPC-ticks, mea
 
     python scripts/hu2_ladder.py --out runs/relay-HU2L/ladder.json
     python scripts/hu2_ladder.py --report-only --out runs/relay-HU2L/ladder.json
+
+Other pools and dimensions (relay item HU4d, 2026-12-10: the hunter gym's groups against random brains, to find the
+prey count where a nursery's hunters start to breed): --pools takes snapshot folders and `random` (the world's own
+random brains, never trained), --dims the world's dimension (the play world of o2_check.rules at that dimension and its
+own hunger); the report then has a row per arm and pool.
+
+    python scripts/hu2_ladder.py --dims 2 --pools snapshots/hu4-gym-2d-d random --hunger 1 --creatures 16+0 64+0 \
+        --no-anchor --out runs/relay-HU4/ladder-2d.json
 """
 from __future__ import annotations
 
@@ -42,16 +50,17 @@ from o2_step0 import Intake  # noqa: E402
 from sweep import Run  # noqa: E402
 
 LOG_EVERY = 250
+RANDOM = "random"      # a --pools entry: no pool, the world's own random brains
 MIN_TICKS = 0          # Shortfall's shortest life for its per-life measures, which this script doesn't report
 
 
 # ================================================================ pure parts (tested)
-def arms(hungers: list[float], counts: list[str], anchor: bool = True) -> list[dict]:
+def arms(hungers: list[float], counts: list[str], anchor: bool = True, dims: int = 2) -> list[dict]:
     """The ladder's arms: every hunger x creature count with wild food off, then the anchor
     (wild food on, hunger x1, the first creature count)."""
-    out = [{"hunger": float(h), "creatures": c, "food": 0.0} for h in hungers for c in counts]
+    out = [{"dims": dims, "hunger": float(h), "creatures": c, "food": 0.0} for h in hungers for c in counts]
     if anchor:
-        out.append({"hunger": 1.0, "creatures": counts[0], "food": 1.0})
+        out.append({"dims": dims, "hunger": 1.0, "creatures": counts[0], "food": 1.0})
     return out
 
 
@@ -60,9 +69,9 @@ def label(arm: dict) -> str:
 
 
 def world_rules(arm: dict) -> dict:
-    """An arm's rules: the 2D play world (o2_check.rules, no posts) with wild food scaled by
-    arm["food"] (0: none grows and none at the start), hunting on, hunger x arm["hunger"]."""
-    r = rules(2, "no work", arm["food"], 0, 0.0)
+    """An arm's rules: the play world at arm["dims"] (default 2; o2_check.rules, no posts) with wild food
+    scaled by arm["food"] (0: none grows and none at the start), hunting on, hunger x arm["hunger"]."""
+    r = rules(arm.get("dims", 2), "no work", arm["food"], 0, 0.0)
     if not arm["food"]:
         r["initial_food_fraction"] = 0.0
     r.update(creature_counts=arm["creatures"], hunting=True, eat_pack_action=True)
@@ -72,9 +81,11 @@ def world_rules(arm: dict) -> dict:
 
 # ================================================================ worker
 def run_arm(task: tuple) -> list[dict]:
-    """One arm and one pool: every seed in one batch."""
+    """One arm and one pool (`random`: the world's own random brains): every seed in one batch."""
     arm, source, seeds, ticks = task
-    overrides = {**world_rules(arm), "brains_from": str(ROOT / source)}
+    overrides = world_rules(arm)
+    if source != RANDOM:
+        overrides["brains_from"] = str(ROOT / source)
     runs = [Run(dict(overrides), seed, ticks, 0.5, LOG_EVERY) for seed in seeds]
     shorts = [Shortfall(r.sim, ticks // 2, MIN_TICKS) for r in runs]
     intakes = [Intake(r.sim, ticks // 2) for r in runs]
@@ -111,8 +122,11 @@ def run_arm(task: tuple) -> list[dict]:
 COLUMNS = ("starving", "fed", "collapses", "strikes", "refused_share", "kills", "pop_mean")
 
 
-def report(rows: list[dict]) -> str:
+def report(rows: list[dict], by_pool: bool = False) -> str:
+    """A row per arm (the pools averaged, as HU2L's two forager pools), or per arm and pool."""
     kinds = sorted({k for r in rows for k in r if k.startswith("kills_")})
+    if by_pool:
+        rows = [{**r, "arm": f"{r['arm']} {r['source']}"} for r in rows]
     head = f"{'arm':22s} {'worlds':>6s} " + " ".join(f"{c:>13s}" for c in COLUMNS + tuple(kinds))
     lines = [head, "(per 1,000 NPC-ticks: collapses, strikes landed, kills; refused_share: refused / tried strikes; "
                    "late half; nan: no strike tried)"]
@@ -131,6 +145,9 @@ def main(argv=None) -> None:
     ap.add_argument("--hunger", type=float, nargs="+", default=[1.0, 1.25, 1.5, 2.0])
     ap.add_argument("--creatures", nargs="+", default=["6+6", "12+12"], help="creature_counts per arm")
     ap.add_argument("--no-anchor", action="store_true", help="leave out the wild-food anchor arm")
+    ap.add_argument("--dims", type=int, default=2)
+    ap.add_argument("--pools", nargs="+", default=None,
+                    help=f"snapshot folders or {RANDOM!r} (default: the 2D M2 forager pools, HU2L's)")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--ticks", type=int, default=5000)
     ap.add_argument("--jobs", type=int, default=None)
@@ -139,17 +156,21 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     out = Path(a.out) if Path(a.out).is_absolute() else ROOT / a.out
     if a.report_only:
-        print(report(json.loads(out.read_text())["rows"]))
+        saved = json.loads(out.read_text())
+        print(report(saved["rows"], bool(saved["settings"].get("pools"))))
         return
+    if not a.pools and a.dims != 2:
+        ap.error("the default pools are 2D's: give --pools for another dimension")
     seeds = list(range(a.seeds))
-    tasks = [(arm, src, seeds, a.ticks) for arm in arms(a.hunger, a.creatures, not a.no_anchor) for src in NURSERIES[2]]
+    tasks = [(arm, src, seeds, a.ticks) for arm in arms(a.hunger, a.creatures, not a.no_anchor, a.dims)
+             for src in (a.pools or NURSERIES[2])]
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         rows = [r for part in ex.map(run_arm, tasks) for r in part]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"settings": vars(a), "minutes": (time.time() - t0) / 60, "rows": rows}, default=float))
     print(f"{(time.time() - t0) / 60:.1f} min")
-    print(report(rows))
+    print(report(rows, bool(a.pools)))
 
 
 if __name__ == "__main__":

@@ -28,7 +28,25 @@ def test_the_steps_thin_kind_a_and_keep_the_brains_shape(dims):
     assert len(sizes) == 1
     assert counts == sorted(counts, reverse=True)
     for (_, in_reach, _, _), n in zip(hu4_gym.STAGES.values(), counts):     # thinned by prey within a strike's reach
-        assert n * 3 ** dims / cells == pytest.approx(in_reach, rel=0.05)
+        assert n * (1 + 2 * dims) / cells == pytest.approx(in_reach, rel=0.05)
+
+
+def test_a_strike_reaches_the_cells_reach_cells_counts():
+    """hu4_gym.reach_cells is creatures.strike's reach: a creature on any of those cells, and none outside, is struck."""
+    from sim import creatures
+    for dims in (2, 4):
+        rules = {**hu4_gym.stage_rules(dims, 1.0, 4, {}), "initial_npcs": 1, "creature_counts": "1+0"}
+        sim = Simulation(Config(**rules))
+        npc = sim.npcs[0]
+        p = tuple(int(v) for v in npc.pos)
+        cells = {p, *sim.world.adjacent(p)}
+        assert len(cells) == hu4_gym.reach_cells(dims)
+        sim.creatures = [creatures.Creature(0, 0, p, 1.0, 10.0)]      # none exist before the first top-up
+        landed = 0
+        for cell in [p, *sim.world.adjacent(p), sim.world.neighbor(sim.world.neighbor(p, 0, 1), 1, 1)]:
+            sim.creatures[0].cell, sim.creatures[0].health = cell, 10.0
+            landed += creatures.strike(sim, npc)
+        assert landed == hu4_gym.reach_cells(dims)        # the diagonal cell, last, is out of reach
 
 
 def test_2d_steps_are_the_first_builds_one_creature_per_1_4_16_64_cells():

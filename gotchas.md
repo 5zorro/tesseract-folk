@@ -83,10 +83,17 @@ Traps that already bit us, by area. Add to this when something surprises you.
   Status: partly guarded (both gyms' reports print it, `task_gym.selection_check`; hu4_gym's default is 16;
   task_gym's default stays 4 because TL3b's cited commands rely on it, so pass `--scenarios 16`). Found
   in: `predictions.md`, 2026-12-10, "item TL step TL3 (continued)", SB2 and B1.
-- **Prey per cell isn't difficulty across dimensions: a strike reaches 3^dims cells (found 2026-12-10).** 9 in 2D,
-  81 in 4D, so the same creatures per cell put ~9x more prey in a 4D hunter's reach; the hunter gym's 4D steps all
-  passed at once. Match creatures in reach, not per cell, when comparing dimensions. Status: open (`hu4_gym.STAGES`
-  thins by cells; plan-hunting HU4d). Found in: `predictions.md`, 2026-12-10, "item HU4", HU4-5 and HU4-6.
+- **Prey per cell isn't difficulty across dimensions: a strike reaches 1 + 2 x dims cells (found 2026-12-10).** The
+  hunter's cell and its face neighbours (`world.adjacent`, not the diagonals): 5 in 2D, 9 in 4D, so the same creatures
+  per cell put 1.8x more prey in a 4D hunter's reach, and 4D's hunger is a third of 2D's; the hunter gym's 4D steps all
+  passed at once. (The first reading, 3^dims cells, 9 and 81, was wrong: read `creatures.strike` before counting.)
+  Status: guarded (`hu4_gym.reach_cells`, its test strikes every cell). Found in: `predictions.md`, 2026-12-10,
+  "item HU4" HU4-5 and HU4-6, then "item HU4 step HU4d" HU4-12..16.
+- **The action queue makes moving prey hard for any hunter (found 2026-12-10).** The play world queues every action
+  `reaction_queue` (3) ticks, and creature kind A moves every 3 ticks, so a strike lands where the prey was: a scripted
+  hunter that knows every creature's position nets 0.82 of its upkeep in the hunter gym's step 4 (2D; 4D 0.50), 4.1x
+  with no queue. Judge a hunting gym against such an oracle, not only against the upkeep. Status: open (plan-hunting
+  HU4d; `scripts/hu4_probe.py` measures it). Found in: `predictions.md`, 2026-12-10, "item HU4 step HU4d", HU4-12..16.
 - **`actions_off` changes a brain's shape (found 2026-12-10).** Turning an action off removes its output and its
   reaction-queue inputs, so a pool bred with the action no longer fits (`actions_off=mate`: 99 inputs vs 96, a
   broadcast error). To stop breeding in a measuring world, raise `reproduce_min_mass` instead. Status: not

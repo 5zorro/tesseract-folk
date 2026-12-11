@@ -251,16 +251,37 @@ gets a prediction in `predictions.md` before its run.
 - **HU4b, 2D (2026-12-10):** random brains eat 5.75 per 1,000 NPC-ticks (upkeep 10.9); steps 1-3 pass after 2, 2 and 3
   generations; step 4 (one creature per 64 cells, moving every 3 ticks) climbs 4.7 -> 6.8 in 10 generations, still
   rising, with strike spam growing (refused 248 -> 445 per 1,000). Pool `snapshots/hu4-gym-2d`.
-- **HU4c, 4D (2026-12-10):** every step passes at its first generation (upkeep 3.9, no collapses): a strike reaches 81
-  cells in 4D against 9 in 2D, so thinning by prey per cell leaves ~9x more prey in reach. With step 4's prey cut to
-  the same count in reach as 2D's (17 creatures, `--set creature_counts=17+0`) the 4D group starts at 0.32 of its
-  upkeep and climbs to 0.51 in 10 generations, as 2D's step 4 did (0.43 -> 0.62). Pools `snapshots/hu4-gym-4d`,
+- **HU4c, 4D (2026-12-10):** every step passes at its first generation (upkeep 3.9, a third of 2D's; no collapses).
+  The reading then, a strike reaching 81 cells in 4D against 9 in 2D, was wrong (corrected by HU4d: it reaches 9 and
+  5, the cell and its face neighbours, so per cell 4D kept 1.8x more prey in reach, at a third of the hunger). With
+  step 4 cut to 17 creatures (`--set creature_counts=17+0`, ~5x thinner in reach than 2D's) the 4D group starts at
+  0.32 of its upkeep and climbs to 0.51 in 10 generations (2D's step 4: 0.43 -> 0.62). Pools `snapshots/hu4-gym-4d`,
   `hu4-gym-4d-reach`. Next (HU4d): thin by prey in reach in every dimension (a change to `STAGES`), carry step 4 on
   until it passes or stalls, then the nursery. Numbers: `predictions.md` "item HU4" (private).
 - **HU4d, the gym changed (2026-12-10, the AI-LLM's design, vetoable, card HU4-i):** the steps are set by prey within a
-  strike's reach (2D unchanged; 4D's step 4 is HU4-6's 17 creatures), and the score is net food, eaten minus the food
-  every strike's effort burns (refused strikes cost hunger too, and step 4 had bred them 27x the landed ones). The
-  docstring of `scripts/hu4_gym.py` is the one home of both.
+  strike's reach, 1 + 2 x dims cells (2D unchanged; 4D's step 4 is 87 creatures; the first version counted 3^dims
+  cells and gave 17), and the score is net food, eaten minus the food every strike's effort burns (refused strikes cost
+  hunger too, and step 4 had bred them 27x the landed ones). The docstring of `scripts/hu4_gym.py` is the one home.
+- **HU4d, step 4 carried on (2026-12-10):** from `hu4-gym-2d` (2D) and `hu4-gym-4d-reach` (4D, 17 creatures), net
+  score, 30 generations at most: both stalled (patience 4). 2D 0.24 -> 0.36 of the upkeep by generation 16, 4D
+  0.01 -> 0.09; refused strikes fell only 0.87x / 0.74x, because a blind strike pays for itself at the world's price
+  (refused strikes rank with food eaten at +0.7..+0.9; break-even hit rate 2.5% in 2D, ~1% in 4D; measured 5.3%,
+  1.2%). Pools `snapshots/hu4-gym-2d-d`, `hu4-gym-4d-d`.
+- **HU4d, the probe (2026-12-10, `scripts/hu4_probe.py`, the AI-LLM's design):** scripted hunters in step 4's world,
+  the gym's score, as a share of the upkeep at 30 hunters: an oracle that knows where every creature is 0.82 (2D) and
+  0.50 (4D); a sense-only hunter (strike above a scent strength, walk up the gradient) 0.30 and 0.45; striking blind
+  -0.14 and -0.29. Without the 3-tick action queue the 2D oracle nets 4.1x its upkeep: in the play world every action
+  waits 3 ticks while kind A moves every 3, so step 4's pass mark is out of reach for any hunter. 2D's brains already
+  beat the sense script and reach 44% of the oracle; 4D's are under the sense script (the search is the limit there).
+  Next: the nursery (step 3 above). Numbers: `predictions.md` "item HU4 step HU4d" (private).
+- **HU4d, the prey ladder (2026-12-10, `scripts/hu2_ladder.py --dims --pools`):** the play world (hunting, wild food
+  off, population held at 30 by top-ups), the gym's 2D group against random brains, fed to mate: 16 creatures 0.27 vs
+  0.014, 64 0.86 vs 0.39, 256 1.00 vs 0.72; the gym's hunters are far better fed than random brains at every count.
+  They barely breed (0-2 births in 3,000 ticks: the gym had births off) and die of stink where prey is dense (the gym
+  never kept poop handling).
+- **HU4d, the nursery (the AI-LLM's numbers, vetoable, card HU4-i; `scripts/hu4_nursery.py`):** the ladder's world
+  with 3/4 of step 4's creatures (2D 12, 4D 65), from the gym's groups, 3 seeds x 20,000 ticks; selection runs
+  through the hall of fame's top-ups (lives with fewer collapses), as these hunters don't breed.
 
 ### HU5: record, then level 2
 
