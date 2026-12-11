@@ -36,6 +36,18 @@ presses. Two causes were left (model, untested): about 15 workers shared each po
 following the chime paid one worker in 15; and once the cue fades the buffer names the station
 but not its direction. Per-NPC tasks now exist (`sandbox_per_npc`), which removes the first. The
 next test the relay proposes is the chime in that world (card G3-a).
+- **The rerun's design (relay leg-20261211-140407; the AI-LLM's, vetoable).** G3's loop as it ran
+  (`runs/relay-G3/commands.txt`, "loop": from `snapshots/g2a-effort05-best-2d`, cue 1 -> 0, hunger x0.3 -> x0.6,
+  mutations 120 -> 30, 6 rounds, `sandbox_effort=0.5`, chime delay 2, buffer 12) with `sandbox_per_npc=true` added,
+  out `snapshots/g3n-buffer-2d`, ~2 h at `--jobs 14`. The engine already chimes each NPC's own task
+  (`sandbox._chiming` on its record), but `scripts/g1_gym.py` reads per-post chimes (`sandbox.chiming`, which
+  raises with `sandbox_per_npc`): the gym's chime events become per NPC (its own record's chime; hit = standing on
+  its own named station), built under carry-on rule R3, the per-post path unchanged. The measure stays G1's gym lift
+  (as trained minus deaf) at delays 1, 2, 4, 8, with `sandbox_per_npc=true` in the gym's world. Option b (card G3-a)
+  follows only if a shows nothing (carry-on rule R5). 4D: the 2D loop first; 4D (R6) from `snapshots/tl-gym-4d-s2x16`
+  or Z5's pool, smaller.
+- **Transition points:** G3r-1 the design written (this bullet); G3r-2 the loop run and its pool exported; G3r-3 the
+  gym's per-NPC chime events built and tested; G3r-4 the gym run, 2D and 4D, recorded.
 
 ### G1b, the manager net's memory options in the chime world (waiting on 5zorro, card O3c-m)
 Card O3c-m's memory options for a subnet from another hall (clamp, own memory paused, reset on
@@ -117,7 +129,7 @@ What this means for MR1-MR4:
 | MR2c sparse-food world | parked by 5zorro 2026-11-18 |
 | MR3 G1a the chime gym | done 2026-11-30 (no skill) |
 | MR3 G2 sandboxing first, then the chime; effort | done 2026-12-05 (no skill) |
-| MR3 G3 the scripted chime where guessing costs | queued (relay item G3: the rerun with per-NPC tasks); G3 done 2026-12-06 (no skill) |
+| MR3 G3 the scripted chime where guessing costs | in progress (relay item G3: the rerun with per-NPC tasks; G3r-1 the design done 2026-12-11, next G3r-2 the loop); G3 done 2026-12-06 (no skill) |
 | MR3 G1b the manager net's memory options | waiting on 5zorro (card O3c-m) |
 | The obstruction gym | not started (needs a sight model) |
 | MR4 one brain vs two nets | superseded by plan-occupations O3 (one brain vs two on a real second job) |
