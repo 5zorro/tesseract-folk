@@ -57,8 +57,8 @@
 - **Results (2026-12-10/11):** RELATIONSHIPS "Walls" holds the numbers. In short: the sense is used and pays modestly
   (a paired ablation shows it, 10 lineages an arm; 3 halls an arm can't resolve gaps under ~25%). The walls' cost is
   mostly stink near the wall, not the trip to food, which is why the gain is small. Commands: `runs/relay-WS/commands.txt`.
-- **Next:** the 3D check (relay rule R6): step 0, 3 rounds of nurseries both arms, and the paired ablation, at 3D's
-  forager pool (`hdist/d3-s14-r1.88-h16-metabolism_rate0.009-nutrient_decay0.0027-n100`, its hunger via --set).
+- **The 3D check** (relay rule R6; 3D's forager pool `hdist/d3-s14-r1.88-h16-metabolism_rate0.009-nutrient_decay0.0027-n100`,
+  hunger x0.9 via --set; `runs/relay-WS/check-3d.sh`): the same shape (RELATIONSHIPS "Walls").
 
 ## Transition points
 
@@ -70,4 +70,4 @@ the 3D check.
 | Step | State |
 |---|---|
 | WS1 | done 2026-12-10 (relay leg-20261210-203411) |
-| WS2 | in progress (relay item WS, leg-20261210-220342): 2D and 4D measured; the 3D check next |
+| WS2 | done 2026-12-11 (relay leg-20261210-220342): 2D, 4D and the 3D check measured |
