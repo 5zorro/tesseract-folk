@@ -211,6 +211,41 @@ not before (except the sight card, which rung 1 needs now).
     rung), and against the border every width would pass at once. Card WL-a decided 2026-12-09
     (5zorro): no doorway ladder; two probes of the border's cost (relay item WL), then the queued fixes
     (items PG and WS); predictions C1-C5 in the private predictions log, "item WL step 1".
+  - **WL, card WL-a's probes (relay leg-20261211-110402).** Same world as the calibration (x0.2, Z3's hall, every
+    NPC, 8 entries x 3 seeds x 1,200 ticks). Probes `runs/relay-WL/probe_border_why.py` and `probe_drift.py` (local;
+    they patch only what the brains read or choose, in their own processes; no `sim/` change). Predictions WL-1 to
+    WL-16 in the private predictions log, "item WL, the two probes of card WL-a".
+    - **Where the stink damage is taken:** 95% at the wall (2.88 per 1,000 NPC-ticks there, at most 0.37 further in),
+      where 58% of the poops are dropped. The collapses fire further in, after the damage (C5's puzzle).
+    - **Why NPCs stop at the wall: a dead move direction, not the senses.** Z3's hall chooses move+0 on 0.1% of its
+      choices and move-0 on 8-12%, with or without walls: on a torus a one-way walker still reaches everything, so
+      nothing selected against it. With a border, 71% of the wall time is on the x = 1 side. Per 1,000 NPC-ticks:
+
+      | arm (the brains' senses or choices patched in the probe) | collapses (se) | NPC-ticks at the wall | stink damage at the wall |
+      |---|---|---|---|
+      | no walls | 0.01 (0.00) | 0.154 | 0.19 |
+      | border | 0.96 (0.06) | 0.514 | 0.95 |
+      | border, post / secret / shrine directions unwrapped | 0.36 (0.02) | 0.468 | 0.90 |
+      | border, only the post's direction unwrapped | 0.92 (0.04) | 0.519 | 0.95 |
+      | border, only the shrine's direction unwrapped | 0.43 (0.02) | 0.463 | 0.88 |
+      | border, the stink gradient reflecting at walls | 1.21 (0.01) | 0.529 | 0.96 |
+      | border, half the chosen move-0s made move+0 | 0.17 (0.02) | 0.245 | 0.69 |
+      | no walls, the same split (control) | 0.00 (0.00) | 0.155 | 0.12 |
+
+      The wrapped post direction points through the wall for only 6% of the post holders at the wall (they head the
+      right way and can't get there). The shrine row is not a fix: unwrapping it changed what the brains do
+      everywhere (staying 3x), an out-of-pattern input. Splitting every axis's moves, not only the dead direction's,
+      costs by itself (no walls 0.01 -> 0.05): the other moves are purposeful.
+    - **The drift is general:** pools trained on a torus have it in 2D, 3D and 4D (RELATIONSHIPS "Walls"); WS's rooms
+      nurseries evened it out in 2D and 3D (blind better than sighted), not in 4D.
+    - **4D (R6):** Z5's hall in Z5's own round-0 world (size 10, where 63% of the cells touch the wall): the border
+      costs 1.7x (0.22 -> 0.38), two thirds of the extra the posts' pain, a third stink; evening the moves doesn't
+      help (0.35). The 2D mechanism (one line of poop on the drift side) has no counterpart at that size. Why the
+      pain rises is unchecked.
+    - **Which queued fix it points to:** neither the potty gym (the poop is where the drift pins them) nor the wall
+      sense as such (blind nurseries even out better): training on walls, which WS's rooms nurseries did in 2D and
+      3D. Walled worlds should start from wall-trained pools; a torus-trained hall (Z3, the posts' lineages) will
+      pile up on its drift side. Ideas to keep the drift out of torus training are in openitems.
 - **Transition points:** T1a the rule built in both engines, off by default, tests and
   fingerprints passing, committed; T1b the viewer draws walls; T1c the measurement recorded.
 - **Unlocks:** the obstruction memory gym (G1's case (b): food behind a wall, walked around),
@@ -296,5 +331,5 @@ not before (except the sight card, which rung 1 needs now).
 
 | Rung | State |
 |---|---|
-| 1 walls | done (relay item T1: rule and viewer 0be7d7a, measurement 2fe58ff); card T1-a decided 2026-12-05 (above); an edge-trained hall is relay item E1 |
+| 1 walls | done (relay item T1: rule and viewer 0be7d7a, measurement 2fe58ff); card T1-a decided 2026-12-05 (above); an edge-trained hall is relay item E1; card WL-a's probes done (relay item WL, above: the border's cost is a torus-trained move drift) |
 | 2-7 | not started; not on the relay's item list |

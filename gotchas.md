@@ -297,6 +297,16 @@ Traps that already bit us, by area. Add to this when something surprises you.
   standing still (prayer gym, `predictions.md` PR1-28; `pr_gym.py --score excess`
   subtracts the chance per move; its first version missed the half-world case and
   paid a random walk +0.05 a move in 4D, fresh review F1).
+- **Brains trained on a torus have a dead move direction (found 2026-12-11).** On a wrapped world a
+  one-way walker still reaches every cell, so selection never punishes it: Z3's 2D hall chooses move+0 on 0.1%
+  of its choices (move-0 on 8-12%), and most pools trained without walls have an axis like that, in 2D, 3D and
+  4D. Put such a pool in a world with a border and it piles up against the wall on its drift side, poops there,
+  and the stink does the damage (2D: 82% of the border's cost). Measure a pool's moves per direction
+  (`runs/relay-WL/probe_drift.py`, local) before reading a walled result as a wall skill; start walled work from
+  wall-trained pools. Related: a wall cell holds no stink and the stink sense reads that 0, so the wall side
+  always looks clean (not the cause here: reflecting it changed nothing for the better). Status: open (no rule
+  change; ideas in openitems). Guarded by: nothing in code. Found in: relay item WL, plan-sidescroller rung 1
+  "WL, card WL-a's probes"; predictions.md WL-8 to WL-12.
 - **Matching cell counts across dimensions shrinks the world.** ~1,000 cells is
   32 wide in 2D but 10 in 3D and 6 in 4D, so every food is a few steps away and
   diet needs no travel. Match distances between foods too, not just coverage
