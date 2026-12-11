@@ -76,13 +76,14 @@ def main() -> None:
         with ProcessPoolExecutor(max_workers=a.jobs) as ex:
             done = list(ex.map(nurse, tasks))
         for (rules, pool, s, _, _), res in zip(tasks, done):
-            results.append({"sight": rules["wall_sight"], "round": r, "from": pool, **res})
+            results.append({"sight": rules["wall_sight"], "round": r, "from": pool, "call": vars(a), **res})
             print(f"{a.dims}D sight {rules['wall_sight']} round {r} seed {s} -> {res['saved']}; "
                   f"causes {res['causes']}")
             for q in res["quarters"]:
                 print(f"  quarter {q['quarter']}: population {q['pop']:.1f} births {q['births']:.3f} "
                       f"collapses {q['collapses']:.2f} top-ups {q['spawns']:.2f}")
         out.parent.mkdir(parents=True, exist_ok=True)
+        # "settings" is the last call's; each row's "call" keeps its own (--out gathers several calls' rows)
         out.write_text(json.dumps({"settings": vars(a), "nurseries": results}, default=float))
         sys.stdout.flush()
 

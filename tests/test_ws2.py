@@ -88,3 +88,24 @@ def test_ablation_pairs_intact_and_zeroed(tmp_path):
     p.write_text(json.dumps({"rows": [ws2_walls.one(task), ws2_walls.one((*task, True))]}))
     text = ws2_walls.ablation([str(p), str(p)])
     assert text.count("ablate ") == 2 and "of 2 halls" in text
+
+
+def test_guards_missing_arms_mixed_files_and_clashing_overrides(tmp_path):
+    import pytest
+    rooms = ws2_walls.one((pool(tmp_path), 0, 2, "rooms", 0, 0, 40, 20, HUNGRY))
+    only_rooms = tmp_path / "rooms.json"
+    only_rooms.write_text(json.dumps({"rows": [rooms]}))
+    text = ws2_walls.summary([str(only_rooms)])
+    assert "n/a" in text and "[none: 0 of 1 halls]" in text            # a missing arm is n/a, never 0.00
+    mixed = tmp_path / "mixed.json"
+    mixed.write_text(json.dumps({"rows": [rooms, dict(rooms, sight=4)]}))
+    with pytest.raises(ValueError, match="one sight"):
+        ws2_walls.summary([str(mixed)])
+    with pytest.raises(ValueError, match="intact and zeroed"):
+        ws2_walls.ablation([str(only_rooms)])                         # no zeroed rows to pair
+    unpaired = tmp_path / "unpaired.json"
+    unpaired.write_text(json.dumps({"rows": [rooms, dict(rooms, zeroed=True, seed=9)]}))
+    with pytest.raises(ValueError, match="intact and zeroed"):
+        ws2_walls.ablation([str(unpaired)])
+    with pytest.raises(ValueError, match="arms set them"):
+        ws2_walls.forager_world(2, "rooms", 4, {"wall_sight": 0})

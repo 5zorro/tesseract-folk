@@ -7,8 +7,9 @@ range. No posts, so no scripted walk: every move is a brain's own (gotchas "A br
 the action taken"; counted after the reaction queue, as done, not as chosen).
 
 Per world: the founders' own collapses per 1,000 founder-ticks (item E1: pools that breed differently
-crowd their worlds), collapses by cause, blocked moves per 1,000 moves made, eats and births per 1,000 NPC-ticks, the mean
-population. The report gives each arm's means over worlds, and the price check (relay rule R2): over the
+crowd their worlds), collapses by cause, blocked moves per 1,000 moves attempted (after the reaction queue; a blocked
+move is refused), eats and births per 1,000 NPC-ticks, the mean population. Only the founders' collapses are founders
+only; blocked moves, moves, eats, births and causes count every NPC, the founders' children too. The report gives each arm's means over worlds, and the price check (relay rule R2): over the
 entries of each walled arm, the Spearman link between an entry's blocked share and its outcomes. Near zero
 means selection has nothing to grip on through walls.
 
@@ -31,18 +32,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 
 from o2_floor import spearman  # noqa: E402
+from t1_walls import se  # noqa: E402
 
 
 def forager_world(dims: int, walls: str, sight: int, extra: dict) -> dict:
-    """The M2 forager world for `dims` (the shape m3_ladder races its nurseries in), with walls and sight."""
+    """The M2 forager world for `dims` (the shape m3_ladder races its nurseries in), with walls and sight. `extra`
+    (--set) may not set walls or wall_sight: the arm sets them, and a row's label must name what ran."""
     from ladder import WORLD_SETS, world
-    return {**world((dims, *WORLD_SETS["time"][dims], 16, ())), "walls": walls, "wall_sight": sight, **extra}
+    from m3_ladder import HIDDEN
+    clash = {"walls", "wall_sight"} & set(extra)
+    if clash:
+        raise ValueError(f"--set may not set {sorted(clash)}: the arms set them")
+    return {**world((dims, *WORLD_SETS["time"][dims], HIDDEN, ())), **extra, "walls": walls, "wall_sight": sight}
 
 
 def one(task: tuple) -> dict:
     """One clonal world: (pool, entry, dims, walls, sight, seed, ticks, founders, extra[, zeroed]) -> its counts.
-    zeroed: the founders' ray weights (the last 2 x dims input columns) set to 0, the ablation of slow thinking's
-    check (b), predictions.md "item WS step WS2"; the world, start cells and other weights as intact."""
+    zeroed: the founders' ray weights (the "wall_rays" inputs) set to 0, the ablation of slow thinking's check (b),
+    predictions.md "item WS step WS2"; the world, start cells and other weights as intact. Only the founders: their
+    children may weight the rays again by mutation, so only the founders' collapses are a clean ablation."""
     from m3_ladder import ROOT
     from o2_race import clonal_world
     from sim.nursery import load_brain_pool
@@ -61,7 +69,7 @@ def one(task: tuple) -> dict:
         if b.memory is not None or b.worker is not None or not b.n_hidden:
             raise ValueError("the ablation handles one-net brains with hidden units (the forager pools)")
         w1 = b.w1.copy()
-        w1[:, sim.n_inputs - 2 * dims:] = 0.0              # the rays are last in the sense vector (sim/sight.py)
+        w1[:, sim.sense_layout()["wall_rays"]] = 0.0
         blind = Brain(w1, b.b1.copy(), b.w2.copy(), b.b2.copy())
         for npc in sim.npcs:
             npc.brain = blind
@@ -98,10 +106,6 @@ def one(task: tuple) -> dict:
 
 def per_k(rows: list[dict], key: str, base: str) -> float:
     return 1000 * sum(x[key] for x in rows) / max(sum(x[base] for x in rows), 1)
-
-
-def se(v: np.ndarray) -> float:
-    return float(v.std(ddof=1) / np.sqrt(len(v))) if len(v) > 1 else float("nan")
 
 
 def arm_of(x: dict) -> tuple:
@@ -153,6 +157,8 @@ def report(rows: list[dict]) -> str:
 def hall_line(rows: list[dict], walls: str) -> dict:
     """One hall's numbers on one walls setting, pooled over its entries and worlds."""
     r = [x for x in rows if x["walls"] == walls]
+    if not r:                                       # not measured: n/a, never a zero
+        return {"founders": float("nan"), "blocked": float("nan"), "eats": float("nan"), "stink": float("nan")}
     collapses = sum(x["collapses"] for x in r)
     return {"founders": per_k(r, "founder_collapses", "founder_ticks"), "blocked": per_k(r, "blocked", "moves"),
             "eats": per_k(r, "eats", "npc_ticks"),
@@ -166,16 +172,22 @@ def summary(paths: list[str]) -> str:
     by_sight: dict = {}
     for path in paths:
         rows = json.loads(Path(path).read_text(encoding="utf-8"))["rows"]
+        if len({x["sight"] for x in rows}) != 1 or any(x.get("zeroed") for x in rows):
+            raise ValueError(f"{path}: --summary wants one sight and no zeroed rows (use --ablation for those)")
         sight = rows[0]["sight"]
         rooms, none = hall_line(rows, "rooms"), hall_line(rows, "")
         by_sight.setdefault(sight, []).append((rooms["founders"], none["founders"], rooms["blocked"], rooms["stink"]))
-        out.append(f"{Path(path).stem:<34} {sight:>5} {rooms['founders']:>10.2f} {none['founders']:>9.2f}"
+        none_text = f"{none['founders']:>9.2f}" if np.isfinite(none["founders"]) else f"{'n/a':>9}"
+        out.append(f"{Path(path).stem:<34} {sight:>5} {rooms['founders']:>10.2f} {none_text}"
                    f" {rooms['blocked']:>13.1f} {rooms['stink']:>6.0%}")
     for sight, v in sorted(by_sight.items()):
-        a = np.array(v)
-        m, e = a.mean(axis=0), [se(a[:, i]) for i in range(4)]
+        cols = [np.array([x[i] for x in v if np.isfinite(x[i])]) for i in range(4)]   # each column over the halls
+        m = [c.mean() if c.size else float("nan") for c in cols]                       # that measured it
+        e = [se(c) for c in cols]
+        n_none = cols[1].size
         out.append(f"{'mean of ' + str(len(v)) + ' halls (se)':<34} {sight:>5} {m[0]:>6.2f} ({e[0]:.2f}) {m[1]:>5.2f}"
-                   f" ({e[1]:.2f}) {m[2]:>7.1f} ({e[2]:.1f}) {m[3]:>6.0%}")
+                   f" ({e[1]:.2f}) {m[2]:>7.1f} ({e[2]:.1f}) {m[3]:>6.0%}"
+                   + (f"  [none: {n_none} of {len(v)} halls]" if n_none != len(v) else ""))
     return "\n".join(out)
 
 
@@ -188,6 +200,9 @@ def ablation(paths: list[str]) -> str:
         rows = [x for x in json.loads(Path(path).read_text(encoding="utf-8"))["rows"] if x["walls"]]
         intact = [x for x in rows if not x.get("zeroed")]
         zeroed = [x for x in rows if x.get("zeroed")]
+        key = lambda x: (x["walls"], x["sight"], x["entry"], x["seed"])  # noqa: E731
+        if not intact or sorted(map(key, intact)) != sorted(map(key, zeroed)):
+            raise ValueError(f"{path}: --ablation wants the same walled worlds intact and zeroed (rooms:S rooms:Sz)")
         f = [per_k(r, "founder_collapses", "founder_ticks") for r in (intact, zeroed)]
         b = [per_k(r, "blocked", "moves") for r in (intact, zeroed)]
         pairs.append((*f, *b))
@@ -197,7 +212,8 @@ def ablation(paths: list[str]) -> str:
         for name, i in (("founders' collapses", 0), ("blocked share", 2)):
             d = a[:, i + 1] - a[:, i]
             out.append(f"{name}: up when zeroed in {int((d > 0).sum())} of {len(d)} halls; mean {a[:, i].mean():.2f} -> "
-                       f"{a[:, i + 1].mean():.2f} ({d.mean() / a[:, i].mean():+.0%}), paired se {se(d):.2f}")
+                       f"{a[:, i + 1].mean():.2f} ({d.mean() / a[:, i].mean() if a[:, i].mean() else float('nan'):+.0%}), "
+                       f"paired se {se(d):.2f}")
     return "\n".join(out)
 
 
