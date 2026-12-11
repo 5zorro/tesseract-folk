@@ -14,13 +14,16 @@ hall of fame as usual"). **The AI-LLM's numbers, vetoable** (card HU4-i):
   nursery starts from (`hu2_ladder.py --pools`).
 
 Prints, per quarter of the run: mean population, births, collapses and kills per 1,000 NPC-ticks, and the collapse
-causes over the whole run.
+causes over the whole run; --out keeps the same as JSON (a snapshot doesn't keep the stats history). NPC-ticks are
+estimated from the population sampled at every log (every LOG_EVERY ticks), not counted tick by tick. Judge selection
+from the first quarter at the floor (population 30): the first quarter holds the founders' die-off from 60.
 
     python scripts/hu4_nursery.py --dims 2 --pool snapshots/hu4-gym-2d-d --save snapshots/hu4-nursery-2d
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -82,6 +85,7 @@ def main() -> None:
     ap.add_argument("--ticks", type=int, default=20_000)
     ap.add_argument("--save", required=True, help="snapshot folder prefix; each seed adds -s<seed>")
     ap.add_argument("--jobs", type=int, default=None)
+    ap.add_argument("--out", default=None, help="JSON of the settings and every seed's quarters and causes")
     a = ap.parse_args()
     seeds = [SEED0 + i for i in range(a.seeds)]
     for s in seeds:
@@ -90,6 +94,10 @@ def main() -> None:
     rules = world_rules({"dims": a.dims, "hunger": 1.0, "creatures": f"{n}+0", "food": 0.0})
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
         results = list(ex.map(nurse, [(rules, a.pool, s, a.ticks, a.save) for s in seeds]))
+    if a.out:
+        out = ROOT / a.out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"settings": vars(a), "creatures": n, "rules": rules, "seeds": results}, default=float))
     print(f"HU4 nursery, {a.dims}D, {n} creatures, from {a.pool}, {a.ticks} ticks a seed; per 1,000 NPC-ticks")
     for res in results:
         print(f"seed {res['seed']} -> {res['saved']}; collapse causes {res['causes']}")

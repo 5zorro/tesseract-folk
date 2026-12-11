@@ -29,11 +29,12 @@ AI-LLM's):
   1.0 (the default); 4 5/64, every 3 ticks (kind A's default), body 1.0. (HU4d's first version counted 3^dims cells,
   9 and 81, a misreading of the reach; its 4D step 4 had 17 creatures, ~5x thinner in reach than 2D's.) The hunger
   differs too (4D's upkeep is ~0.36 of 2D's), so 4D's steps stay easier per kill needed; the pass mark is each world's
-  own upkeep. Step 4 is out of reach for any hunter in the play world: every action waits `reaction_queue` (3) ticks
-  while kind A moves every 3, so even a hunter that knows where every creature is nets 0.82 of the upkeep in 2D and
-  0.50 in 4D (`scripts/hu4_probe.py`; with no queue 4.1x). A step ends after
+  own upkeep. In 2D, step 4 is out of reach for any hunter in the play world: every action waits `reaction_queue` (3)
+  ticks while kind A moves every 3, and even a hunter that knows where every creature is falls short of the upkeep;
+  4D's step 4 at its 87 creatures is passable (numbers: docs/RELATIONSHIPS.md, the hunter-gym row; measured with
+  `scripts/hu4_probe.py`). A step ends after
   --gens generations, after --patience without a new best held-out median score (counted once that median is above
-  0), or when it passes: the kept group's held-out median score reaches --pass x the upkeep, the food per 1,000
+  0; the net score can be negative, so a step whose median never rises above 0 runs all its --gens), or when it passes: the kept group's held-out median score reaches --pass x the upkeep, the food per 1,000
   NPC-ticks that replaces hunger at the best rate the world feeds (`task_gym.food_per_tick`), i.e. its hunters feed
   themselves on prey alone. The score is net of strike effort (below), so a passing group pays for its strikes too.
   (A kill count was the first pass mark; random brains already make ~20 kills per 1,000 NPC-ticks on step 1's prey,
@@ -82,10 +83,6 @@ from o2_step0 import Intake  # noqa: E402
 from pg_gym import HOLDOUT_FROM, refuse_existing, save_pool, vary_weights  # noqa: E402
 from task_gym import distinct, food_per_tick, ranked, selection_check  # noqa: E402
 
-def reach_cells(dims: int) -> int:
-    """The cells a strike reaches: the hunter's own and its 2 x dims face neighbours (creatures.strike, world.adjacent)."""
-    return 1 + 2 * dims
-
 GYM_SEED = 9_400        # generation 0's random brains, and the mutations: Keys(GYM_SEED).stream(generation, child, SCRIPT)
 GYM_ONLY = {"reproduce_min_mass": 1e9, "min_population": 0}     # no births, no top-ups (the docstring)
 # step: (name, creatures within a strike's reach, ticks between a creature's moves, body mass); 2D: 1, 4, 16, 64 cells
@@ -95,6 +92,16 @@ STAGES = {1: ("stationary, 5 in reach", 5.0, 100_000, 0.25),
           4: ("5/64 in reach, moving every 3 ticks", 5 / 64, 3, 1.0)}
 COUNTS = ("strikes", "strikes_refused", "kills", "collapses", "spawns", "deaths")
 MEASURES = ("score", "eaten_k", "kills_k", "strikes_k", "refused_k", "collapses_k")
+
+
+def reach_cells(dims: int) -> int:
+    """The cells a strike reaches: the hunter's own and its 2 x dims face neighbours (creatures.strike, world.adjacent)."""
+    return 1 + 2 * dims
+
+
+def strike_price(sim) -> float:
+    """Food that replaces one strike's effort, done or refused: a strike takes attack_effort ticks of nutrient_decay."""
+    return sim.cfg.attack_effort * food_per_tick(sim)
 
 
 def stage_rules(dims: int, hunger: float, stage: int, extra: dict) -> dict:
@@ -116,8 +123,12 @@ def all_parts(sim) -> tuple[list[int], list[int]]:
 def measure(task: tuple) -> list[dict]:
     """One brain on the scenarios, one batch: its counts per world, with food eaten, the food its strikes' effort
     burns (every strike, refused too: `creatures.strike`) and NPC-ticks."""
-    key, brain, rules, seeds, ticks, founders = task
+    key, brain, rules, seeds, ticks, founders, *rest = task
     sims = [clonal_world(rules, seed, founders, brain, log_every=10**9) for seed in seeds]
+    controller = rest[0] if rest else None          # hu4_probe: a scripted hunter decides for every NPC
+    if controller is not None:
+        for s in sims:
+            s.overrides = {n.id: controller for n in s.npcs}
     intakes = [Intake(s, 0) for s in sims]
     batch = Batch(sims)
     for _ in range(ticks):
@@ -128,7 +139,7 @@ def measure(task: tuple) -> list[dict]:
              **{c: int(s.stats.window.get(c, 0)) for c in COUNTS}}
             for seed, s, i in zip(seeds, sims, intakes)]
     for r, s in zip(rows, sims):
-        r["effort"] = (r["strikes"] + r["strikes_refused"]) * s.cfg.attack_effort * food_per_tick(s)
+        r["effort"] = (r["strikes"] + r["strikes_refused"]) * strike_price(s)
     return rows
 
 
@@ -210,6 +221,7 @@ def run(a, measure=measure, executor=None) -> dict:
     if a.save and final:
         save_pool(final, rules[stages[-1]], ROOT / a.save)
     return {"settings": {k: v for k, v in vars(a).items() if k not in ("jobs", "report_only")},
+            "creature_counts": {s: rules[s]["creature_counts"] for s in stages},
             "parts": [len(p) for p in parts], "floor": floor, "generations": gens}
 
 
@@ -234,12 +246,20 @@ def report(saved: dict) -> None:
     print(f"HU4 hunter gym, {s['dims']}D, start {s['pool'] or 'random brains'}, hunger x{s['hunger']}, {s['size']} brains "
           f"a generation, keep {s['keep']}, {s['scenarios']} scenarios x {s['ticks']} ticks x {s['founders']} founders, "
           f"mutation {s['rate']} x {s['mut_scale']}, pass mark {s['pass_upkeep']} x the upkeep")
+    if "eaten_k" not in f:
+        print("NOTE: saved before HU4d: its score is food eaten (not net), and its 4D steps were thinned by prey per cell; "
+              "the step names below are today's")
+    elif "creature_counts" not in saved:
+        print("NOTE: saved by HU4d's first version: 4D's steps had 3^dims-cell counts (step 4: 17 creatures); the step "
+              "names below are today's")
     print("score = net food per 1,000 NPC-ticks: food eaten (all of it from kills) minus the food its strikes' effort "
           "burns; medians of the kept group, then of it on held-out scenarios")
     print(f"floor (generation 0, every brain, training scenarios): score {f['score']:.2f} eaten/1k {f.get('eaten_k', np.nan):.2f} kills/1k {f['kills_k']:.2f} "
           f"strikes/1k {f['strikes_k']:.1f} refused/1k {f['refused_k']:.1f} collapses/1k {f['collapses_k']:.2f}")
     for st in sorted({g["stage"] for g in saved["generations"]}):
-        print(f"  step {st}: {STAGES[st][0]} ({reach_cells(s['dims'])} cells), body {STAGES[st][3]}")
+        counts = saved.get("creature_counts", {}).get(str(st))
+        print(f"  step {st}: {STAGES[st][0]} ({reach_cells(s['dims'])} cells), body {STAGES[st][3]}"
+              + (f", creatures {counts}" if counts else ""))
     if s.get("set"):
         print(f"  --set {s['set']} overrides these steps' rules")
     for gen in saved["generations"]:

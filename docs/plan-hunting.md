@@ -267,21 +267,29 @@ gets a prediction in `predictions.md` before its run.
   0.01 -> 0.09; refused strikes fell only 0.87x / 0.74x, because a blind strike pays for itself at the world's price
   (refused strikes rank with food eaten at +0.7..+0.9; break-even hit rate 2.5% in 2D, ~1% in 4D; measured 5.3%,
   1.2%). Pools `snapshots/hu4-gym-2d-d`, `hu4-gym-4d-d`.
-- **HU4d, the probe (2026-12-10, `scripts/hu4_probe.py`, the AI-LLM's design):** scripted hunters in step 4's world,
-  the gym's score, as a share of the upkeep at 30 hunters: an oracle that knows where every creature is 0.82 (2D) and
-  0.50 (4D); a sense-only hunter (strike above a scent strength, walk up the gradient) 0.30 and 0.45; striking blind
-  -0.14 and -0.29. Without the 3-tick action queue the 2D oracle nets 4.1x its upkeep: in the play world every action
-  waits 3 ticks while kind A moves every 3, so step 4's pass mark is out of reach for any hunter. 2D's brains already
-  beat the sense script and reach 44% of the oracle; 4D's are under the sense script (the search is the limit there).
+- **HU4d, the probe (2026-12-10, `scripts/hu4_probe.py`, the AI-LLM's design):** scripted hunters (an oracle that
+  knows where every creature is, a sense-only hunter, a blind striker) in step 4's world on the gym's score. In 2D the
+  3-tick action queue keeps even the oracle under the upkeep, so 2D's step 4 can't pass; 2D's brains beat the sense
+  script. 4D at 17 creatures was as hard (its brains under the sense script: the search is the limit there); at the
+  corrected 87 creatures even blind striking passes, as 4D's hunger is a third of 2D's. Numbers: RELATIONSHIPS, the
+  hunter-gym row. Open: 4D's steps need thinning by hunger as well as reach to be as hard as 2D's.
   Next: the nursery (step 3 above). Numbers: `predictions.md` "item HU4 step HU4d" (private).
 - **HU4d, the prey ladder (2026-12-10, `scripts/hu2_ladder.py --dims --pools`):** the play world (hunting, wild food
   off, population held at 30 by top-ups), the gym's 2D group against random brains, fed to mate: 16 creatures 0.27 vs
-  0.014, 64 0.86 vs 0.39, 256 1.00 vs 0.72; the gym's hunters are far better fed than random brains at every count.
+  0.014, 64 0.86 vs 0.39, 256 1.00 vs 0.72; 4D (by the corrected reach) 87 creatures 0.69 vs 0.19, 347 0.97 vs 0.66:
+  the gym's hunters are far better fed than random brains at every count, in both dimensions.
   They barely breed (0-2 births in 3,000 ticks: the gym had births off) and die of stink where prey is dense (the gym
   never kept poop handling).
 - **HU4d, the nursery (the AI-LLM's numbers, vetoable, card HU4-i; `scripts/hu4_nursery.py`):** the ladder's world
   with 3/4 of step 4's creatures (2D 12, 4D 65), from the gym's groups, 3 seeds x 20,000 ticks; selection runs
   through the hall of fame's top-ups (lives with fewer collapses), as these hunters don't breed.
+- **HU4d, the nursery's result (2026-12-10): flat in both dimensions.** Once the population sits at its floor of 30
+  (from the second quarter), collapses per 1,000 NPC-ticks stay put: 2D 7.42 -> 7.25 (all starvation), 4D 0.61 ->
+  0.61; births ~0; kills flat (2D ~6.3, 4D ~5.7). With every life starving alike, the hall of fame's top-ups don't move
+  the group in 20,000 ticks. Snapshots `hu4-nursery-{2d,4d}-s100..102`. Next: the nursery at denser prey (2D 32-64
+  creatures, where the ladder's fed to mate is 0.6-0.86), to see whether births start and selection grips; whether a
+  gym may select the mate action (the gym had births off) is 5zorro's call (rule 6), a card if the denser nursery
+  doesn't breed either.
 
 ### HU5: record, then level 2
 
@@ -336,5 +344,5 @@ The full cards (options, facts, assumptions) are in `relay/shelf.md` under Decid
 | HU1 | done 2026-12-08 (creatures exist; this plan's HU1 "Done") |
 | HU2 | done 2026-12-08 (code; the hunger ladder ran flat, relay item HU2L) |
 | HU3 | not started |
-| HU4 | in progress (relay item HU4): HU4a built, HU4b (2D) and HU4c (4D) run 2026-12-10 (results above); HU4d next |
+| HU4 | in progress (relay item HU4): HU4a built, HU4b (2D) and HU4c (4D) run 2026-12-10; HU4d: the gym's net score and reach fix, step 4 stalled (the action queue caps any hunter), the prey ladder and a first nursery (flat) run 2026-12-10 (results above); next the nursery at denser prey |
 | HU5 | not started |

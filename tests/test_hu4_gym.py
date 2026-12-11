@@ -113,3 +113,23 @@ def test_a_step_ends_when_its_hunters_feed_themselves(eaten, per_step):
     assert [g["stage"] for g in out["generations"]] == [1] * per_step + [2] * per_step
     assert all(g["passed"] == (eaten > g["upkeep"]) for g in out["generations"])
     assert out["floor"]["score"] == pytest.approx(eaten)
+
+
+def test_the_probes_oracle_strikes_in_reach_and_walks_to_the_nearest_creature():
+    """scripts/hu4_probe.py: with a creature on a face neighbour the oracle strikes; with the nearest two cells away
+    along axis 1 it steps that way; with none it stays."""
+    import hu4_probe
+    from sim import creatures
+    sim = Simulation(Config(**{**hu4_gym.stage_rules(2, 1.0, 4, {}), "initial_npcs": 1}))
+    npc, A = sim.npcs[0], {n: i for i, n in enumerate(sim.actions)}
+    npc.inventory[:] = 0.0
+    p = tuple(int(v) for v in npc.pos)
+    obs = np.zeros(sim.n_inputs)
+    oracle = hu4_probe.Hunter("oracle")
+    sim.creatures = [creatures.Creature(0, 0, sim.world.neighbor(p, 0, 1), 1.0, 1.0)]
+    assert oracle.decide(sim, npc, obs) == A["strike"]
+    sim.creatures[0].cell = sim.world.neighbor(sim.world.neighbor(p, 1, -1), 1, -1)
+    sim.tick += 1                                   # the oracle reads the creatures' cells once a tick
+    assert oracle.decide(sim, npc, obs) == A["move-1"]
+    sim.creatures, sim.tick = [], sim.tick + 1
+    assert oracle.decide(sim, npc, obs) == A["stay"]

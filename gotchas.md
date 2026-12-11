@@ -90,9 +90,10 @@ Traps that already bit us, by area. Add to this when something surprises you.
   Status: guarded (`hu4_gym.reach_cells`, its test strikes every cell). Found in: `predictions.md`, 2026-12-10,
   "item HU4" HU4-5 and HU4-6, then "item HU4 step HU4d" HU4-12..16.
 - **The action queue makes moving prey hard for any hunter (found 2026-12-10).** The play world queues every action
-  `reaction_queue` (3) ticks, and creature kind A moves every 3 ticks, so a strike lands where the prey was: a scripted
-  hunter that knows every creature's position nets 0.82 of its upkeep in the hunter gym's step 4 (2D; 4D 0.50), 4.1x
-  with no queue. Judge a hunting gym against such an oracle, not only against the upkeep. Status: open (plan-hunting
+  `reaction_queue` (3) ticks, and creature kind A moves every 3 ticks, so a strike lands where the prey was: in the
+  hunter gym's 2D step 4 even a scripted hunter that knows every creature's position falls short of its upkeep, and
+  passes it 4x with no queue (numbers: RELATIONSHIPS, the hunter-gym row). Judge a hunting gym against such an oracle
+  (`scripts/hu4_probe.py`), not only against the upkeep. Status: open (plan-hunting
   HU4d; `scripts/hu4_probe.py` measures it). Found in: `predictions.md`, 2026-12-10, "item HU4 step HU4d", HU4-12..16.
 - **`actions_off` changes a brain's shape (found 2026-12-10).** Turning an action off removes its output and its
   reaction-queue inputs, so a pool bred with the action no longer fits (`actions_off=mate`: 99 inputs vs 96, a
