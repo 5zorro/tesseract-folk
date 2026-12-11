@@ -27,8 +27,7 @@ loop. It runs in N dimensions (2D now, 4D later) and is meant to be ported to a 
 | Rules for changing the code | `AGENT_CONVENTIONS.md` |
 
 The plans in progress: `docs/plan-occupations.md`, `docs/plan-memory-reaction.md`,
-`docs/plan-sidescroller.md`, `docs/plan-hunting.md`, `docs/plan-brain-size.md`,
-`docs/plan-wall-sense.md`. Finished
+`docs/plan-sidescroller.md`, `docs/plan-hunting.md`, `docs/plan-brain-size.md`. Finished
 plans are deleted; their lasting results are in ARCHITECTURE and RELATIONSHIPS.
 
 ## Pick up here (2026-12-09)

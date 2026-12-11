@@ -157,6 +157,7 @@ an older note, means that section of the file at that commit:
 | plan-occupations | `docs/plan-occupations.md` | shrunk to its open work; finished slices (O1-O3, O5a-O5s, LW, item Z, item D, compost holes) removed | `git show 75554f6:docs/plan-occupations.md` |
 | plan-memory-reaction | `docs/plan-memory-reaction.md` | shrunk to its open work; MR0-MR2 and G1-G3 removed | `git show 75554f6:docs/plan-memory-reaction.md` |
 | research-tuning's table | `docs/research-tuning.md` | its "Relationships we measured" table replaced by this file | `git show 75554f6:docs/research-tuning.md` |
+| plan-wall-sense | `docs/plan-wall-sense.md` | deleted 2026-12-11 (WS1, WS2 done; the sense is ARCHITECTURE's "Wall sight" row, the results this file's "Walls") | `git show e1a734c:docs/plan-wall-sense.md` |
 | the handoff's history | `handoff.md` | "Status (2026-11-02)" and the old "Where to pick up" entries removed | `git show 75554f6:handoff.md` |
 
 Section names inside a plan (R14, S3b, O5s3, "Item Z" and so on) are its headings or bold

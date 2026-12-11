@@ -1,4 +1,4 @@
-"""Relay item WS step WS2 (docs/plan-wall-sense.md): forager nurseries in the rooms world, with and without the
+"""Relay item WS step WS2 (plan-wall-sense, archived: RELATIONSHIPS "Archived plans"): forager nurseries in the rooms world, with and without the
 wall sense. **The AI-LLM's design, vetoable** (the plan's WS2 section):
 
 - **World:** the M2 forager world (`ws2_walls.forager_world`: no posts, wild food) with `walls=rooms`, the nursery

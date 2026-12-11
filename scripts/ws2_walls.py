@@ -1,4 +1,4 @@
-"""Relay item WS step WS2 (docs/plan-wall-sense.md): foragers on walls, with and without the wall sense.
+"""Relay item WS step WS2 (plan-wall-sense, archived: RELATIONSHIPS "Archived plans"): foragers on walls, with and without the wall sense.
 
 A forager pool (an M2 nursery, the play world's brains) raced in clonal worlds (every founder runs one
 pool entry; o2_race.clonal_world) in its own world (ladder.world at the dimension's "time" shape: 2D size
