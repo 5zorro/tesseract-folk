@@ -95,6 +95,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -126,7 +127,8 @@ DIST_BINS = (1, 2, 3, 4, 6, 10)   # lean by distance (fresh review U7): a knower
 #                                   binned 1, 2, 3, 4-5, 6-9, 10+
 NEAR_BINS = 3                     # --score near: the excess of knower moves within 1-3 steps (bins 1, 2, 3)
 PRAYER_SENSES = ("piety", "smite", "secret", "shrine")
-CLAIM_EAT_TICKS = 10              # the best case eats its claim for up to this many ticks (as the default --eat-window measures)
+CLAIM_EAT_TICKS = 10              # the best case eats its claim for up to this many ticks; also --eat-window's default (what the
+#                                   eaten share measures), so a claim the script eats in full counts in full
 WORSHIP_SENSES = ("piety", "shrine")   # --parts worship: step 2 without touching the secret's columns
 
 
@@ -192,7 +194,7 @@ class PrayerScript:
         if self.near is not None:                      # only the last r steps are scripted; everything else is the brain's
             steps = int(np.rint(np.abs(np.asarray(secret[1:], dtype=float)) * (cfg.size / 2)).sum())   # the sense is offset / (size / 2): `sense`
             return step_toward(secret[1:], A) if secret[0] > 0.5 and steps <= self.near else None
-        eat = self._eat_claim(sim, npc, obs, L, A)
+        eat = self._eat_claim(sim, npc, obs, L, A)   # after the gates: a fed (or --follow-near) NPC's claims are the brain's
         if eat is not None:
             return eat                                 # eat what its own claim revealed
         if secret[0] > 0.5:
@@ -225,10 +227,11 @@ class PrayerScript:
         k = npc.known_secret                           # None or -1: knows none (an NPC object or a population slot)
         known = sim.deity.secrets.get(int(k)) if k is not None and k >= 0 else None
         target = self.targets.pop(nid, None)
+        if target is not None and target[0] == pos and not any(s.pos == pos for s in sim.deity.secrets.values()):
+            self.claims[nid] = (pos, target[1], tick + CLAIM_EAT_TICKS)   # before `known`: --reveal (or an answer, a
+            #   share) may already have given it the next secret this tick (fresh review F1, leg-20261211-100402)
         if known is not None:
             self.targets[nid] = (known.pos, known.food_type)
-        elif target is not None and target[0] == pos and not any(s.pos == pos for s in sim.deity.secrets.values()):
-            self.claims[nid] = (pos, target[1], tick + CLAIM_EAT_TICKS)
         claim = self.claims.get(nid)
         if claim is None:
             return None
@@ -563,6 +566,22 @@ def summary(label: str, ts: list[dict]) -> None:
             for b, nm in enumerate(names)))
 
 
+def paired(floor: list[dict], best: list[dict], key: str) -> dict | None:
+    """The floor-vs-best comparison by entry (the same brain on the same scenarios): entries where the best case's
+    `key` is below the floor's, ties, the median of best / floor (entries with a floor of 0 left out) and the
+    one-sided sign test of "better" (ties dropped). None when the rows lack `key` or every value is nan."""
+    pairs = [(f[key], b[key]) for f, b in zip(floor, best) if key in f and f[key] == f[key] and b[key] == b[key]]
+    if not pairs:
+        return None
+    better = sum(b < f for f, b in pairs)
+    ties = sum(b == f for f, b in pairs)
+    n = len(pairs) - ties
+    p = sum(math.comb(n, k) for k in range(better, n + 1)) / 2 ** n if n else float("nan")
+    ratios = [b / f for f, b in pairs if f > 0]
+    return {"n": len(pairs), "better": better, "ties": ties, "p": p,
+            "ratio": float(np.median(ratios)) if ratios else float("nan")}
+
+
 def report(saved: dict) -> None:
     s = saved["settings"]
     print(f"PR prayer gym step {s['step']}, {s.get('world', 'posts')} world, {s['dims']}D, start {s.get('start') or s['pool']}, "
@@ -585,6 +604,14 @@ def report(saved: dict) -> None:
         summary("floor", saved["floor"])
         summary("best", saved["best"])
         print(f"price check: Spearman(guided/1k, collapses/1k) across hall entries {saved['price_spearman']:.2f}")
+        for key in ("collapses_k", "tracked_collapses_k"):
+            p = paired(saved["floor"], saved["best"], key)
+            if p:
+                print(f"paired by entry, {key}: best below floor in {p['better']} of {p['n']} ({p['ties']} ties), "
+                      f"median best/floor {p['ratio']:.2f}, one-sided sign test p {p['p']:.3f}")
+        shares = [t["right_share"] for t in saved["best"] if t.get("right_share", float("nan")) == t.get("right_share")]
+        if shares:
+            print(f"best case's right share (guided claims rich in the claimer's lowest nutrient): median {np.median(shares):.2f}")
         return
     print(f"{s['size']} brains a generation, keep {s['keep']}, parts {s['parts']}, score {s.get('score', 'guided')}, "
           f"pass mark {s['pass_mark']} (held-out median guided)")
@@ -622,7 +649,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--scripted", type=int, default=None,
                     help="--calibrate: only the first k founders get the best case's script (the rest and top-ups are "
                          "the brain); their own collapses per 1,000 of their NPC-ticks are tracked in the floor too")
-    ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
+    ap.add_argument("--eat-window", type=int, default=CLAIM_EAT_TICKS, dest="eat_window")
     ap.add_argument("--parts", default="prayer", choices=("prayer", "moves", "worship"),
                     help="which weights mutate (the docstring's 'What changes')")
     ap.add_argument("--score", default="guided", choices=tuple(SCORES),
@@ -668,6 +695,8 @@ def main() -> None:
     a.extra = parse_overrides(a.set) if a.set else {}
     if (a.blind_pray is not None or a.follow_axes is not None or a.follow_near is not None) and not a.calibrate:
         ap.error("--blind-pray, --follow-axes and --follow-near shape the best case: use them with --calibrate")
+    if a.scripted is not None and not (a.calibrate and 0 < a.scripted <= a.founders):
+        ap.error("--scripted shapes the best case: with --calibrate, 1..--founders")
     if a.hungry is not None and not (a.calibrate and 0.0 < a.hungry <= 1.0):
         ap.error("--hungry shapes the best case: with --calibrate, a satiation in (0, 1]")
     if a.hungry_nutrient is not None and not (a.calibrate and 0.0 < a.hungry_nutrient <= 1.0):

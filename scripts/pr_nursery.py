@@ -28,7 +28,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sim.config import Config  # noqa: E402
+from sim.config import Config, parse_overrides  # noqa: E402
 from sim.nursery import load_brain_pool, seed_brains  # noqa: E402
 from sim.simulation import Simulation  # noqa: E402
 from sim.stats import CAUSES  # noqa: E402
@@ -78,7 +78,9 @@ def rate(runs: list[dict], key: str, lo: int, hi: int) -> float:
 
 def report(saved: dict) -> None:
     runs, ticks = saved["runs"], saved["settings"]["ticks"]
-    spans = [(0, 2000), (5000, 10000), (ticks - 5000, ticks)] if ticks > 10000 else [(0, ticks // 2), (ticks // 2, ticks)]
+    if ticks < 10000:
+        raise SystemExit("report: needs --ticks >= 10,000 (its spans are 0-2,000, 5,000-10,000 and the last 5,000)")
+    spans = [(0, 2000), (5000, 10000), (ticks - 5000, ticks)]
     keys = ("collapses", "prayers_answered", "worships", "prayers_ignored", "secrets_claimed")
     print("arm   ticks          " + "  ".join(f"{k[:12]:>12}" for k in keys) + "   (per 1,000 NPC-ticks, median over seeds)")
     for arm in dict.fromkeys(r["arm"] for r in runs):
@@ -103,38 +105,40 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--ticks", type=int, default=20000)
     ap.add_argument("--window", type=int, default=1000)
     ap.add_argument("--secrets", type=int, default=5, help="max_secrets (the world's own: 5)")
-    ap.add_argument("--set", default="n_shrines=2,secret_interval=50", help="extra world settings, k=v,k=v")
-    ap.add_argument("--jobs", type=int, default=15)
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--set", default="n_shrines=2,secret_interval=50",
+                    help="extra world settings, k=v,k=v; replaces the default whole, so restate secret_interval=50 "
+                         "(else gym_rules' gym value 1 applies)")
+    ap.add_argument("--jobs", type=int, default=None, help="worker processes (default: every CPU)")
+    ap.add_argument("--out", help="the result file (required unless --check)")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--check", help="a saved result: rerun its first run and say whether its rows match")
     return ap
 
 
-def parse_set(text: str) -> dict:
-    out = {}
-    for kv in filter(None, text.split(",")):
-        k, v = kv.split("=")
-        out[k] = int(v) if v.lstrip("-").isdigit() else float(v)
-    return out
-
-
 def main(argv=None) -> None:
     a = parser().parse_args(argv)
-    out = ROOT / a.out
+    out = ROOT / a.out if a.out else None
+    if a.report_only and out is None:
+        raise SystemExit("--report-only needs --out")
     if a.report_only:
         report(json.loads(out.read_text()))
         return
-    rules = world_rules(a.dims, a.secrets, parse_set(a.set))
+    rules = world_rules(a.dims, a.secrets, parse_overrides(a.set) if a.set else {})
     arms = [x for x in a.arms.split(",") if x]
     tasks = [(arm, ARMS[a.dims][arm], s, rules, a.ticks, a.window) for arm in arms for s in range(1, a.seeds + 1)]
     if a.check:
-        old = json.loads((ROOT / a.check).read_text())
+        old = json.loads((ROOT / a.check).read_text())   # a list: the scratch run's format, without its rules
         first = old[0] if isinstance(old, list) else old["runs"][0]
+        if not first["rows"]:
+            raise SystemExit(f"{a.check}: its first run has no rows")
+        if isinstance(old, dict):                            # this script's format: rerun with the saved settings
+            rules, a.window = old["rules"], old["settings"]["window"]
         new = one((first["arm"], first["pool"], first["seed"], rules, len(first["rows"]) * a.window, a.window))
         same = new["rows"] == [{k: r[k] for k in new["rows"][0]} for r in first["rows"]]
         print(f"--check {a.check} ({first['arm']}, seed {first['seed']}): {'MATCH' if same else 'DIFFERENT'}")
         return
+    if not a.out:
+        raise SystemExit("--out is required")
     if out.exists():
         raise SystemExit(f"{a.out} exists: pick a new --out")
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:

@@ -382,3 +382,34 @@ def test_scripted_founders_alone_get_the_script_and_their_collapses_are_tracked(
     assert rows[0]["npc_ticks"] == 4 * 5
     t = pr_gym.totals(rows)
     assert t["tracked_collapses_k"] == rows[0]["tracked_collapses"] * 1000.0 / 10
+
+
+def test_a_revealed_founder_still_eats_its_claim():
+    """Fresh review F1 (leg-20261211-100402): with --reveal the next secret is given before decide runs, so the claim
+    must be noticed from the remembered target, not from knowing nothing. Through real Batch steps."""
+    sim = quiet(min_population=0)
+    plant(sim, 2)
+    far = sim.world.neighbor(sim.world.neighbor(tuple(sim.npcs[0].pos), 1, 1), 1, 1)
+    sim.deity.secrets[1] = Secret(1, far, 1, 0.5, 0, 10**6)            # the next one --reveal will hand out
+    sim.deity.next_id = 2
+    sim.npcs[0].known_secret = 0
+    sim.npcs[0].satiation[:] = 0.0
+    script = pr_gym.PrayerScript(worship=False)
+    sim.overrides = pr_gym._Everyone(script)
+    w = pr_gym.Watch(sim, eat_window=2)
+    batch = Batch([sim])
+    ate = False
+    for _ in range(6):
+        w.pre(None, reveal=True)
+        batch.step()
+        w.post()
+        ate = ate or bool(script.claims)
+    assert w.guided >= 1 and ate
+
+
+def test_paired_counts_entries_better_ties_ratio_and_sign_test():
+    floor = [{"c": 1.0}, {"c": 2.0}, {"c": 1.0}, {"c": 0.0}]
+    best = [{"c": 0.5}, {"c": 1.0}, {"c": 1.0}, {"c": 0.0}]
+    p = pr_gym.paired(floor, best, "c")
+    assert (p["n"], p["better"], p["ties"]) == (4, 2, 2) and p["p"] == 0.25 and p["ratio"] == 0.5   # 2 of 2 untied: 1/4
+    assert pr_gym.paired(floor, best, "missing") is None
