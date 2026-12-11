@@ -46,7 +46,8 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   `--score excess` (added then) subtracts that chance from each knower move: a random walk and standing still both
   score 0. `--score near` counts the excess only over knower moves that start 1-3 steps from the secret (added when
   the trained 4D brains proved to follow from afar but not over the last steps, and a best case scripting only the
-  last 2 steps lifted their claims 9x: `predictions.md` PR1-47, PR1-55).
+  last 2 steps lifted their claims 9x: `predictions.md` PR1-47, PR1-55); it pays closing to 2-3 steps and stepping
+  away without claiming (PR1-61), so read it beside guided claims.
 - **What changes** (`--blocks`: each child changes one block of these, `mutation_blocks`)**:** only the prayer weights: the `pray` and `worship` outputs' rows and biases, and the
   piety, smite, secret and shrine input columns (weights into the hidden layer, so a hidden unit can carry
   the secret's direction to the hall's own move outputs). `--parts moves` adds the move outputs' rows.
@@ -151,7 +152,7 @@ class PrayerScript:
         L = sim.sense_layout()
         secret = obs[L["secret"]]
         if self.near is not None:                      # only the last r steps are scripted; everything else is the brain's
-            steps = int(np.rint(np.abs(np.asarray(secret[1:], dtype=float)) * (cfg.size // 2)).sum())
+            steps = int(np.rint(np.abs(np.asarray(secret[1:], dtype=float)) * (cfg.size / 2)).sum())   # the sense is offset / (size / 2): `sense`
             return step_toward(secret[1:], A) if secret[0] > 0.5 and steps <= self.near else None
         if secret[0] > 0.5:
             delta = np.array(secret[1:], dtype=float)
@@ -188,6 +189,14 @@ def mutation_blocks(sim, moves: bool) -> list[tuple[list[int], list[int]]]:
     pray_cols = [c for name in PRAYER_SENSES for c in range(lay[name].start, lay[name].stop)
                  if not sec.start + 1 <= c < sec.stop]
     return per_axis + [([A.index("pray"), A.index("worship")], pray_cols)]
+
+
+def block_of(c: int, g: int, n_parents: int, n_blocks: int) -> int:
+    """--blocks: the block child c of generation g mutates. Its parent is c mod n_parents, so the block must not
+    follow c mod n_blocks alone: with 10 parents and 5 blocks every parent would only ever get one block (fresh
+    review F1, leg-20261211-040357: the first block runs gave the best parent axis 0 only). A parent's successive
+    children take successive blocks, shifted by the generation, so each parent meets every block."""
+    return (c + c // n_parents + g) % n_blocks
 
 
 def step_toward(delta, A: dict):
@@ -276,10 +285,11 @@ class Watch:
                 self.toward += int(d1 < d0)
                 self.away += int(d1 > d0)
                 self.excess += int(d1 < d0) - chance
-                b = int(np.searchsorted(DIST_BINS, d0, side="right")) - 1
-                self.bin_toward[b] += int(d1 < d0)
-                self.bin_away[b] += int(d1 > d0)
-                self.bin_chance[b] += chance
+                if d0 > 0:                       # a knower standing on its secret (a secret can spawn under it) has no bin
+                    b = int(np.searchsorted(DIST_BINS, d0, side="right")) - 1
+                    self.bin_toward[b] += int(d1 < d0)
+                    self.bin_away[b] += int(d1 > d0)
+                    self.bin_chance[b] += chance
         for sid, (pos, ftype, amount) in self.before.items():
             if sid in s.deity.secrets:
                 continue
@@ -357,6 +367,8 @@ def totals(rows: list[dict]) -> dict:
 def setup(a):
     rules = gym_rules(a.dims, a.scale, a.secrets, a.extra, a.world)
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
+    if probe.cfg.size % 2:       # the nulls by distance (and lean) assume every move changes the distance (fresh review F3)
+        raise SystemExit(f"world size {probe.cfg.size} is odd: the gym's lean nulls need an even size")
     hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
     scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes, a.follow_near)  # measure's 7th field
     return rules, probe, hall, scaffold
@@ -384,12 +396,12 @@ def run(a) -> dict:
     mut = (a.rate, a.mut_scale)
     blocks = mutation_blocks(probe, a.parts == "moves") if a.blocks else None
 
-    def child(parent, g: int, c: int):        # child c of generation g: every prayer weight, or (--blocks) block c mod n
-        rows, cols = blocks[c % len(blocks)] if blocks else parts
+    def child(parent, g: int, c: int, n_parents: int):   # child c of generation g: every prayer weight, or one block
+        rows, cols = blocks[block_of(c, g, n_parents, len(blocks))] if blocks else parts
         return vary_weights(parent, rows, cols, keyed.Keys(GYM_SEED).stream(g, c, keyed.SCRIPT), *mut)
     pop = list(hall)
     for c in range(a.size - len(pop)):                       # generation 0: the hall, then mutated copies
-        pop.append(child(hall[c % len(hall)], 0, c))
+        pop.append(child(hall[c % len(hall)], 0, c, len(hall)))
     gens, final = [], []
     hbase = (rules, held, a.ticks, a.founders, scaffold, a.eat_window, None)
     with ProcessPoolExecutor(max_workers=a.jobs) as ex:
@@ -410,7 +422,7 @@ def run(a) -> dict:
             if gen["held_median_guided_k"] >= a.pass_mark:
                 break
             parents = final
-            pop = parents + [child(parents[c % len(parents)], g + 1, c) for c in range(a.size - len(parents))]
+            pop = parents + [child(parents[c % len(parents)], g + 1, c, len(parents)) for c in range(a.size - len(parents))]
     if a.save and final:
         save_pool(final, rules, ROOT / a.save)
     return {"settings": settings(a), "parts": [list(p) for p in parts], "generations": gens}
@@ -501,7 +513,7 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--parts", default="prayer", choices=("prayer", "moves"))
     ap.add_argument("--score", default="guided", choices=tuple(SCORES),
                     help="guided claims; approach: knowers' moves toward their secret minus away; excess: knowers' moves "
-                         "closer minus each move's chance of that if random (per 1,000 NPC-ticks); near: excess within 1-3 steps")
+                         "closer minus each move's chance of that if random (per 1,000 NPC-ticks); near: excess within 1-3 steps (pays hovering there: RELATIONSHIPS 'Prayer')")
     ap.add_argument("--size", type=int, default=40, help="brains a generation")
     ap.add_argument("--keep", type=int, default=10)
     ap.add_argument("--generations", type=int, default=20)
@@ -548,6 +560,10 @@ def main() -> None:
         ap.error("--follow-axes must be 1..dims")
     if a.follow_near is not None and a.follow_near < 1:
         ap.error("--follow-near is a number of steps, 1 or more")
+    if a.follow_near is not None and (a.follow_axes is not None or a.blind_pray is not None or a.step == 2):
+        ap.error("--follow-near hands everything but the last steps to the brain: not with --follow-axes, --blind-pray or --step 2")
+    if a.blocks and a.calibrate:
+        ap.error("--blocks shapes the children of a gym run: not with --calibrate")
     if a.smoke:
         a.entries, a.size, a.keep, a.generations, a.scenarios, a.ticks = 3, 6, 2, 2, 2, 60
     saved = calibrate(a) if a.calibrate else run(a)

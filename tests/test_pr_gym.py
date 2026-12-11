@@ -270,3 +270,35 @@ def test_mutation_blocks_split_the_prayer_weights_by_axis():
         assert got == want
     A = sim.actions
     assert blocks[2][0] == [A.index("move+2"), A.index("move-2")] and blocks[2][1] == [sim.sense_layout()["secret"].start + 3]
+
+
+def test_every_parent_meets_every_block():
+    n_parents, n_blocks = 10, 5                              # the 4D runs: keep 10, four axes and praying
+    for p in range(n_parents):
+        got = {pr_gym.block_of(c, g, n_parents, n_blocks) for g in range(n_blocks)
+               for c in range(p, 30, n_parents)}             # parent p's children over five generations
+        assert got == set(range(n_blocks))
+    one = [pr_gym.block_of(c, 0, n_parents, n_blocks) for c in range(30)]
+    assert all(one.count(b) == 6 for b in range(n_blocks))   # balanced within a generation
+
+
+def test_a_knower_leaving_its_secrets_cell_has_no_distance_bin():
+    sim = quiet()
+    plant(sim, 0)                                            # the secret under the NPC
+    sim.npcs[0].known_secret = 0
+    sim.overrides = pr_gym._Everyone(East())
+    w = pr_gym.Watch(sim, eat_window=2)
+    walk(sim, w, ticks=1)
+    assert w.away == 1 and sum(w.bin_away) == 0 and sum(w.bin_toward) == 0
+
+
+def test_follow_near_leaves_a_far_knower_to_the_brain_even_when_it_may_pray():
+    sim = quiet()
+    npc = sim.npcs[0]
+    npc.piety, npc.last_prayer = 1.0, -1000                  # a prayer would be allowed
+    lay = sim.sense_layout()
+    obs = np.zeros(max(s.stop for s in lay.values()))
+    obs[lay["piety"].start] = 1.0
+    obs[lay["secret"].start] = 1.0
+    obs[lay["secret"].start + 1] = 3 / (sim.cfg.size / 2)
+    assert pr_gym.PrayerScript(worship=False, near=2).decide(sim, npc, obs) is None
