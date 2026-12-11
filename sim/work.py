@@ -75,11 +75,12 @@ def owner_ids(cfg, npcs) -> frozenset:
     return frozenset(i for ids in by_post.values() for i in sorted(ids)[:k])
 
 
-def in_pain(cfg, tick: int, npc, posts, relieved, owners=frozenset()) -> bool:
+def in_pain(cfg, tick: int, npc, posts, relieved, owners: frozenset) -> bool:
     """Post pain (5zorro, 2026-11-21): within reach of its own post while its
     shift is off, and not on its way to or in the outhouse. Relay item LW8: an owner
     (owner_ids) is spared at its own post; with post_pain_others anyone else inside
-    another post's area is hurt too, shift on or off."""
+    another post's area is hurt too, shift on or off. `owners` is required (owner_ids, or an
+    empty set): a default would silently hurt owners in a caller that forgot it."""
     if cfg.post_pain <= 0 or npc.to_outhouse or int(npc.id) in relieved:
         return False
     if npc.post >= 0 and int(npc.id) not in owners:
@@ -128,6 +129,9 @@ def check_work_settings(cfg) -> None:
         raise ValueError("post_owners needs n_posts")
     if cfg.post_pain_others and not cfg.n_posts:
         raise ValueError("post_pain_others needs n_posts")
+    for name in ("post_owners", "post_pain_others"):     # both only change who post_pain hurts
+        if getattr(cfg, name) and cfg.post_pain <= 0:
+            raise ValueError(f"{name} needs post_pain > 0 (it changes who post pain hurts)")
     if cfg.freeze_forager and not cfg.worker_net:
         raise ValueError("freeze_forager needs worker_net (otherwise nothing would mutate)")
     if not cfg.n_posts:

@@ -400,7 +400,9 @@ Traps that already bit us, by area. Add to this when something surprises you.
 - **Editing a script while a background run uses it can crash the run.** On
   Windows, worker processes re-import the script when a pool starts, so a
   half-edited file reaches them mid-run. Finish edits (and `py_compile`) before
-  a run reaches its next pool, or copy the script for long runs.
+  a run reaches its next pool, or copy the script for long runs. The same re-import means a module
+  global set in `main()` never reaches the workers (they see its import-time value): pass such a
+  setting through each task's arguments (`runs/relay-LW/measure.py --label-owners`, 2026-12-11).
 - **`o2_race_loop.py --export` works only with `--report-only`** (2026-12-06, item E1). Run alone with
   `--csv` and `--export`, it checks the settings first and stops with "was made with other settings; use
   another --csv", which reads like a clash with the run. Use

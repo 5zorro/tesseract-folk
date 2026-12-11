@@ -136,6 +136,10 @@ Today every worker has the same role; `post_pain` already is the "everyone else"
   - `post_pain_others` (on or off): `post_pain` also hurts anyone inside a post's area who isn't that post's
     holder, shift on or off: other posts' workers and children. A post's own holders keep today's rule (hurt
     off shift unless an owner, never on shift). The outhouse walk and the just-relieved are spared, as today.
+  - Where two posts' areas overlap (cells are drawn at random and move), a worker standing in its own area is also
+    inside the other post's and is hurt by `post_pain_others`, on shift or as an owner: not intended, not handled
+    (found in review 2026-12-11; openitems; card LW-i). Measured rarely: founders spend 0.014 of their ticks in
+    another post's area at all (LW9 step 0).
   - Not built (vetoable choices): no "I own my post" sense (brains can't tell they are owners; with 1 owner
     in ~10 holders per post, selection on owners' behaviour is weak anyway, so a sense is the next step only
     if LW9 shows owners and the rest needing different habits); owners still feel the far pain.
@@ -161,8 +165,11 @@ Today every worker has the same role; `post_pain` already is the "everyone else"
   (`snapshots/lw9-4d`, `lw9-3d`), start pools measured with the rule on and with it off, founders labelled as would-be
   owners. Neither start pool uses the area (4D `o2-loopZ-best-4d` 0.006 of off-shift time, 3D forager nursery
   `ws2-3d-w0-r3-s100` 0.011, against 2D's 0.175), so the stick is the relative gap: 4D owners +21% (0.0070 vs 0.0058,
-  16 seeds, z 1.3), 3D +7% (too few ticks to read). 2D's own start pool, as low in the area (0.043), shows +30%, so
-  low exposure doesn't hide the effect in 2D. A loiter-trained 4D pool (LW1-LW6 in 4D, hours) would read 4D properly;
+  16 seeds, z 1.3), 3D +7% (0.0116 vs 0.0108, too few ticks to read). 2D's own start pool `g2a-effort05-best-2d`, as
+  low in the area (0.043), shows +30% (owners 0.055 with the rule vs would-be owners 0.042 without), so low exposure
+  doesn't hide the effect in 2D. **Scope (the leg's call, recorded here):** the step named race rounds in 2D and 4D;
+  4D got only these start-pool checks, because its start pools don't use the area, so 4D rounds from them would
+  train a different habit first; a loiter-trained 4D pool needs LW1-LW6 in 4D (hours; card LW-i, option c). A loiter-trained 4D pool (LW1-LW6 in 4D, hours) would read 4D properly;
   not run.
 
 ### The manager net (waiting on 5zorro, card O3c-m)
@@ -252,7 +259,7 @@ skill-gym exception, above).
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
 | O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3a (the task gym) built, TL3b (its runs and race checks) done 2026-12-10, its 16-scenario checks done the same day (results above: TL3c starts from `tl-gym-2d-s2x16b` and `tl-gym-4d-s2x16`); TL3c waiting on 5zorro (card TL-c: its runs take item TL past the relay's 4 hours) |
-| O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; relay item LW: LW7 (the far time) done 2026-12-11, LW8 (the owners-loiter rule) built 2026-12-11 (bc9d5d6), LW9 (rounds, 2D; 4D and 3D step-0 checks) done 2026-12-11 |
+| O5L the loiter world (LW1-LW9) | LW1-LW6 done 2026-12-06; relay item LW: LW7 (the far time) done 2026-12-11, LW8 (the owners-loiter rule) built 2026-12-11 (bc9d5d6), LW9 done 2026-12-11 in 2D, with start-pool checks only in 4D and 3D ("LW9's 4D and 3D checks": scope) |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
 | The potty gym and its "hole here" sense | done for the forager (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 done 2026-12-10 (race-loop rounds from `snapshots/pg-clean-{2d,4d}`, pools `snapshots/pg-clean-loop-{2d,4d}`; burying kept but slipping, RELATIONSHIPS). Each later net goes through the gym when it is built |
 | Compost holes | done 2026-11-28 |

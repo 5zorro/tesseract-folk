@@ -1882,8 +1882,9 @@ class Batch:
         P = self.pop
         reach = np.abs(wrapped_delta(P.pos[slots], self._post_cell[w, post], self.size)).sum(axis=1) <= 1
         if self.sims[0].cfg.sandbox:              # work.at_post: the occupation area counts too (O5)
-            reach |= np.array([bool(sandbox.in_area(self.sims[int(wi)].cfg, P.pos[slot], self._post_cell[wi, pi]))
-                               for wi, pi, slot in zip(w.tolist(), post.tolist(), slots.tolist())], dtype=bool)
+            for wi in np.unique(w).tolist():      # one array call per world (each world has its own area size)
+                m = w == wi
+                reach[m] |= sandbox.in_area(self.sims[wi].cfg, P.pos[slots[m]], self._post_cell[wi, post[m]])
         return reach
 
     def _owners(self, s: np.ndarray, wn: np.ndarray) -> np.ndarray:

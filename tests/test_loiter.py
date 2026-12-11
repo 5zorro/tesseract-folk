@@ -265,9 +265,11 @@ def test_owner_settings_are_checked(bad, match):
 
 
 @pytest.mark.parametrize("name, value", [("post_owners", 1), ("post_pain_others", True)])
-def test_owners_and_others_need_posts(name, value):
+def test_owners_and_others_need_posts_and_post_pain(name, value):
     with pytest.raises(ValueError, match=f"{name} needs n_posts"):
-        Simulation(Config(size=8, initial_npcs=1, **{name: value}))
+        Simulation(Config(size=8, initial_npcs=1, post_pain=0.02, **{name: value}))
+    with pytest.raises(ValueError, match=f"{name} needs post_pain > 0"):
+        Simulation(Config(**{**BASE, name: value}))           # BASE has post_pain 0: the switch would do nothing
 
 
 def test_owners_are_each_posts_lowest_living_ids_whatever_the_order():
@@ -283,19 +285,17 @@ def test_in_pain_spares_owners_and_hurts_everyone_else_in_an_area():
     cfg = Config(**{**BASE, "n_posts": 2, "post_pain": 0.02, "post_pain_others": True})
     posts = [((2, 2), 0), ((8, 8), 20)]                         # post 0 on at ticks 0-14, post 1 at 20-34
     off0 = 16                                                   # post 0 off, post 1 off
-    assert work.in_pain(cfg, off0, holder(1, 0, (2, 3)), posts, set())                 # today's rule
+    assert work.in_pain(cfg, off0, holder(1, 0, (2, 3)), posts, set(), frozenset())                 # today's rule
     assert not work.in_pain(cfg, off0, holder(1, 0, (2, 3)), posts, set(), {1})       # an owner is spared
-    assert not work.in_pain(cfg, 5, holder(1, 0, (2, 3)), posts, set())               # on shift: working
-    assert work.in_pain(cfg, 5, holder(1, 1, (2, 3)), posts, set())                   # another post's worker
+    assert not work.in_pain(cfg, 5, holder(1, 0, (2, 3)), posts, set(), frozenset())               # on shift: working
+    assert work.in_pain(cfg, 5, holder(1, 1, (2, 3)), posts, set(), frozenset())                   # another post's worker
     assert work.in_pain(cfg, 5, holder(1, 1, (2, 3)), posts, set(), {1})              # owning post 1 doesn't help
-    assert work.in_pain(cfg, 5, holder(1, -1, (3, 4)), posts, set())                  # a child, in the area
-    assert not work.in_pain(cfg, 5, holder(1, -1, (5, 5)), posts, set())              # outside every area
-    assert not work.in_pain(cfg, 5, holder(1, -1, (2, 3), to_outhouse=True), posts, set())
-    assert not work.in_pain(cfg, 5, holder(1, -1, (2, 3)), posts, {1})                # just relieved
+    assert work.in_pain(cfg, 5, holder(1, -1, (3, 4)), posts, set(), frozenset())                  # a child, in the area
+    assert not work.in_pain(cfg, 5, holder(1, -1, (5, 5)), posts, set(), frozenset())              # outside every area
+    assert not work.in_pain(cfg, 5, holder(1, -1, (2, 3), to_outhouse=True), posts, set(), frozenset())
+    assert not work.in_pain(cfg, 5, holder(1, -1, (2, 3)), posts, {1}, frozenset())                # just relieved
     plain = Config(**{**BASE, "n_posts": 2, "post_pain": 0.02})
-    assert not work.in_pain(plain, 5, holder(1, -1, (2, 3)), posts, set())            # off: as before
-    assert not work.in_pain(Config(**{**BASE, "n_posts": 2, "post_pain_others": True}), 5,
-                            holder(1, -1, (2, 3)), posts, set())                      # needs post_pain > 0
+    assert not work.in_pain(plain, 5, holder(1, -1, (2, 3)), posts, set(), frozenset())            # off: as before
 
 
 def stay_all(sim, ticks=1):
@@ -334,3 +334,22 @@ def test_others_are_hurt_in_another_posts_area(engine, dims, others):
     assert not work.at_post(sim.cfg, a.pos, sim.posts[0][0])
     stay_all(sim)                                               # tick 2: post 0 on shift, post 1 off
     assert counted(sim, "work_pain_ticks") == int(others)
+
+
+def test_a_batch_mixes_worlds_with_and_without_the_owners_rule():
+    """Batch._pain and _owners read post_owners and post_pain_others per world (review F2, 2026-12-11)."""
+    from sim.simulation import Batch
+    base = dict(BASE, initial_npcs=8, min_population=4, n_posts=2, post_pain=0.03, post_moves=True, sandbox_margin=1)
+    variants = [dict(seed=1, post_owners=2, post_pain_others=True), dict(seed=2), dict(seed=3, post_owners=1),
+                dict(seed=4, post_pain_others=True)]
+    alone = [Simulation(Config(**{**base, **v})) for v in variants]
+    together = [Simulation(Config(**{**base, **v})) for v in variants]
+    batch = Batch(together)
+    for _ in range(200):
+        for sim in alone:
+            sim.step()
+        batch.step()
+    for a, b in zip(alone, together):
+        assert [(n.id, n.pos, n.health) for n in a.npcs] == [(n.id, n.pos, n.health) for n in b.npcs]
+        assert counted(a, "work_pain_ticks") == counted(b, "work_pain_ticks")
+    assert all(counted(s, "work_pain_ticks") > 0 for s in alone)

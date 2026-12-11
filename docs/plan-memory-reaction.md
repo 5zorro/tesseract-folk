@@ -39,13 +39,13 @@ next test the relay proposes is the chime in that world (card G3-a).
 - **The rerun's design (relay leg-20261211-140407; the AI-LLM's, vetoable).** G3's loop as it ran
   (`runs/relay-G3/commands.txt`, "loop": from `snapshots/g2a-effort05-best-2d`, cue 1 -> 0, hunger x0.3 -> x0.6,
   mutations 120 -> 30, 6 rounds, `sandbox_effort=0.5`, chime delay 2, buffer 12) with `sandbox_per_npc=true` added,
-  out `snapshots/g3n-buffer-2d`, ~2 h at `--jobs 14`. The engine already chimes each NPC's own task
+  out `snapshots/g3n-buffer-2d`, ~2 h at `--jobs 14` (an estimate: G3's own loop took 2 h alone). The engine already chimes each NPC's own task
   (`sandbox._chiming` on its record), but `scripts/g1_gym.py` reads per-post chimes (`sandbox.chiming`, which
   raises with `sandbox_per_npc`): the gym's chime events become per NPC (its own record's chime; hit = standing on
   its own named station), built under carry-on rule R3, the per-post path unchanged. The measure stays G1's gym lift
   (as trained minus deaf) at delays 1, 2, 4, 8, with `sandbox_per_npc=true` in the gym's world. Option b (card G3-a)
   follows only if a shows nothing (carry-on rule R5). 4D: the 2D loop first; 4D (R6) from `snapshots/tl-gym-4d-s2x16`
-  or Z5's pool, smaller.
+  or Z5's pool `snapshots/o2-loopZ-best-4d`, smaller.
 - **Transition points:** G3r-1 the design written (this bullet); G3r-2 the loop run and its pool exported; G3r-3 the
   gym's per-NPC chime events built and tested; G3r-4 the gym run, 2D and 4D, recorded.
 

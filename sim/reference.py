@@ -672,7 +672,7 @@ class ReferenceSimulation:
             if npc.alive and npc.health <= 0:
                 self._fall(npc)
 
-    def _metabolize(self, npc: NPC, aging: bool, owners=frozenset()) -> None:
+    def _metabolize(self, npc: NPC, aging: bool, owners: frozenset) -> None:
         cfg, w = self.cfg, self.world
 
         moved_mass = cfg.metabolism_rate * npc.body
