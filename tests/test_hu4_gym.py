@@ -1,6 +1,6 @@
 """The hunter gym (relay item HU4; scripts/hu4_gym.py): the steps' worlds (kind A only, thinned by density, no food,
-no births or top-ups), every weight may mutate, the score is food eaten per 1,000 NPC-ticks, and a step ends when it
-passes the upkeep. No snapshots needed."""
+no births or top-ups), every weight may mutate, the score is net food (eaten minus strike effort) per 1,000 NPC-ticks,
+and a step ends when it passes the upkeep. No snapshots needed."""
 import sys
 from pathlib import Path
 
@@ -16,7 +16,7 @@ from sim import Config, Simulation  # noqa: E402
 
 @pytest.mark.parametrize("dims", [2, 4])
 def test_the_steps_thin_kind_a_and_keep_the_brains_shape(dims):
-    sizes, counts = set(), []
+    sizes, counts, cells = set(), [], hu4_gym.stage_rules(dims, 1.0, 1, {})["size"] ** dims
     for s in hu4_gym.STAGES:
         r = hu4_gym.stage_rules(dims, 1.0, s, {})
         assert r["hunting"] and r["eat_pack_action"] and r["initial_food_fraction"] == 0.0
@@ -26,7 +26,14 @@ def test_the_steps_thin_kind_a_and_keep_the_brains_shape(dims):
         counts.append(a)
         sizes.add(Simulation(Config(**{**r, "initial_npcs": 1})).n_inputs)
     assert len(sizes) == 1
-    assert counts[0] == hu4_gym.stage_rules(dims, 1.0, 1, {})["size"] ** dims and counts == sorted(counts, reverse=True)
+    assert counts == sorted(counts, reverse=True)
+    for (_, in_reach, _, _), n in zip(hu4_gym.STAGES.values(), counts):     # thinned by prey within a strike's reach
+        assert n * 3 ** dims / cells == pytest.approx(in_reach, rel=0.05)
+
+
+def test_2d_steps_are_the_first_builds_one_creature_per_1_4_16_64_cells():
+    assert [hu4_gym.stage_rules(2, 1.0, s, {})["creature_counts"] for s in hu4_gym.STAGES] == \
+        ["1024+0", "256+0", "64+0", "16+0"]
 
 
 def test_every_weight_may_mutate_but_the_hidden_biases():
@@ -38,13 +45,18 @@ def test_every_weight_may_mutate_but_the_hidden_biases():
     assert np.array_equal(new.b1, base.b1)
 
 
-def test_no_npc_is_added_and_the_score_is_food_eaten_per_npc_tick():
+def test_no_npc_is_added_and_the_score_is_food_eaten_minus_strike_effort_per_npc_tick():
     rules = hu4_gym.stage_rules(2, 1.0, 1, {})
     brain = Simulation(Config(**{**rules, "initial_npcs": 1})).npcs[0].brain
     [row] = hu4_gym.measure((0, brain, rules, [4], 80, 10))
     assert row["spawns"] == 0 and 0 < row["npc_ticks"] <= 80 * 10
+    sim = Simulation(Config(**{**rules, "initial_npcs": 1}))
+    assert row["strikes"] + row["strikes_refused"] > 0
+    assert row["effort"] == pytest.approx((row["strikes"] + row["strikes_refused"]) * sim.cfg.attack_effort
+                                          * task_gym.food_per_tick(sim))
     t = hu4_gym.totals([row])
-    assert t["score"] == pytest.approx(1000 * row["eaten"] / row["npc_ticks"])
+    assert t["eaten_k"] == pytest.approx(1000 * row["eaten"] / row["npc_ticks"])
+    assert t["score"] == pytest.approx(1000 * (row["eaten"] - row["effort"]) / row["npc_ticks"])
     assert t["kills_k"] == pytest.approx(1000 * row["kills"] / row["npc_ticks"])
 
 
@@ -68,7 +80,8 @@ class _Inline:
 def _fake(eaten: float):
     def measure(task):
         key, _, _, seeds, _, _ = task
-        return [{"key": key, "seed": s, "eaten": eaten, "npc_ticks": 1000, **{c: 0 for c in hu4_gym.COUNTS}}
+        return [{"key": key, "seed": s, "eaten": eaten, "effort": 0.0, "npc_ticks": 1000,
+                 **{c: 0 for c in hu4_gym.COUNTS}}
                 for s in seeds]
     return measure
 

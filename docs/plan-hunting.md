@@ -257,6 +257,10 @@ gets a prediction in `predictions.md` before its run.
   upkeep and climbs to 0.51 in 10 generations, as 2D's step 4 did (0.43 -> 0.62). Pools `snapshots/hu4-gym-4d`,
   `hu4-gym-4d-reach`. Next (HU4d): thin by prey in reach in every dimension (a change to `STAGES`), carry step 4 on
   until it passes or stalls, then the nursery. Numbers: `predictions.md` "item HU4" (private).
+- **HU4d, the gym changed (2026-12-10, the AI-LLM's design, vetoable, card HU4-i):** the steps are set by prey within a
+  strike's reach (2D unchanged; 4D's step 4 is HU4-6's 17 creatures), and the score is net food, eaten minus the food
+  every strike's effort burns (refused strikes cost hunger too, and step 4 had bred them 27x the landed ones). The
+  docstring of `scripts/hu4_gym.py` is the one home of both.
 
 ### HU5: record, then level 2
 
