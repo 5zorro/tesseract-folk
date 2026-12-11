@@ -62,13 +62,33 @@ def carry_room(cfg, body) -> float:
     return cfg.carry_body_ratio * float(body) if cfg.carry_body_ratio > 0 else cfg.carry_capacity
 
 
-def in_pain(cfg, tick: int, npc, posts, relieved) -> bool:
+def owner_ids(cfg, npcs) -> frozenset:
+    """Config.post_owners (relay item LW8): each post's post_owners living holders with the lowest ids.
+    Taken once a tick, before any damage, over the NPCs metabolising (both engines)."""
+    k = int(cfg.post_owners)
+    if k <= 0 or not cfg.n_posts:
+        return frozenset()
+    by_post: dict[int, list[int]] = {}
+    for npc in npcs:
+        if npc.alive and npc.post >= 0:
+            by_post.setdefault(int(npc.post), []).append(int(npc.id))
+    return frozenset(i for ids in by_post.values() for i in sorted(ids)[:k])
+
+
+def in_pain(cfg, tick: int, npc, posts, relieved, owners=frozenset()) -> bool:
     """Post pain (5zorro, 2026-11-21): within reach of its own post while its
-    shift is off, and not on its way to or in the outhouse."""
-    if cfg.post_pain <= 0 or npc.post < 0 or npc.to_outhouse or int(npc.id) in relieved:
+    shift is off, and not on its way to or in the outhouse. Relay item LW8: an owner
+    (owner_ids) is spared at its own post; with post_pain_others anyone else inside
+    another post's area is hurt too, shift on or off."""
+    if cfg.post_pain <= 0 or npc.to_outhouse or int(npc.id) in relieved:
         return False
-    cell, start = posts[npc.post]
-    return (tick - start) % cfg.day_length >= cfg.shift_length and at_post(cfg, npc.pos, cell)
+    if npc.post >= 0 and int(npc.id) not in owners:
+        cell, start = posts[npc.post]
+        if (tick - start) % cfg.day_length >= cfg.shift_length and at_post(cfg, npc.pos, cell):
+            return True
+    if cfg.post_pain_others:
+        return any(at_post(cfg, npc.pos, cell) for p, (cell, _) in enumerate(posts) if p != npc.post)
+    return False
 
 
 def too_far(cfg, tick: int, npc, posts) -> bool:
@@ -101,6 +121,13 @@ def check_work_settings(cfg) -> None:
         raise ValueError(f"post_far_distance must be a whole number >= 0, got {cfg.post_far_distance!r}")
     if cfg.post_far_pain and not cfg.n_posts:
         raise ValueError("post_far_pain needs n_posts")
+    if not (isinstance(cfg.post_owners, (int, np.integer)) and not isinstance(cfg.post_owners, bool)
+            and cfg.post_owners >= 0):
+        raise ValueError(f"post_owners must be a whole number >= 0, got {cfg.post_owners!r}")
+    if cfg.post_owners and not cfg.n_posts:
+        raise ValueError("post_owners needs n_posts")
+    if cfg.post_pain_others and not cfg.n_posts:
+        raise ValueError("post_pain_others needs n_posts")
     if cfg.freeze_forager and not cfg.worker_net:
         raise ValueError("freeze_forager needs worker_net (otherwise nothing would mutate)")
     if not cfg.n_posts:

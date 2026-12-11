@@ -1858,21 +1858,49 @@ class Batch:
         pain = np.zeros(s.size, bool)
         if not self.n_posts:
             return pain
-        k = np.flatnonzero((self._p("post_pain", wn) > 0) & (P.post[s] >= 0) & ~P.to_outhouse[s])
-        if not k.size:
-            return pain
-        w, post = wn[k], P.post[s[k]]
-        start, day = self._post_start[w, post], self._p("day_length", w)
-        off = (self.tick - start) % day >= self._p("shift_length", w)
-        reach = np.abs(wrapped_delta(P.pos[s[k]], self._post_cell[w, post], self.size)).sum(axis=1) <= 1
-        if self.sims[0].cfg.sandbox:              # work.at_post: the occupation area counts too (O5)
-            reach |= np.array([bool(sandbox.in_area(self.sims[int(wi)].cfg, P.pos[slot], self._post_cell[wi, pi]))
-                               for wi, pi, slot in zip(w.tolist(), post.tolist(), s[k].tolist())], dtype=bool)
-        pain[k] = off & reach
+        on = (self._p("post_pain", wn) > 0) & ~P.to_outhouse[s]
+        held = P.post[s]
+        k = np.flatnonzero(on & (held >= 0))
+        if k.size:
+            w, post = wn[k], held[k]
+            start, day = self._post_start[w, post], self._p("day_length", w)
+            off = (self.tick - start) % day >= self._p("shift_length", w)
+            pain[k] = off & self._at_post(s[k], w, post)
+            pain &= ~self._owners(s, wn)          # LW8: an owner is spared at its own post
+        k = np.flatnonzero(on & (self._p("post_pain_others", wn) != 0))
+        for p in range(self.n_posts):             # LW8: anyone else inside another post's area
+            kp = k[held[k] != p]
+            if kp.size:
+                pain[kp] |= self._at_post(s[kp], wn[kp], np.full(kp.size, p))
         for i, sim in enumerate(self.sims):
             if sim.relieved:
                 pain &= ~((wn == i) & np.isin(P.id[s], list(sim.relieved)))
         return pain
+
+    def _at_post(self, slots: np.ndarray, w: np.ndarray, post: np.ndarray) -> np.ndarray:
+        """work.at_post for many: within reach of post `post` of world `w`, or (with Config.sandbox) in its area."""
+        P = self.pop
+        reach = np.abs(wrapped_delta(P.pos[slots], self._post_cell[w, post], self.size)).sum(axis=1) <= 1
+        if self.sims[0].cfg.sandbox:              # work.at_post: the occupation area counts too (O5)
+            reach |= np.array([bool(sandbox.in_area(self.sims[int(wi)].cfg, P.pos[slot], self._post_cell[wi, pi]))
+                               for wi, pi, slot in zip(w.tolist(), post.tolist(), slots.tolist())], dtype=bool)
+        return reach
+
+    def _owners(self, s: np.ndarray, wn: np.ndarray) -> np.ndarray:
+        """work.owner_ids for many, as a mask over s: each post's post_owners living holders with the lowest ids,
+        among s (the NPCs metabolising this tick; nothing has been hurt yet when _pain calls this)."""
+        P = self.pop
+        mask = np.zeros(s.size, bool)
+        cap = self._p("post_owners", wn)
+        c = np.flatnonzero((cap > 0) & (P.post[s] >= 0) & P.alive[s])
+        if not c.size:
+            return mask
+        c = c[np.lexsort((P.id[s[c]], P.post[s[c]], wn[c]))]    # by world, post, then id
+        key = wn[c] * self.n_posts + P.post[s[c]]
+        first = np.r_[True, key[1:] != key[:-1]]
+        rank = np.arange(c.size) - np.maximum.accumulate(np.where(first, np.arange(c.size), 0))
+        mask[c] = rank < cap[c]
+        return mask
 
     def _fall(self, slots: np.ndarray) -> None:
         """Health ran out: elders die, the young collapse (in priority order)."""

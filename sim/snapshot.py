@@ -49,6 +49,8 @@ LEGACY = {
     "sandbox_margin": 0,                  # 2026-12-06 (relay item LW1); off by default too
     "post_moves": False,                  # 2026-12-06 (relay item LW2); off by default too
     "post_far_pain": 0.0,                 # 2026-12-06 (relay item LW3); off by default too
+    "post_owners": 0,                     # 2026-12-11 (relay item LW8); off by default too
+    "post_pain_others": False,            # 2026-12-11 (relay item LW8); off by default too
     "creature_counts": "",                # 2026-12-08 (plan-hunting HU1); off by default too
     "hunting": False,                     # 2026-12-08 (plan-hunting HU2); off by default too
     "hole_sense": False,                  # 2026-12-09 (relay item PG); off by default too

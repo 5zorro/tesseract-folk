@@ -664,14 +664,15 @@ class ReferenceSimulation:
     # ============================================================ metabolism
     def metabolize(self, npcs: list[NPC], aging: bool) -> None:
         """Everyone's metabolism first, then the fallen (health gone) in this order."""
+        owners = work.owner_ids(self.cfg, npcs)     # LW8: taken once, before any damage
         for npc in npcs:
             if npc.alive:
-                self._metabolize(npc, aging)
+                self._metabolize(npc, aging, owners)
         for npc in npcs:
             if npc.alive and npc.health <= 0:
                 self._fall(npc)
 
-    def _metabolize(self, npc: NPC, aging: bool) -> None:
+    def _metabolize(self, npc: NPC, aging: bool, owners=frozenset()) -> None:
         cfg, w = self.cfg, self.world
 
         moved_mass = cfg.metabolism_rate * npc.body
@@ -708,7 +709,7 @@ class ReferenceSimulation:
         if stink > cfg.stink_threshold and not (npc.id in self.relieved and w.quiet is not None
                                                 and w.quiet[npc.pos]):
             damage["stink"] = cfg.stink_damage * (stink - cfg.stink_threshold)
-        if work.in_pain(cfg, self.tick, npc, self.posts, self.relieved):
+        if work.in_pain(cfg, self.tick, npc, self.posts, self.relieved, owners):
             damage["pain"] = cfg.post_pain
             self.stats.count("work_pain_ticks")
         if npc.potty > 0:                        # potty pain: pooped outside a hole or outhouse

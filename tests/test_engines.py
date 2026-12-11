@@ -197,6 +197,16 @@ CASES = {
         day_length=40, shift_length=15, walk_to_shift=False, sandbox=True, sandbox_task_ticks=6, sandbox_gap=1,
         sandbox_wage=0.5, post_pain=0.02, sandbox_margin=1, post_moves=True, post_far_pain=0.01,
         post_far_distance=3),
+    "owners loiter, others pushed out (LW8), moving posts, ring": dict(
+        n_posts=2, workers_per_post=0, wage_rule="pack", wage=1.5, eat_pack_action=True, meal_breaks=3,
+        day_length=40, shift_length=15, walk_to_shift=False, sandbox=True, sandbox_task_ticks=6, sandbox_gap=1,
+        sandbox_wage=0.5, post_pain=0.03, sandbox_margin=1, post_moves=True, post_far_pain=0.01,
+        post_far_distance=3, post_owners=2, post_pain_others=True, outhouses=True),
+    "owners loiter, others pushed out (LW8), 4d, rooms": dict(dims=4, size=6, food_growth_rate=0.005, old_age=120,
+                                                             walls="rooms", n_posts=3, workers_per_post=0,
+                                                             wage_rule="meal", wage=1.5, day_length=30,
+                                                             shift_length=12, post_pain=0.03, post_owners=1,
+                                                             post_pain_others=True),
     "walls, border (T1)": dict(walls="border"),
     "walls, rooms, 4d, diffusion, mate sense": dict(dims=4, size=6, food_growth_rate=0.005, walls="rooms",
                                                      poop_diffusion=0.4, soil_diffusion=0.2, mate_sense=True),
@@ -330,7 +340,10 @@ MIXED = [dict(seed=1), dict(seed=2), dict(seed=1, metabolism_rate=0.012, bite_si
                                    dict(n_posts=4, day_length=30, shift_length=10, reaction_queue=2),
                                    dict(n_posts=2, workers_per_post=0, forced_share=0.5, wage_rule="meal",
                                         wage=1.5, day_length=30, shift_length=10, outhouses=True,
-                                        metabolism_rate=0.02)])
+                                        metabolism_rate=0.02),
+                                   dict(n_posts=2, workers_per_post=0, wage_rule="meal", wage=1.5, day_length=30,
+                                        shift_length=10, post_pain=0.03, post_owners=1,
+                                        post_pain_others=True)])     # LW8: owners grouped by world and post
 def test_a_batch_matches_its_worlds_run_alone(extra):
     cfgs = [Config(**{**BUSY, **extra, **v}) for v in MIXED]
     alone = [Simulation(c, log_every=50) for c in cfgs]

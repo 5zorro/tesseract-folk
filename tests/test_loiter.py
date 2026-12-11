@@ -249,3 +249,88 @@ def test_saved_posts_need_the_rule_and_whole_numbers(tmp_path):
     (path / "state.json").write_text(json.dumps(state))
     with pytest.raises(ValueError, match="without post_moves"):
         load_snapshot(path)
+
+
+# ------------------------------------------------------------------ LW8: owners loiter, everyone else is pushed out
+def holder(id_, post, pos, to_outhouse=False, alive=True):
+    from types import SimpleNamespace
+    return SimpleNamespace(id=id_, post=post, pos=pos, to_outhouse=to_outhouse, alive=alive)
+
+
+@pytest.mark.parametrize("bad, match", [(dict(post_owners=-1), "post_owners"), (dict(post_owners=1.5), "post_owners"),
+                                        (dict(post_owners=True), "post_owners")])
+def test_owner_settings_are_checked(bad, match):
+    with pytest.raises(ValueError, match=match):
+        Simulation(Config(**{**BASE, **bad}))
+
+
+@pytest.mark.parametrize("name, value", [("post_owners", 1), ("post_pain_others", True)])
+def test_owners_and_others_need_posts(name, value):
+    with pytest.raises(ValueError, match=f"{name} needs n_posts"):
+        Simulation(Config(size=8, initial_npcs=1, **{name: value}))
+
+
+def test_owners_are_each_posts_lowest_living_ids_whatever_the_order():
+    cfg = Config(**{**BASE, "n_posts": 2, "post_owners": 2})
+    npcs = [holder(9, 0, (0, 0)), holder(3, 1, (0, 0)), holder(4, 0, (0, 0)), holder(1, 0, (0, 0), alive=False),
+            holder(7, 1, (0, 0)), holder(8, 1, (0, 0)), holder(2, -1, (0, 0)), holder(5, 0, (0, 0))]
+    assert work.owner_ids(cfg, npcs) == {4, 5, 3, 7}
+    assert work.owner_ids(cfg, npcs[::-1]) == {4, 5, 3, 7}
+    assert work.owner_ids(Config(**{**BASE, "n_posts": 2}), npcs) == frozenset()     # 0 = no owners
+
+
+def test_in_pain_spares_owners_and_hurts_everyone_else_in_an_area():
+    cfg = Config(**{**BASE, "n_posts": 2, "post_pain": 0.02, "post_pain_others": True})
+    posts = [((2, 2), 0), ((8, 8), 20)]                         # post 0 on at ticks 0-14, post 1 at 20-34
+    off0 = 16                                                   # post 0 off, post 1 off
+    assert work.in_pain(cfg, off0, holder(1, 0, (2, 3)), posts, set())                 # today's rule
+    assert not work.in_pain(cfg, off0, holder(1, 0, (2, 3)), posts, set(), {1})       # an owner is spared
+    assert not work.in_pain(cfg, 5, holder(1, 0, (2, 3)), posts, set())               # on shift: working
+    assert work.in_pain(cfg, 5, holder(1, 1, (2, 3)), posts, set())                   # another post's worker
+    assert work.in_pain(cfg, 5, holder(1, 1, (2, 3)), posts, set(), {1})              # owning post 1 doesn't help
+    assert work.in_pain(cfg, 5, holder(1, -1, (3, 4)), posts, set())                  # a child, in the area
+    assert not work.in_pain(cfg, 5, holder(1, -1, (5, 5)), posts, set())              # outside every area
+    assert not work.in_pain(cfg, 5, holder(1, -1, (2, 3), to_outhouse=True), posts, set())
+    assert not work.in_pain(cfg, 5, holder(1, -1, (2, 3)), posts, {1})                # just relieved
+    plain = Config(**{**BASE, "n_posts": 2, "post_pain": 0.02})
+    assert not work.in_pain(plain, 5, holder(1, -1, (2, 3)), posts, set())            # off: as before
+    assert not work.in_pain(Config(**{**BASE, "n_posts": 2, "post_pain_others": True}), 5,
+                            holder(1, -1, (2, 3)), posts, set())                      # needs post_pain > 0
+
+
+def stay_all(sim, ticks=1):
+    for _ in range(ticks):
+        sim.overrides = {n.id: Do("stay") for n in sim.npcs}
+        sim.step()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("owners, hurt", [(0, 3), (1, 2), (3, 0)])
+def test_owners_stay_in_their_area_unhurt(engine, owners, hurt):
+    sim = engine(Config(**{**BASE, "initial_npcs": 3, "post_pain": 0.02, "post_owners": owners}))
+    for npc, (d0, d1) in zip(sim.npcs, [(0, 0), (1, 0), (0, 1)]):
+        npc.pos = offset_cell(sim, d0, d1)                      # all in the area, at no station's mercy
+    stay_all(sim, 14)                                           # ticks 1-14: on shift
+    assert counted(sim, "work_pain_ticks") == 0
+    stay_all(sim)                                               # tick 15: off shift
+    assert counted(sim, "work_pain_ticks") == hurt
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("dims", [2, 4])
+@pytest.mark.parametrize("others", [False, True])
+def test_others_are_hurt_in_another_posts_area(engine, dims, others):
+    extra = dict(dims=4, size=6, sandbox=False) if dims == 4 else {}
+    sim = engine(Config(**{**BASE, "initial_npcs": 2, "n_posts": 2, "post_pain": 0.02, "post_pain_others": others,
+                           "post_layout": "ring", **extra}))
+    stay_all(sim)                                               # tick 1: posts handed out, post 0 on shift
+    a = min(sim.npcs, key=lambda n: n.id)
+    b = max(sim.npcs, key=lambda n: n.id)
+    assert (a.post, b.post) == (0, 1)
+    a.pos = tuple(int(v) for v in sim.posts[1][0])              # a, post 0's worker, at post 1
+    far = tuple((int(v) + sim.cfg.size // 2) % sim.cfg.size for v in sim.posts[0][0])
+    assert not any(work.at_post(sim.cfg, far, c) for c, _ in sim.posts)
+    b.pos = far
+    assert not work.at_post(sim.cfg, a.pos, sim.posts[0][0])
+    stay_all(sim)                                               # tick 2: post 0 on shift, post 1 off
+    assert counted(sim, "work_pain_ticks") == int(others)

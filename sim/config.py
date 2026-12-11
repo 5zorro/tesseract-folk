@@ -303,6 +303,14 @@ class Config:
     post_moves: bool = False
     post_far_pain: float = 0.0
     post_far_distance: int = 8
+    # Owners loiter, everyone else is pushed out (relay item LW8, 5zorro on card LW-a; plan-occupations "Owners
+    # loiter"; the AI-LLM's design, vetoable), off by default, both at post_pain's amount (cause "pain"):
+    # post_owners: each post's post_owners living holders with the lowest ids (its longest-serving workers) are
+    # its owners and may stay in its area off shift without post_pain (0 = no owners). post_pain_others: post_pain
+    # also hurts anyone inside a post's area who isn't that post's holder (other posts' workers, children), shift
+    # on or off. Both spare the outhouse walk and the just-relieved, as post_pain does.
+    post_owners: int = 0
+    post_pain_others: bool = False
     # Two nets (plan-occupations O3; relay item O3, 2026-11-28: "freeze the forager,
     # train only the worker net, switch by the shift"): every genome carries a
     # worker net (the forager's shape, sim/brain.py) that picks an adult's actions

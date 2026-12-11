@@ -122,6 +122,25 @@ Today every worker has the same role; `post_pain` already is the "everyone else"
   chance (0.48; counted on moves taken, not chosen as in item WL's drift measure, so not directly comparable).
   Reading (model): the carried pack makes being far cheap, and only the far pain pulls them back. 2D only so far
   (LW's world is 2D; the probe's far-direction count is 2D-only, so LW9's 4D check needs it extended).
+- **LW8, the rule (the AI-LLM's design under carry-on rule R3, vetoable; relay leg-20261211-140407).** Today
+  every adult in LW's world holds one of the 2 posts (`workers_per_post = 0`, no cap), and `post_pain` hurts a
+  holder only inside its own post's area (within reach, or the occupation area with its ring) while that
+  post's shift is off. The rule adds two switches, both off by default, both scaled by `post_pain` (cause
+  "pain", one amount a tick however many areas an NPC stands in):
+  - `post_owners` (a whole number, 0 = no owners): each post's owners are its `post_owners` living holders
+    with the lowest ids (ids rise with birth, and `work.assign` hands posts out lowest id first, so these
+    are its longest-serving workers; when one dies the next takes over). An owner may stay in its own post's
+    area off shift without `post_pain`. Why the lowest ids: it needs no new state or draw, can't depend on
+    `sim.npcs` order, and matches "owner or manager" as the senior worker. The set is taken once a tick,
+    before any damage (both engines), over the NPCs metabolising that tick.
+  - `post_pain_others` (on or off): `post_pain` also hurts anyone inside a post's area who isn't that post's
+    holder, shift on or off: other posts' workers and children. A post's own holders keep today's rule (hurt
+    off shift unless an owner, never on shift). The outhouse walk and the just-relieved are spared, as today.
+  - Not built (vetoable choices): no "I own my post" sense (brains can't tell they are owners; with 1 owner
+    in ~10 holders per post, selection on owners' behaviour is weak anyway, so a sense is the next step only
+    if LW9 shows owners and the rest needing different habits); owners still feel the far pain.
+  - Checks: tests in both engines (owners spared, others hurt, the order of `sim.npcs` doesn't matter, dims=4),
+    `tests/test_engines.py` on a world with both switches on, fingerprints unchanged.
 
 ### The manager net (waiting on 5zorro, card O3c-m)
 Frozen subnets from their own halls, with a manager choosing among them. A subnet needs its
