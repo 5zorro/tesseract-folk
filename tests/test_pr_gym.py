@@ -163,6 +163,8 @@ def test_script_prays_when_allowed_and_worships_when_low():
     assert bank.decide(sim, npc, obs) == A["move-1"]   # fed: walk to the shrine to bank piety
     obs[L["piety"].start] = 0.8
     assert bank.decide(sim, npc, obs) is None          # banked one prayer's worth: the brain forages
+    obs[L["piety"].start] = 0.6
+    assert bank.decide(sim, npc, obs) == A["move-1"]   # over the threshold but under one prayer's worth: keeps banking
 
 
 def test_totals_rates_per_thousand_npc_ticks():
@@ -334,13 +336,13 @@ def test_rows_count_collapses_by_cause():
     assert "hunger_k" not in pr_gym.totals([{k: v for k, v in row.items() if k not in pr_gym.CAUSE_COUNTS}])
 
 
-def test_script_eats_a_small_claim():
-    """A secret holds min(secret_amount, its cell's soil), ~0.3 in a run-down world: the script eats from half a bite."""
+def test_script_eats_from_half_a_secret():
+    """The eat bar is half a secret's food (openitems: it isn't claim-specific; a half-bite bar was tried and reverted)."""
     sim = quiet(n_shrines=1)
     A = {a: i for i, a in enumerate(sim.actions)}
     npc, L = sim.npcs[0], sim.sense_layout()
     obs = np.zeros(sim.n_inputs)
-    obs[L["food_here"].start] = 0.3 / sim.cfg.food_capacity      # a 0.3 claim on this cell, nobody full
+    obs[L["food_here"].start] = 0.6 / sim.cfg.food_capacity      # half a secret or more on this cell, nobody full
     assert pr_gym.PrayerScript(worship=True).decide(sim, npc, obs) == A["eat_most"]
-    obs[L["food_here"].start] = 0.05 / sim.cfg.food_capacity     # under half a bite: not a meal
+    obs[L["food_here"].start] = 0.3 / sim.cfg.food_capacity      # under half a secret: the script doesn't eat it
     assert pr_gym.PrayerScript(worship=True).decide(sim, npc, obs) != A["eat_most"]
