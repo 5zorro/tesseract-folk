@@ -41,8 +41,8 @@ plans are deleted; their lasting results are in ARCHITECTURE and RELATIONSHIPS.
   "Order:" line above the relay's Items table). Legs now follow the carry-on rules R1-R7 (card RL-a, 5zorro
   2026-12-09: build what 5zorro endorsed, off by default, instead of carding it; no item ends
   at a step 0; 2D and 4D). Planned but unbuilt nets and gyms: ARCHITECTURE "Planned subnets".
-- **5zorro's discussion file** `docs/ETHICS.md` (2026-12-09) is theirs to write; the headings
-  are only a scaffold.
+- **5zorro's essay** `docs/ETHICS.md` is private (gitignored, 2026-12-11) and theirs alone:
+  5zorro posted it elsewhere; don't edit it or link to it from public files.
 - **Waiting on 5zorro:** the open Shelf cards.
 - **Status words**, the same in every plan and the relay: not started; queued (the relay
   writes `todo`: a leg takes the first one); in progress; waiting on 5zorro (card X); done
