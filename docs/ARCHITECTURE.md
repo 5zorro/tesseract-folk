@@ -63,11 +63,12 @@ Rules that hold across every layer (mass conservation, N dimensions, no ML frame
 | Food scent (a signal) and the nose's noise floor | yes | scent on; floor 0 | `food_scent`, `scent_*`, `scent_min_food`, `scent_floor` | `sim/world.py`, both engines | `test_scent.py` | plan-m1 slice 6; plan-memory-reaction MR2b |
 | Walls ("border", "rooms") with a doorway width | yes, both engines | off | `walls`, `wall_door_width` | `sim/world.py` (`wall_mask`) | `test_walls.py`, `test_t1_walls.py` | plan-sidescroller rung 1 |
 | Shortest path around walls (for scripted walks) | yes | on, but only acts with walls | `walk_around_walls` | `sim/world.py` (`path_steps`, `MAX_PATH_MAPS`) | `test_walk.py` | plan-sidescroller rung 1 "The walk goes around walls" |
-| Sight, line of sight, climbable cells (side-scroller rungs 2-7) | **no** | | | | | plan-sidescroller rungs 2-7; Shelf SC1-a (decided, not built) |
+| Wall sight: axis rays, one per axis direction, each the nearness of the first wall within range (no facing; last in the sense vector) | yes, both engines | off | `wall_sight` (range in cells; 0 off) | `sim/sight.py` (`inputs`, `rays`, `sense`) | `test_wall_sight.py`, `test_engines.py` | `docs/plan-wall-sense.md` (relay item WS; the AI-LLM's design from card SC1-a's axis rays, vetoable) |
+| Line of sight for other things, a facing direction (view cones), climbable cells (side-scroller rungs 2-7) | **no** | | | | | plan-sidescroller rungs 2-7; Shelf SC1-a (decided; its axis rays are built for walls only) |
 
 Walls are not wall-aware for the senses: every direction sense still points the
-wrap-around way (Shelf card T1-a, decided 2026-12-05: brains are to learn it). No NPC can
-sense a wall except by `moved` = 0 after a bump.
+wrap-around way (Shelf card T1-a, decided 2026-12-05: brains are to learn it). Without
+`wall_sight` no NPC can sense a wall except by `moved` = 0 after a bump.
 
 ## 2. Body
 

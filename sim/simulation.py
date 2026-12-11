@@ -45,7 +45,7 @@ from .config import Config
 from .deity import Deity
 from .npc import (NPC, build_actions, check_memory_settings, check_queue, checked_action, clear_slot,
                   memory_net_shape, queue_fill, random_memory_net, slot_inputs, write_slot)
-from . import compost, creatures, sandbox
+from . import compost, creatures, sandbox, sight
 from .population import NPCView, Population
 from .stats import Stats
 from .world import World, diffuse_mass, wrapped_delta
@@ -63,7 +63,7 @@ _PHASES = {"eat": 1, "eat_need": 1, "eat_most": 1, "eat_pack": 1, "pick_up": 1,
 STRUCTURAL = ("dims", "size", "n_food_types", "n_nutrients", "hidden_units", "memory_units", "reaction_queue", "memory_slots", "memory_net_hidden", "n_posts", "worker_net",
               "food_scent", "craving_sense", "mate_sense", "two_eat_actions", "actions_off", "extra_stay_actions", "food_patches_per_type", "precision",
               "eat_pack_action", "compost_holes", "sandbox", "sandbox_chime", "sandbox_chime_memory", "sandbox_per_npc", "sandbox_filler", "sandbox_countup", "walls", "wall_door_width",
-              "hunting", "hole_sense")
+              "hunting", "hole_sense", "wall_sight")
 PRECISIONS = {"float64": np.float64, "float32": np.float32}
 # World arrays stacked by a batch (each World keeps a view of its row).
 WORLD_ARRAYS = ("soil", "food", "poop", "stink", "scent", "capacity", "zones", "need_distance", "profiles",
@@ -97,6 +97,7 @@ class Simulation:
         self.world.quiet = work.quiet_mask(self.cfg, self.posts, self.world.wall)
         self.relieved: set[int] = set()     # ids that pooped in an outhouse this tick
         compost.check_settings(self.cfg)
+        sight.check_settings(self.cfg)
         self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
         sandbox.check_settings(self.cfg)
         self.tasks = sandbox.fresh_tasks(self.cfg.n_posts)   # sandbox tasks per post (O5)
@@ -281,7 +282,7 @@ class Simulation:
         queue = c.reaction_queue * self.n_actions
         return (n + 4 + t + t + d * t + 1 + d + 1 + t + 2
                 + 1 + d + d + 1 + 1 + m + 1 + scent + craving + mate + queue + slot_inputs(c)
-                + work.work_inputs(c) + creatures.inputs(c) + compost.inputs(c))
+                + work.work_inputs(c) + creatures.inputs(c) + compost.inputs(c) + sight.inputs(c))
 
     def brain_spec(self) -> tuple:
         """What every brain here must look like: Brain.check's arguments."""
@@ -329,6 +330,8 @@ class Simulation:
             parts += [("creatures", creatures.inputs(c))]
         if c.hole_sense:              # after the creatures (relay item PG), for the same reason
             parts += [("hole_here", compost.inputs(c))]
+        if c.wall_sight:              # after the hole sense (relay item WS), for the same reason
+            parts += [("wall_rays", sight.inputs(c))]
         out, at = {}, 0
         for name, size in parts:
             out[name] = slice(at, at + size)
@@ -1128,6 +1131,9 @@ class Batch:
                                    for s, w in zip(slots.tolist(), wn.tolist())]).reshape(n, -1))
         if self.sims[0].cfg.hole_sense:  # relay item PG: one NPC at a time through compost.sense (exact)
             parts.append(np.array([compost.sense(self.sims[w], NPCView(P, s))
+                                   for s, w in zip(slots.tolist(), wn.tolist())]).reshape(n, -1))
+        if self.sims[0].cfg.wall_sight:  # relay item WS: one NPC at a time through sight.sense (exact)
+            parts.append(np.array([sight.sense(self.sims[w], NPCView(P, s))
                                    for s, w in zip(slots.tolist(), wn.tolist())]).reshape(n, -1))
         obs = np.concatenate(parts, axis=1, dtype=self.float)
         assert obs.shape == (n, self.sims[0].n_inputs), obs.shape

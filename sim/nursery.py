@@ -14,7 +14,7 @@ import json
 import math
 from pathlib import Path
 
-from . import compost, creatures, keyed, sandbox
+from . import compost, creatures, keyed, sandbox, sight
 from .brain import Brain
 from .npc import NPC, random_memory_net, slot_inputs
 from .work import work_inputs
@@ -145,7 +145,8 @@ def seed_brains(sim, pool: list[dict]) -> None:
     extra = sandbox.input_groups(sim.cfg) if sim.cfg.n_posts else ()
     groups = [g for g in (sim.cfg.reaction_queue * sim.n_actions, slot_inputs(sim.cfg),
                           work_inputs(sim.cfg) - sum(extra), *extra, creatures.inputs(sim.cfg),
-                          compost.inputs(sim.cfg)) if g]   # the "hole here" sense: relay item PG
+                          compost.inputs(sim.cfg),       # the "hole here" sense: relay item PG
+                          sight.inputs(sim.cfg)) if g]   # wall sight: relay item WS
     missing = {sum(groups[i:]) for i in range(len(groups))}
     pool = [{**e, "brain": e["brain"].widen(sim.n_inputs)}
             if sim.n_inputs - e["brain"].n_in in missing else e for e in pool]

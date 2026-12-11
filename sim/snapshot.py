@@ -52,6 +52,7 @@ LEGACY = {
     "creature_counts": "",                # 2026-12-08 (plan-hunting HU1); off by default too
     "hunting": False,                     # 2026-12-08 (plan-hunting HU2); off by default too
     "hole_sense": False,                  # 2026-12-09 (relay item PG); off by default too
+    "wall_sight": 0,                      # 2026-12-10 (relay item WS); off by default too
     "dole_satiation": 1.0,                # 2026-11-26: saved before the gate, the old rule
     "topup_crossover": False,             # 2026-11-06
     "hall_of_fame_frozen": False,         # 2026-11-06

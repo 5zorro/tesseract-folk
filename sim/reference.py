@@ -27,7 +27,7 @@ from .clock import SimClock
 from .config import Config
 from . import keyed
 from . import work
-from . import compost, creatures, sandbox
+from . import compost, creatures, sandbox, sight
 from .deity import Deity
 from .npc import (NPC, build_actions, check_memory_settings, check_queue, checked_action, clear_slot,
                   memory_net_shape, queue_fill, random_memory_net, slot_inputs, write_slot)
@@ -70,6 +70,7 @@ class ReferenceSimulation:
         self.posts = work.place_posts(self.cfg, self.world, self.keys) if self.cfg.n_posts else []
         self.world.quiet = work.quiet_mask(self.cfg, self.posts, self.world.wall)
         compost.check_settings(self.cfg)
+        sight.check_settings(self.cfg)
         self.holes: dict[tuple, int] = {}   # open compost holes: cell -> tick it closes
         sandbox.check_settings(self.cfg)
         self.tasks = sandbox.fresh_tasks(self.cfg.n_posts)   # sandbox tasks per post (O5)
@@ -210,7 +211,7 @@ class ReferenceSimulation:
         queue = c.reaction_queue * self.n_actions
         return (n + 4 + t + t + d * t + 1 + d + 1 + t + 2
                 + 1 + d + d + 1 + 1 + m + 1 + scent + craving + mate + queue + slot_inputs(c)
-                + work.work_inputs(c) + creatures.inputs(c) + compost.inputs(c))
+                + work.work_inputs(c) + creatures.inputs(c) + compost.inputs(c) + sight.inputs(c))
 
     def brain_spec(self) -> tuple:
         """What every brain here must look like: Brain.check's arguments."""
@@ -312,6 +313,8 @@ class ReferenceSimulation:
             parts.append(creatures.sense(self, npc))        # HU2: creature scent and relative level
         if cfg.hole_sense:
             parts.append(compost.sense(self, npc))          # relay item PG: an open hole on my cell
+        if cfg.wall_sight:
+            parts.append(sight.sense(self, npc))            # relay item WS: the walls along each axis
         obs = np.concatenate(parts, dtype=float)
         assert obs.size == self.n_inputs, (obs.size, self.n_inputs)
         return obs
