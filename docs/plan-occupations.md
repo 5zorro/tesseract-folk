@@ -104,7 +104,7 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
   (11.7). These two are TL3c's start pools. Gym runs from here use 16 scenarios. The count-up and the filler are
   still untrained (stages 3-4 not rerun at 16).
 
-### Owners loiter, everyone else is pushed out (queued: relay item LW; card LW-a decided 2026-12-09)
+### Owners loiter, everyone else is pushed out (done: relay item LW, 2026-12-11; card LW-a decided 2026-12-09)
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;
 everyone else feels pain there, so the loiter band has pressure to sit outside the area.
 Today every worker has the same role; `post_pain` already is the "everyone else" half.
@@ -140,7 +140,30 @@ Today every worker has the same role; `post_pain` already is the "everyone else"
     in ~10 holders per post, selection on owners' behaviour is weak anyway, so a sense is the next step only
     if LW9 shows owners and the rest needing different habits); owners still feel the far pain.
   - Checks: tests in both engines (owners spared, others hurt, the order of `sim.npcs` doesn't matter, dims=4),
-    `tests/test_engines.py` on a world with both switches on, fingerprints unchanged.
+    `tests/test_engines.py` on a world with both switches on, fingerprints unchanged. Built (bc9d5d6).
+  - **Step 0, before training (measured; 2D):** the kept pool `snapshots/lw-c6-best-2d` in LW6's world with
+    `post_owners = 1`, `post_pain_others = true` (20 entries x 4 seeds x 1,800 ticks, `runs/relay-LW/measure.py
+    --set`, local; predictions LO-1 to LO-4 in the private log). Off-shift shares hardly move overall (area 0.175,
+    band 0.269, far 0.556). Owners (one per post, ~7% of founders' off-shift ticks) sit in the area 0.242 of their
+    off-shift time against the others' 0.170; with the same founders labelled as would-be owners in the old world
+    (nobody spared), 0.184 against 0.175, so the gap is the exemption's, on unchanged brains (reading, model: the
+    brains already react to the area pain). Founders in another post's area: 0.014 of their ticks (0.019 without
+    the rule); children in any area 0.021 (0.035). Price check (carry-on rule R2) across the 20 entries: area time
+    goes with the race's fed score (Spearman +0.40), so selection on fed favours sitting in the area, against the pain.
+- **LW9, race rounds with the rule on (relay leg-20261211-140407; 2D).** 4 race-loop rounds from
+  `snapshots/lw-c6-best-2d`, LW6's settings plus `post_owners = 1`, `post_pain_others = true`, hunger x0.6 and
+  mutations 30 each round (~90 min; kept pool `snapshots/lw9-best-2d`; command in `runs/relay-LW/commands.txt`).
+  Measured in the same world as step 0: non-owners' off-shift area 0.170 -> 0.157 and band 0.269 -> 0.283, both
+  within the noise between two pools (per-entry z -1.5 and 1.2), far 0.56 unchanged; pain collapses 47.5 -> 37.8 a
+  world, far collapses 162 -> 180. Owners still sit in the area more (0.204 vs 0.157). No clear push-out in 4
+  rounds; no no-rule control loop was run, so plain drift at hunger x0.6 isn't separated.
+- **LW9's 4D and 3D checks (carry-on rule R6; same leg).** Worlds built by one-round race loops with the rule on
+  (`snapshots/lw9-4d`, `lw9-3d`), start pools measured with the rule on and with it off, founders labelled as would-be
+  owners. Neither start pool uses the area (4D `o2-loopZ-best-4d` 0.006 of off-shift time, 3D forager nursery
+  `ws2-3d-w0-r3-s100` 0.011, against 2D's 0.175), so the stick is the relative gap: 4D owners +21% (0.0070 vs 0.0058,
+  16 seeds, z 1.3), 3D +7% (too few ticks to read). 2D's own start pool, as low in the area (0.043), shows +30%, so
+  low exposure doesn't hide the effect in 2D. A loiter-trained 4D pool (LW1-LW6 in 4D, hours) would read 4D properly;
+  not run.
 
 ### The manager net (waiting on 5zorro, card O3c-m)
 Frozen subnets from their own halls, with a manager choosing among them. A subnet needs its
@@ -229,7 +252,7 @@ skill-gym exception, above).
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
 | O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3a (the task gym) built, TL3b (its runs and race checks) done 2026-12-10, its 16-scenario checks done the same day (results above: TL3c starts from `tl-gym-2d-s2x16b` and `tl-gym-4d-s2x16`); TL3c waiting on 5zorro (card TL-c: its runs take item TL past the relay's 4 hours) |
-| O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; relay item LW: LW7 (the far time) done 2026-12-11, LW8 (the owners-loiter rule) and LW9 (rounds) not started |
+| O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; relay item LW: LW7 (the far time) done 2026-12-11, LW8 (the owners-loiter rule) built 2026-12-11 (bc9d5d6), LW9 (rounds, 2D; 4D and 3D step-0 checks) done 2026-12-11 |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
 | The potty gym and its "hole here" sense | done for the forager (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 done 2026-12-10 (race-loop rounds from `snapshots/pg-clean-{2d,4d}`, pools `snapshots/pg-clean-loop-{2d,4d}`; burying kept but slipping, RELATIONSHIPS). Each later net goes through the gym when it is built |
 | Compost holes | done 2026-11-28 |
