@@ -132,6 +132,19 @@ open any section a line here names.
 | A hunter nursery selects through its hall of fame where the hunters are fed: scored in fresh worlds (held-out seeds), the halls of 20,000-tick nurseries beat their start group by an amount that rises with the start group's fed to mate in those worlds, one curve across 2D and 4D (2D 12 creatures, fed 0.18: no gain; 4D 65, 0.58: collapses -35%; 2D 32, 0.62: -28%; 2D 64, 0.86: -64%; 4D 174, 0.90: -86%, few collapses). At 12 creatures the hall turns over fastest (more collapses, more top-ups) and drifts without gaining: ranking one short life each picks luck, as the gyms' few scenarios did (not measured directly). The nursery's own population understates the gain (2D 32: -15% in-world, -28% fresh). Mating comes back once one line starts: at 64 creatures one 2D nursery of three began to breed, and a second round from its hall chooses mate 10x as often as the gym group (0.10 of ready ticks) and breeds 0.33 per 1,000 NPC-ticks, as much as the forager pools in their own world (0.10-0.23); meeting a ready partner is rare for every pool (4-8% of ready ticks). 4D nurseries don't breed (as 3D and 4D forager nurseries don't) | finding (2D and 4D; 3D not checked: its gym group already matched 2D's in the 3D check, row above) | plan-hunting HU4d; `scripts/hu4_nursery.py`, `scripts/hu4_mate_probe.py`; `runs/relay-HU4/nursery-*`, `ladder-2d-nursery.json`, `ladder-2d-n12.json`, `ladder-4d-nursery.json`, `mate-probe-2d.json` (local) |
 | The creature senses cost +51% a tick at 60 NPCs (one NPC at a time in the array engine) | measured | plan-hunting HU2 |
 
+## Prayer
+
+Measured by the prayer gym (`scripts/pr_gym.py`, item PR; numbers per 1,000 NPC-ticks in its 240-tick clonal worlds
+with secrets near everyone; "guided" = a secret claimed by an NPC that learned it from a prayer).
+
+| Relationship | Label | Evidence |
+|---|---|---|
+| The posts-world halls (Z3 2D, Z5 4D) almost never pray (0.3-0.6 answered prayers with piety held full) and barely move (2D 57-84 moves per 1,000 NPC-ticks, from hunger x0.6 to x2.0): the posts world's fallback walk travelled for them. The M2 forager halls walk (2D 450, 4D 513) and pray (8-10 answered) but don't follow the secret (lean, a knower's moves toward its secret over toward plus away, 0.39-0.42: the random-walk null) | finding | plan-prayer-gym step 1; `predictions.md` item PR (PR1-1 to PR1-14) |
+| Selecting on guided claims finds praying within ~4 generations (answered 1 -> 12; a cooldown allows 33) but not following where the hall doesn't walk: the posts halls stay at 1.0 (2D) and 0.17 (4D) guided in 20 generations, with move rows mutating or a graded approach score too | finding (2D and 4D) | plan-prayer-gym step 1 (PR1-5 to PR1-11) |
+| In a walking hall, 2D selection finds following slowly: held-out guided 1.04 -> 3.14 in 60 generations (lean 0.35 -> 0.52), against the hand-built script's 4.9 on the same hall; 4D stays at 0.10-0.17 in 20 generations, with or without move rows. 3D not checked | finding | plan-prayer-gym step 1 (PR1-15 to PR1-18) |
+| A walked prayer pays against hunger: the script's prayer part on the Z3 hall cuts collapses 39% at hunger x1.5 (4.44 -> 2.71) and 35% at x2.0 (7.74 -> 5.07). 2D only: the 4D check waits for step 3's nursery, where the price is measured | finding (2D only) | plan-prayer-gym step 1 (PR1-13) |
+| Every prayer restarts the cooldown, so prayer spam blocks answers: the script on the 2D forager hall (64 ignored prayers per 1,000) claims 4.9, on the 4D hall (9 ignored) 20.9 | measured | gotchas "Every prayer restarts the prayer cooldown" |
+
 ## Engines, speed and the port
 
 | Relationship | Label | Evidence |

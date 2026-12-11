@@ -1,0 +1,427 @@
+"""Relay item PR, the prayer gym (5zorro 2026-12-09; docs/plan-prayer-gym.md): select warm foragers on
+praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's exception).
+
+**The AI-LLM's design, vetoable** (the plan's three steps are the AI-LLM's proposal; these details too):
+
+- **World:** (`--world posts`, the default) the hall's own world (`z_calibrate.world` at hunger --scale, as `pg_gym.py` builds it, without
+  compost holes) in clonal worlds (`o2_race.clonal_world`: --founders NPCs all running one brain). Gym-only
+  settings: secrets near everyone. `--world forager` (added by slow thinking on step 1, `predictions.md` PR1: the
+  Z halls barely move, 57-84 moves per 1,000 NPC-ticks, because the posts world's fallback walk travelled for them)
+  uses the M2 forager world and halls instead (`FORAGER_POOLS`, item WS's starts). Gym-only
+  settings in both: secrets near everyone (`secret_interval` 1, `max_secrets` --secrets, so a prayer is rarely
+  "silent" and the nearest secret is a few cells away); --ticks stays under `adult_age` (300), so nobody
+  works. Smiting stays off (the default; 5zorro's).
+- **Step 1, "pray, then claim":** every live founder's piety is held at --hold (1.0) before each tick, so
+  every prayer after the cooldown (`prayer_cooldown`, 30 ticks) is answered. A gym scaffold in this script,
+  not a world rule. **Step 2, "worship first":** no hold; piety starts at 0 and only worship at a shrine
+  raises it (`worship_piety_gain` 0.05 a worship, threshold 0.5: 10 worships before a prayer can be
+  answered); more shrines with `--set n_shrines=N`.
+- **Events:** a *guided claim* is a secret that leaves the world (not gone stale) while an NPC that knows it
+  (`known_secret`, learned only from an answered prayer or a `share`) stands on its cell. Every other claim
+  is a stumble. Also counted: answered, ignored and silent prayers, worships, NPC-ticks spent knowing a
+  secret, and the *eaten share*: of the food a guided claim reveals, how much has left that cell (eaten, by
+  anyone) --eat-window ticks later. A cell's food also grows, so this undercounts a little.
+- **Score:** guided claims per 1,000 NPC-ticks, per brain, summed over the shared scenarios (every brain
+  meets the same seeds). Spamming `pray` costs nothing but the tick (smiting off); the ignored prayers per
+  1,000 NPC-ticks are reported beside the score, to see whether that escape route opens (as dig spam did in
+  the potty gym, gotchas.md). `--score approach` ranks instead on the knowers' moves toward their secret minus
+  moves away (wrapped steps), per 1,000 NPC-ticks: a graded score, added by slow thinking on step 1's misses
+  (`predictions.md`, PR1); `lean` is toward / (toward + away), 0.5 for a walk that ignores the secret.
+- **What changes:** only the prayer weights: the `pray` and `worship` outputs' rows and biases, and the
+  piety, smite, secret and shrine input columns (weights into the hidden layer, so a hidden unit can carry
+  the secret's direction to the hall's own move outputs). `--parts moves` adds the move outputs' rows.
+  Every other weight stays the hall's, so foraging is kept as bred.
+- **Selection:** truncation on the same --scenarios training seeds every generation, as `pg_gym.py`; the
+  kept group is also measured on held-out seeds, and the pass mark (--pass-mark guided claims per 1,000
+  NPC-ticks, the kept group's held-out median) reads those.
+- **Calibration** (`--calibrate`, the plan's floor and best case): every hall entry on the held-out seeds
+  as it is (the floor), then the same entry with `PrayerScript` deciding the prayer part (the best case:
+  walk to a known secret, else pray when allowed, else in step 2 walk to a shrine and worship when piety is
+  low, else the brain decides). Also the price check (relay rule R2): the Spearman link, across hall
+  entries, between the guided claim rate and founders' collapses per 1,000 NPC-ticks.
+
+    python scripts/pr_gym.py --smoke
+    python scripts/pr_gym.py --calibrate --dims 2 --out runs/relay-PR/cal-2d.json
+    python scripts/pr_gym.py --dims 2 --out runs/relay-PR/gym-2d.json --save snapshots/pr-step1-2d
+    python scripts/pr_gym.py --report-only --out runs/relay-PR/gym-2d.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from sim import keyed  # noqa: E402
+from sim.config import Config  # noqa: E402
+from sim.nursery import load_brain_pool  # noqa: E402
+from sim.simulation import Batch, Simulation  # noqa: E402
+from sim.world import wrapped_delta  # noqa: E402
+from m3_ladder import ROOT  # noqa: E402
+from o2_race import clonal_world, fit  # noqa: E402
+from o2_race_loop import scenario_seeds  # noqa: E402
+from pg_gym import POOLS, HOLDOUT_FROM, refuse_existing, save_pool, vary_weights  # noqa: E402
+
+GYM_SEED = 9_300        # keyed draws of the gym's mutations: Keys(GYM_SEED).stream(generation, child, SCRIPT)
+SCORES = {"guided": "guided_k", "approach": "approach_k"}   # --score: the totals key selection ranks on
+COUNTS = ("prayers_answered", "prayers_ignored", "prayers_silent", "worships", "secrets_claimed", "collapses")
+PRAYER_SENSES = ("piety", "smite", "secret", "shrine")
+
+
+# --world forager: the M2 forager halls item WS started from (runs/relay-WS/commands.txt), which walk to their food
+FORAGER_POOLS = {2: "snapshots/hdist/d2-s32-r4-h16-metabolism_rate0.01-nutrient_decay0.003-n100",
+                 4: "snapshots/arena-fixed/persist-n100-r35"}
+
+
+def gym_rules(dims: int, scale: float, secrets: int, extra: dict, world: str = "posts") -> dict:
+    """posts: the Z halls' world at hunger `scale`; forager: the M2 forager world (no posts, wild food; `scale`
+    unused), where the brain's own moves do the travelling (the posts world's fallback walk does it there)."""
+    if world == "forager":
+        from ws2_walls import forager_world
+        base = forager_world(dims, "", 0, {})          # no walls
+    else:
+        import o5b_calibrate
+        import z_calibrate
+        d = o5b_calibrate.parser().parse_args([])   # the measured world's defaults, as the viewer builds it
+        d.wage = d.base_wage
+        base = z_calibrate.world(dims, d, scale)
+    return {**base, "secret_interval": 1, "max_secrets": secrets, **extra}
+
+
+def prayer_parts(sim, moves: bool) -> tuple[list[int], list[int]]:
+    """(output rows, input columns) of the prayer weights of a brain fitted to `sim`."""
+    rows = [sim.actions.index("pray"), sim.actions.index("worship")]
+    if moves:
+        rows += [i for i, a in enumerate(sim.actions) if a.startswith("move")]
+    lay = sim.sense_layout()
+    cols = [c for name in PRAYER_SENSES for c in range(lay[name].start, lay[name].stop)]
+    return rows, cols
+
+
+class PrayerScript:
+    """The best case's prayer part (the plan's hand-built script): go to a known secret; else eat what a
+    claim revealed (half a secret's food or more here, not full); else pray when piety allows, the cooldown
+    is over and no prayer is queued; else, with `worship` on, go to the nearest shrine and worship on
+    it while piety is under the threshold; else None (the brain decides: foraging stays the hall's)."""
+
+    def __init__(self, worship: bool):
+        self.worship = worship
+
+    def decide(self, sim, npc, obs):
+        cfg = sim.cfg
+        A = {name: i for i, name in enumerate(sim.actions)}
+        L = sim.sense_layout()
+        secret = obs[L["secret"]]
+        if secret[0] > 0.5:
+            return step_toward(secret[1:], A)
+        here = obs[L["food_here"]] * cfg.food_capacity
+        if here.sum() >= 0.5 * cfg.secret_amount and obs[L["satiation"]].max() < 0.9:
+            return A["eat_most"]                       # eat what a claim revealed
+        piety = float(obs[L["piety"]][0])
+        queued = A["pray"] in np.asarray(npc.queue).tolist()   # the action queue delays a choice a few ticks
+        if piety >= cfg.piety_threshold and sim.tick - npc.last_prayer >= cfg.prayer_cooldown and not queued:
+            return A["pray"]
+        if self.worship and piety < cfg.piety_threshold:
+            shrine = obs[L["shrine"]]
+            return A["worship"] if shrine[-1] > 0.5 else step_toward(shrine[:-1], A)
+        return None
+
+
+def step_toward(delta, A: dict):
+    """The move along the axis with the largest offset (None when already there)."""
+    if not np.any(np.abs(delta) > 1e-9):
+        return None
+    axis = int(np.argmax(np.abs(delta)))
+    return A[f"move{'+' if delta[axis] > 0 else '-'}{axis}"]
+
+
+class _Everyone(dict):
+    """sim.overrides for every NPC id, top-ups included (gotchas: overrides are keyed by id)."""
+
+    def __init__(self, controller):
+        super().__init__({-1: controller})
+        self.controller = controller
+
+    def get(self, key, default=None):
+        return self.controller
+
+
+class Watch:
+    """Per world: guided claims, NPC-ticks, knower-ticks and the eaten share (see the docstring)."""
+
+    def __init__(self, sim, eat_window: int):
+        self.sim, self.eat_window = sim, eat_window
+        self.npc_ticks = self.knower_ticks = self.guided = 0
+        self.revealed = self.eaten = 0.0
+        self.toward = self.away = self.moves = 0
+        self.prev = (np.zeros(0, dtype=np.int64), np.zeros((0, 0)))   # live slots and their cells before the tick
+        self.pending: list = []              # (due tick, food index, level just after the claim, amount)
+        self.before: dict = {}
+        self.knowers: dict = {}              # slot -> (its cell, its secret's cell) before the tick
+
+    def pre(self, hold: float | None) -> None:
+        s = self.sim
+        if hold is not None:
+            live = s.pop.live(s.index)
+            s.pop.piety[live] = hold
+        self.before = {sid: (sec.pos, sec.food_type, sec.amount) for sid, sec in s.deity.secrets.items()}
+        P = s.pop
+        live = P.live(s.index)
+        self.prev = (live.copy(), P.pos[live].copy())
+        self.knowers = {k: (tuple(int(v) for v in P.pos[k]), self.before[int(P.known_secret[k])][0])
+                        for k in live[P.known_secret[live] >= 0].tolist() if int(P.known_secret[k]) in self.before}
+
+    def post(self) -> None:
+        s = self.sim
+        P = s.pop
+        live = P.live(s.index)
+        self.npc_ticks += int(live.size)
+        known = P.known_secret[live]
+        self.knower_ticks += int((known >= 0).sum())
+        size = s.cfg.size
+        slots, cells = self.prev
+        self.moves += int(((P.pos[slots] != cells).any(axis=1) & P.alive[slots]).sum())
+        for k, (cell, target) in self.knowers.items():   # approach: a knower's moves toward its secret
+            now = tuple(int(v) for v in P.pos[k])
+            if now != cell and P.alive[k]:
+                d0 = np.abs(wrapped_delta(cell, target, size)).sum()
+                d1 = np.abs(wrapped_delta(now, target, size)).sum()
+                self.toward += int(d1 < d0)
+                self.away += int(d1 > d0)
+        for sid, (pos, ftype, amount) in self.before.items():
+            if sid in s.deity.secrets:
+                continue
+            here = live[(known == sid)]
+            if any(tuple(int(v) for v in P.pos[k]) == pos for k in here.tolist()):
+                self.guided += 1
+                idx = (ftype,) + pos
+                self.pending.append((s.tick + self.eat_window, idx, float(s.world.food[idx]), amount))
+        keep = []
+        for due, idx, level, amount in self.pending:
+            if s.tick >= due:
+                self.revealed += amount
+                self.eaten += min(max(level - float(s.world.food[idx]), 0.0), amount)
+            else:
+                keep.append((due, idx, level, amount))
+        self.pending = keep
+
+    def row(self) -> dict:
+        w = self.sim.stats.window
+        return {"npc_ticks": self.npc_ticks, "knower_ticks": self.knower_ticks, "guided": self.guided,
+                "toward": self.toward, "away": self.away, "moves": self.moves,
+                "revealed": self.revealed, "eaten": self.eaten, **{c: int(w.get(c, 0)) for c in COUNTS}}
+
+
+def measure(task: tuple) -> list[dict]:
+    """One brain on the scenarios, one batch: its counts per world. `script`: None, or True/False for
+    PrayerScript with worship off/on (the best case)."""
+    key, brain, rules, seeds, ticks, founders, hold, eat_window, script = task
+    sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
+    if script is not None:
+        for s in sims:
+            s.overrides = _Everyone(PrayerScript(worship=script))
+    watches = [Watch(s, eat_window) for s in sims]
+    batch = Batch(sims)
+    for _ in range(ticks):
+        for w in watches:
+            w.pre(hold)
+        batch.step()
+        for w in watches:
+            w.post()
+    return [{"key": key, "seed": seed, **w.row()} for seed, w in zip(seeds, watches)]
+
+
+def totals(rows: list[dict]) -> dict:
+    keys = ("npc_ticks", "knower_ticks", "guided", "revealed", "eaten", "toward", "away") + COUNTS
+    rows = [{"moves": 0, **r} for r in rows]              # runs from before the moves count
+    keys += ("moves",)
+    t = {c: sum(r[c] for r in rows) for c in keys}
+    k = 1000.0 / t["npc_ticks"] if t["npc_ticks"] else float("nan")
+    t.update(guided_k=t["guided"] * k, stumbled_k=(t["secrets_claimed"] - t["guided"]) * k,
+             answered_k=t["prayers_answered"] * k, ignored_k=t["prayers_ignored"] * k,
+             worships_k=t["worships"] * k, collapses_k=t["collapses"] * k,
+             approach_k=(t["toward"] - t["away"]) * k, moves_k=t["moves"] * k,
+             lean=t["toward"] / (t["toward"] + t["away"]) if t["toward"] + t["away"] else float("nan"),
+             knowing=t["knower_ticks"] / t["npc_ticks"] if t["npc_ticks"] else float("nan"),
+             eaten_share=t["eaten"] / t["revealed"] if t["revealed"] else float("nan"))
+    return t
+
+
+def spearman(x, y) -> float:
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if x.size < 3 or np.ptp(x) == 0 or np.ptp(y) == 0:
+        return float("nan")
+    rx, ry = np.argsort(np.argsort(x)), np.argsort(np.argsort(y))
+    return float(np.corrcoef(rx, ry)[0, 1])
+
+
+def setup(a):
+    rules = gym_rules(a.dims, a.scale, a.secrets, a.extra, a.world)
+    probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
+    hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
+    hold = a.hold if a.step == 1 else None
+    return rules, probe, hall, hold
+
+
+def calibrate(a) -> dict:
+    rules, _, hall, hold = setup(a)
+    held = scenario_seeds(HOLDOUT_FROM, a.scenarios)
+    base = (rules, held, a.ticks, a.founders, hold, a.eat_window)
+    with ProcessPoolExecutor(max_workers=a.jobs) as ex:
+        floor = list(ex.map(measure, [(i, b, *base, None) for i, b in enumerate(hall)]))
+        best = list(ex.map(measure, [(i, b, *base, a.step == 2) for i, b in enumerate(hall)]))
+    f = [totals(r) for r in floor]
+    b = [totals(r) for r in best]
+    return {"settings": settings(a), "floor": f, "best": b,
+            "price_spearman": spearman([t["guided_k"] for t in f], [t["collapses_k"] for t in f])}
+
+
+def run(a) -> dict:
+    rules, probe, hall, hold = setup(a)
+    parts = prayer_parts(probe, a.parts == "moves")
+    train = scenario_seeds(0, a.scenarios)
+    held = scenario_seeds(HOLDOUT_FROM, a.scenarios)
+    mut = (a.rate, a.mut_scale)
+    pop = list(hall)
+    for c in range(a.size - len(pop)):                       # generation 0: the hall, then mutated copies
+        pop.append(vary_weights(hall[c % len(hall)], *parts, keyed.Keys(GYM_SEED).stream(0, c, keyed.SCRIPT), *mut))
+    gens, final = [], []
+    base = (rules, train, a.ticks, a.founders, hold, a.eat_window, None)
+    hbase = (rules, held, a.ticks, a.founders, hold, a.eat_window, None)
+    with ProcessPoolExecutor(max_workers=a.jobs) as ex:
+        for g in range(a.generations):
+            by = list(ex.map(measure, [(i, b, *base) for i, b in enumerate(pop)]))
+            alls = [totals(r) for r in by]
+            kept = sorted(range(len(pop)), key=lambda i: -alls[i][SCORES[a.score]])[: a.keep]
+            final = [pop[i] for i in kept]
+            held_t = [totals(r) for r in ex.map(measure, [(i, pop[i], *hbase) for i in kept])]
+            gen = {"generation": g, "all": alls, "kept": kept, "held": held_t,
+                   "held_median_guided_k": float(np.median([t["guided_k"] for t in held_t])),
+                   "held_median_ignored_k": float(np.median([t["ignored_k"] for t in held_t])),
+                   "held_median_collapses_k": float(np.median([t["collapses_k"] for t in held_t]))}
+            gens.append(gen)
+            line(gen)
+            if gen["held_median_guided_k"] >= a.pass_mark:
+                break
+            parents = final
+            pop = parents + [vary_weights(parents[c % len(parents)], *parts,
+                                          keyed.Keys(GYM_SEED).stream(g + 1, c, keyed.SCRIPT), *mut)
+                             for c in range(a.size - len(parents))]
+    if a.save and final:
+        save_pool(final, rules, ROOT / a.save)
+    return {"settings": settings(a), "parts": [list(p) for p in parts], "generations": gens}
+
+
+def settings(a) -> dict:
+    return {k: v for k, v in vars(a).items() if k not in ("jobs", "report_only")}
+
+
+def med(ts: list[dict], key: str) -> float:
+    vals = [t[key] for t in ts if np.isfinite(t[key])]
+    return float(np.median(vals)) if vals else float("nan")
+
+
+def line(gen: dict) -> None:
+    alls, held = gen["all"], gen["held"]
+    kept = [alls[i] for i in gen["kept"]]
+    print(f"gen {gen['generation']:>3}: all guided/1k mean {np.mean([t['guided_k'] for t in alls]):.2f} "
+          f"best {max(t['guided_k'] for t in alls):.2f}; kept median guided/1k {med(kept, 'guided_k'):.2f} "
+          f"answered/1k {med(kept, 'answered_k'):.1f} ignored/1k {med(kept, 'ignored_k'):.0f} "
+          f"knowing {med(kept, 'knowing'):.3f} lean {med(kept, 'lean'):.3f} approach/1k {med(kept, 'approach_k'):.1f} eaten {med(kept, 'eaten_share'):.2f}; held-out median guided/1k "
+          f"{gen['held_median_guided_k']:.2f} ignored/1k {gen['held_median_ignored_k']:.0f} "
+          f"collapses/1k {gen['held_median_collapses_k']:.2f}", flush=True)
+
+
+def summary(label: str, ts: list[dict]) -> None:
+    keys = ("guided_k", "stumbled_k", "answered_k", "ignored_k", "worships_k", "knowing", "lean", "approach_k", "moves_k",
+            "eaten_share", "collapses_k")
+    print(f"{label:<6} median of {len(ts)} entries: " + " ".join(f"{k} {med(ts, k):.3g}" for k in keys)
+          + f"; guided/1k range {min(t['guided_k'] for t in ts):.2f}-{max(t['guided_k'] for t in ts):.2f}")
+
+
+def report(saved: dict) -> None:
+    s = saved["settings"]
+    print(f"PR prayer gym step {s['step']}, {s.get('world', 'posts')} world, {s['dims']}D, start {s.get('start') or s['pool']}, "
+          f"{s['scenarios']} scenarios x {s['ticks']} ticks x {s['founders']} founders, hunger x{s['scale']}, "
+          f"max_secrets {s['secrets']}" + (f", piety held at {s['hold']}" if s["step"] == 1 else ""))
+    print("per 1,000 NPC-ticks: guided = secrets claimed by an NPC that knew them; knowing = share of NPC-ticks "
+          f"knowing a secret; eaten = share of a guided claim's food gone {s['eat_window']} ticks later")
+    if "floor" in saved:
+        summary("floor", saved["floor"])
+        summary("best", saved["best"])
+        print(f"price check: Spearman(guided/1k, collapses/1k) across hall entries {saved['price_spearman']:.2f}")
+        return
+    print(f"{s['size']} brains a generation, keep {s['keep']}, parts {s['parts']}, score {s.get('score', 'guided')}, "
+          f"pass mark {s['pass_mark']} (held-out median guided)")
+    for gen in saved["generations"]:
+        line(gen)
+
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dims", type=int, default=2)
+    ap.add_argument("--world", default="posts", choices=("posts", "forager"),
+                    help="posts: the Z halls' world (default); forager: the M2 forager world and halls (FORAGER_POOLS)")
+    ap.add_argument("--step", type=int, default=1, choices=(1, 2), help="1: piety held; 2: worship first")
+    ap.add_argument("--pool", default=None, help="default: the zero-food hall for --dims (pg_gym.POOLS)")
+    ap.add_argument("--start", default=None, help="begin from this pool instead of the hall (e.g. a gym group)")
+    ap.add_argument("--entries", type=int, default=0, help="use only the first N hall entries (0: all)")
+    ap.add_argument("--scale", type=float, default=0.6, help="hunger scale (pg_gym's)")
+    ap.add_argument("--secrets", type=int, default=30, help="max_secrets in the gym world")
+    ap.add_argument("--hold", type=float, default=1.0, help="step 1: founders' piety before every tick")
+    ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
+    ap.add_argument("--parts", default="prayer", choices=("prayer", "moves"))
+    ap.add_argument("--score", default="guided", choices=tuple(SCORES),
+                    help="guided claims, or approach: knowers' moves toward their secret minus away (per 1,000 NPC-ticks)")
+    ap.add_argument("--size", type=int, default=40, help="brains a generation")
+    ap.add_argument("--keep", type=int, default=10)
+    ap.add_argument("--generations", type=int, default=20)
+    ap.add_argument("--pass-mark", type=float, default=10.0, dest="pass_mark",
+                    help="held-out median guided claims per 1,000 NPC-ticks that ends the run")
+    ap.add_argument("--rate", type=float, default=0.3, help="chance a prayer weight mutates in a child")
+    ap.add_argument("--mut-scale", type=float, default=0.5, dest="mut_scale")
+    ap.add_argument("--scenarios", type=int, default=4)
+    ap.add_argument("--ticks", type=int, default=240, help="under adult_age (300): nobody works")
+    ap.add_argument("--founders", type=int, default=30)
+    ap.add_argument("--set", default="", help="extra rules, e.g. n_shrines=8")
+    ap.add_argument("--calibrate", action="store_true", help="floor and best case on the held-out seeds")
+    ap.add_argument("--smoke", action="store_true", help="3 entries, 6 brains, 2 generations, 2 scenarios, 60 ticks")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--save", default=None, help="snapshot folder for the last kept group")
+    ap.add_argument("--jobs", type=int, default=None)
+    ap.add_argument("--report-only", action="store_true")
+    return ap
+
+
+def main() -> None:
+    from sim.config import parse_overrides
+    ap = parser()
+    a = ap.parse_args()
+    if a.report_only:
+        if not a.out:
+            ap.error("--report-only needs --out")
+        report(json.loads((ROOT / a.out).read_text()))
+        return
+    if not (a.smoke or a.out):
+        ap.error("--out is needed (except with --smoke)")
+    refuse_existing(ap, a.save)
+    a.pool = a.pool or (FORAGER_POOLS if a.world == "forager" else POOLS)[a.dims]
+    a.extra = parse_overrides(a.set) if a.set else {}
+    if a.smoke:
+        a.entries, a.size, a.keep, a.generations, a.scenarios, a.ticks = 3, 6, 2, 2, 2, 60
+    saved = calibrate(a) if a.calibrate else run(a)
+    if a.out:
+        out = ROOT / a.out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(saved, default=float))
+    report(saved)
+
+
+if __name__ == "__main__":
+    main()

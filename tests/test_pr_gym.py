@@ -1,0 +1,123 @@
+"""The prayer gym (relay item PR; scripts/pr_gym.py): only the prayer weights change, a claim counts as
+guided only for an NPC that knew the secret, and the hand-built script prays, walks and worships. No
+snapshots needed (they're local only)."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import pr_gym  # noqa: E402
+from sim import Config, Simulation  # noqa: E402
+from sim.deity import Secret  # noqa: E402
+from sim.simulation import Batch  # noqa: E402
+
+
+def quiet(**kw) -> Simulation:
+    """One NPC, no new secrets (the interval is never reached after tick 0), no walls."""
+    return Simulation(Config(**{"size": 8, "initial_npcs": 1, "secret_interval": 10**6, **kw}), log_every=10**9)
+
+
+def test_vary_changes_only_the_prayer_weights():
+    sim = quiet()
+    rows, cols = pr_gym.prayer_parts(sim, moves=False)
+    assert rows == [sim.actions.index("pray"), sim.actions.index("worship")]
+    lay = sim.sense_layout()
+    assert cols == list(range(lay["piety"].start, lay["shrine"].stop))      # piety, smite, secret, shrine
+    base = sim.npcs[0].brain
+    new = pr_gym.vary_weights(base, rows, cols, np.random.default_rng(1), rate=1.0, scale=0.5)
+    on2 = np.zeros(base.w2.shape, bool)
+    on2[rows, :] = True
+    assert np.array_equal(new.w2[~on2], base.w2[~on2]) and (new.w2[on2] != base.w2[on2]).all()
+    others = np.delete(np.arange(base.n_in), cols)
+    assert np.array_equal(new.w1[:, others], base.w1[:, others]) and (new.w1[:, cols] != base.w1[:, cols]).all()
+    assert np.array_equal(new.b1, base.b1)
+    moves, _ = pr_gym.prayer_parts(sim, moves=True)
+    assert set(moves) - set(rows) == {i for i, a in enumerate(sim.actions) if a.startswith("move")}
+
+
+def plant(sim, steps: int) -> tuple:
+    """A secret `steps` cells along axis 0 from the NPC; returns its cell."""
+    pos = tuple(sim.npcs[0].pos)
+    for _ in range(steps):
+        pos = sim.world.neighbor(pos, 0, 1)
+    sim.deity.secrets[0] = Secret(0, pos, 0, 0.5, 0, 10**6)
+    sim.deity.next_id = 1
+    return pos
+
+
+def walk(sim, watch, ticks: int = 40) -> None:
+    batch = Batch([sim])
+    for _ in range(ticks):
+        watch.pre(None)
+        batch.step()
+        watch.post()
+        if not sim.deity.secrets:
+            break
+
+
+def test_a_knower_walking_onto_its_secret_is_a_guided_claim():
+    sim = quiet()
+    plant(sim, 3)
+    sim.npcs[0].known_secret = 0
+    sim.overrides = pr_gym._Everyone(pr_gym.PrayerScript(worship=False))
+    w = pr_gym.Watch(sim, eat_window=2)
+    walk(sim, w)
+    assert not sim.deity.secrets and w.guided == 1 and w.knower_ticks >= 1
+    assert w.toward == 3 and w.away == 0 and w.moves == 3   # three steps, each closer
+
+
+class East:
+    """Always steps +1 along axis 0."""
+
+    def decide(self, sim, npc, obs):
+        return sim.actions.index("move+0")
+
+
+def test_a_claim_by_an_npc_that_did_not_know_is_a_stumble():
+    sim = quiet()
+    cell = plant(sim, 0)                       # under the NPC: claimed on its first move back onto it
+    sim.deity.secrets[0] = Secret(0, sim.world.neighbor(cell, 0, 1), 0, 0.5, 0, 10**6)
+    sim.overrides = pr_gym._Everyone(East())
+    w = pr_gym.Watch(sim, eat_window=2)
+    walk(sim, w)
+    assert not sim.deity.secrets and w.guided == 0 and sim.stats.window.get("secrets_claimed", 0) == 1
+    assert w.toward == w.away == 0                       # nobody knew a secret
+
+
+def test_hold_sets_every_live_founders_piety():
+    sim = quiet(initial_npcs=3)
+    Batch([sim])
+    pr_gym.Watch(sim, 2).pre(0.9)
+    assert all(n.piety == 0.9 for n in sim.npcs)
+
+
+def test_script_prays_when_allowed_and_worships_when_low():
+    sim = quiet(n_shrines=1)
+    A = {a: i for i, a in enumerate(sim.actions)}
+    npc = sim.npcs[0]
+    script = pr_gym.PrayerScript(worship=True)
+    obs = np.zeros(sim.n_inputs)
+    L = sim.sense_layout()
+    obs[L["piety"].start] = 1.0
+    sim.tick, npc.last_prayer = 100, 0
+    assert script.decide(sim, npc, obs) == A["pray"]
+    obs[L["piety"].start] = 0.1
+    obs[L["shrine"].stop - 1] = 1.0                    # standing on a shrine
+    assert script.decide(sim, npc, obs) == A["worship"]
+    obs[L["shrine"].stop - 1] = 0.0
+    obs[L["shrine"].start + 1] = -0.5                  # the shrine is the minus way along axis 1
+    assert script.decide(sim, npc, obs) == A["move-1"]
+    assert pr_gym.PrayerScript(worship=False).decide(sim, npc, obs) is None   # step 1: the brain forages
+
+
+def test_totals_rates_per_thousand_npc_ticks():
+    row = {"npc_ticks": 2000, "knower_ticks": 500, "guided": 6, "revealed": 3.0, "eaten": 1.5, "toward": 30, "away": 10,
+           "prayers_answered": 10, "prayers_ignored": 40, "prayers_silent": 0, "worships": 0,
+           "secrets_claimed": 8, "collapses": 1}
+    t = pr_gym.totals([row])
+    assert (t["guided_k"], t["stumbled_k"], t["ignored_k"], t["knowing"], t["eaten_share"]) == (3.0, 1.0, 20.0, 0.25, 0.5)
+    assert (t["approach_k"], t["lean"]) == (10.0, 0.75)
+    assert np.isnan(pr_gym.spearman([1, 1, 1], [1, 2, 3]))
+    assert pr_gym.spearman([1, 2, 3], [3, 2, 1]) == -1.0

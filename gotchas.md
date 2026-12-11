@@ -181,6 +181,14 @@ Traps that already bit us, by area. Add to this when something surprises you.
   count from `creatures.kinds(cfg)`, since a run shorter than `log_every` has no window at all. Status:
   guarded in `scripts/hu2_ladder.py`. Found in: relay item HU2L's first timing run.
 
+- **Every prayer restarts the prayer cooldown, answered or not (found 2026-12-11).** `sim/deity.py: pray` sets
+  `last_prayer` before it checks eligibility, so a brain that prays during the cooldown pushes its next answer back:
+  spam keeps prayers from being answered even with piety full and smiting off. The prayer gym's best case on the 2D
+  forager hall (the script deciding only when it has something to do) got 4.9 guided claims per 1,000 NPC-ticks
+  against 4D's 20.9, because that hall spams (64 ignored prayers per 1,000 vs 9). Count ignored prayers beside any
+  prayer score. Status: by design (the docstring says "including spamming during the cooldown"). Guarded by:
+  `scripts/pr_gym.py` reports ignored prayers. Found in: `predictions.md` item PR, PR1-14.
+
 ## Time and aging
 - **Collapses add `collapse_age_penalty` of age** (300 since 2026-11-02, 600 in
   the nursery). A few collapses can use up most of the 1,500 years before

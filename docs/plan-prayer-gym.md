@@ -26,9 +26,21 @@ of the nearest secret, a food cache pulled from the soil that goes stale; walkin
   low, pray when allowed, walk to the secret).
 - **Dimensions (relay rule R6):** 2D from Z3's hall, then 4D from Z5's.
 - **Then:** 5zorro evaluates whether other nets get it.
+- **Transition points** (marked by leg-20261211-010403, relay item PR): each step's gym run recorded in
+  `docs/RELATIONSHIPS.md` "Prayer" and its Status row below; step 3's nursery done in 2D and 4D (R6) with a 3D check.
+
+## Step 1 as built (the AI-LLM's design, vetoable: `scripts/pr_gym.py`'s docstring is its one home)
+
+The halls' own world in clonal worlds, 240 ticks (nobody works), secrets near everyone (`max_secrets` 30, one a
+tick), piety held at 1.0 before every tick (a gym scaffold, not a rule). The score is *guided claims*: a secret
+claimed by an NPC that learned it from a prayer, per 1,000 NPC-ticks. Only the prayer weights mutate (the `pray`
+and `worship` rows, the piety, smite, secret and shrine columns); `--parts moves` adds the move rows. The floor
+is the hall as it is; the best case is the hall with a hand-built prayer part (`PrayerScript`). The pass mark is
+half the script's held-out median, set before the run (`predictions.md`, item PR).
 
 ## Status
 
 | Step | State |
 |---|---|
-| 1-3 | queued (relay item PR) |
+| 1 | in progress (relay item PR, leg-20261211-010403): built and measured (RELATIONSHIPS "Prayer"); the Z halls don't walk, so step 1 moved to the M2 forager world and halls (`--world forager`, the AI-LLM's change, vetoable). 2D climbs slowly (3.14 of the pass mark 5.0 after 60 generations, `snapshots/pr-step1-f2-2d`); 4D stays near 0.15 (`pr-step1-f-4d`, `pr-step1-fm-4d`). Next: 2D more generations from `pr-step1-f2-2d`; 4D the proxy search, then a fresh subagent's assumption list (`predictions.md` item PR) |
+| 2-3 | queued (relay item PR) |
