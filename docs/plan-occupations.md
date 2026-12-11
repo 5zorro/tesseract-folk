@@ -108,6 +108,18 @@ built: 5zorro's "radius around the sandbox that is still 'on shift'".
 5zorro (2026-12-08): owners and managers may loiter inside their own occupation's area;
 everyone else feels pain there, so the loiter band has pressure to sit outside the area.
 Today every worker has the same role; `post_pain` already is the "everyone else" half.
+- **Steps and transition points (marked by relay leg-20261211-110402):** LW7 the far-time probe (card LW-a's
+  option d) recorded; LW8 the rule built in both engines, off by default, tests and fingerprints passing, committed
+  (an R3 build: the AI-LLM's design, vetoable, written here first); LW9 race rounds from `snapshots/lw-c6-best-2d`
+  with it on, LW's measures, 2D and 4D.
+- **LW7, the far time (relay leg-20261211-110402).** LW6's world (round 5, hunger x0.6), founders off shift, 20
+  entries x 4 seeds x 1,800 ticks (`runs/relay-LW/probe_far.py`, local; predictions LF-1 to LF-3 in the private log).
+  The kept pool's far founders (0.55 of off-shift time) aren't lost or hungry: their lowest nutrient is the best of
+  the three places (far 0.37, band 0.28, area 0.26); they eat the wage pack they carry (eat_need on 59% of far ticks)
+  wherever their move+1 lean (41% of all their moves; the start pool's 89%) has taken them, and pay the far pain in
+  health (far 0.28, band 0.33). Their way back doesn't need a dead direction (at chance, 0.48: the kept pool has none,
+  unlike item WL's torus halls). Reading (model): the carried pack makes being far cheap, and only the far pain pulls
+  them back. 2D only so far (LW's world is 2D; the 4D check goes with LW9).
 
 ### The manager net (waiting on 5zorro, card O3c-m)
 Frozen subnets from their own halls, with a manager choosing among them. A subnet needs its
@@ -196,7 +208,7 @@ skill-gym exception, above).
 | O5a-O5b sandbox area, stations, the wage gap | done 2026-11-29 |
 | O5s steps 1-3 per-NPC tasks, three task kinds, the test before training | done 2026-12-06 |
 | O5s step 4 training rounds | in progress (relay item TL; card O5s-a decided 2026-12-09): TL1, TL2 done 2026-12-10 (results: "O5s step 4" above); TL3a (the task gym) built, TL3b (its runs and race checks) done 2026-12-10, its 16-scenario checks done the same day (results above: TL3c starts from `tl-gym-2d-s2x16b` and `tl-gym-4d-s2x16`); TL3c waiting on 5zorro (card TL-c: its runs take item TL past the relay's 4 hours) |
-| O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; the owners-loiter rule queued (relay item LW) |
+| O5L the loiter world (LW1-LW6) | LW1-LW6 done 2026-12-06; relay item LW: LW7 (the far time) done 2026-12-11, LW8 (the owners-loiter rule) and LW9 (rounds) not started |
 | Item D potty pain and potty rounds (D1-D4) | done 2026-11-29 (D5 skipped: burying not selected for itself) |
 | The potty gym and its "hole here" sense | done for the forager (relay item PG): PG1 done (18e38b6); PG2 and PG3 done 2026-12-09 (stage 3 3f31b4d; results in RELATIONSHIPS); PG4 done 2026-12-10 (race-loop rounds from `snapshots/pg-clean-{2d,4d}`, pools `snapshots/pg-clean-loop-{2d,4d}`; burying kept but slipping, RELATIONSHIPS). Each later net goes through the gym when it is built |
 | Compost holes | done 2026-11-28 |
