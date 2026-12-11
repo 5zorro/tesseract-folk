@@ -365,8 +365,9 @@ def workable(sim, post: int) -> bool:
 
 
 def shift_is_on(tick, start, cfg):
-    """Whether a post whose day starts at `start` is on shift at `tick`: the one formula. Works elementwise on
-    NumPy arrays of starts too (measuring scripts count shift ticks with it)."""
+    """Whether a post whose day starts at `start` is on shift at `tick`. Works elementwise on NumPy arrays of
+    starts too (measuring scripts count shift ticks with it). Older copies of the expression remain in the engines
+    and scripts (openitems, "Task gym, the fresh review")."""
     return (tick - start) % cfg.day_length < cfg.shift_length
 
 

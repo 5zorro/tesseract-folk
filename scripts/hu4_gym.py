@@ -26,7 +26,8 @@ AI-LLM's):
   --gens generations, after --patience without a new best held-out median score (counted once that median is above
   0), or when it passes: the kept group's held-out median score reaches --pass x the upkeep, the food per 1,000
   NPC-ticks that replaces hunger at the best rate the world feeds (`task_gym.food_per_tick`), i.e. its hunters feed
-  themselves on prey alone. (A kill count was the first pass mark; random brains already make ~20 kills per 1,000
+  themselves on prey alone. The upkeep is hunger only: strikes cost `attack_effort` more, so a group that passes
+  while spamming strikes may still lose weight (the refused strikes are printed beside it). (A kill count was the first pass mark; random brains already make ~20 kills per 1,000
   NPC-ticks on step 1's prey, smoke run, so it said nothing.) The best generation's kept group starts the next step
   and is the saved pool.
 - **Score** (per brain, over its training worlds): food eaten per 1,000 NPC-ticks. No food grows and none starts on
@@ -59,7 +60,7 @@ from sim.config import Config  # noqa: E402
 from sim.nursery import load_brain_pool  # noqa: E402
 from sim.simulation import Batch, Simulation  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
-from o2_check import rules as play_rules  # noqa: E402
+from o2_check import rules as o2_rules  # noqa: E402
 from o2_race import clonal_world, fit  # noqa: E402
 from o2_race_loop import scenario_seeds  # noqa: E402
 from o2_step0 import Intake  # noqa: E402
@@ -78,7 +79,7 @@ MEASURES = ("score", "kills_k", "strikes_k", "refused_k", "collapses_k")
 
 
 def stage_rules(dims: int, hunger: float, stage: int, extra: dict) -> dict:
-    r = play_rules(dims, "no work", 0.0, 0, 0.0)
+    r = o2_rules(dims, "no work", 0.0, 0, 0.0)
     _, density, move, body = STAGES[stage]
     cells = r["size"] ** dims
     r.update(initial_food_fraction=0.0, hunting=True, eat_pack_action=True,
@@ -140,6 +141,8 @@ def run(a, measure=measure, executor=None) -> dict:
     train, held = scenario_seeds(0, a.scenarios), scenario_seeds(HOLDOUT_FROM, a.scenarios)
     mut = (a.rate, a.mut_scale)
     hall = first_brains(rules[stages[0]], a.size, a.pool, first)
+    if not hall:
+        raise SystemExit(f"no brains in {a.pool}")
     pop = list(hall) + [vary_weights(hall[c % len(hall)], *parts, keyed.Keys(GYM_SEED).stream(0, c, keyed.SCRIPT), *mut)
                         for c in range(a.size - len(hall))]
     gens, final, floor, g = [], [], {}, 0
@@ -164,8 +167,10 @@ def run(a, measure=measure, executor=None) -> dict:
                 line(gen)
                 g += 1
                 started = started or gen["held_median_score"] > 0
-                if best_group is None or gen["held_median_score"] > best:
-                    best, since, best_group = gen["held_median_score"], 0, [pop[i] for i in kept]
+                score = gen["held_median_score"]
+                score = -np.inf if np.isnan(score) else score       # a kept brain without a score: never "best"
+                if best_group is None or score > best:
+                    best, since, best_group = score, 0, [pop[i] for i in kept]
                 elif started:
                     since += 1
                 last = g_in == a.gens[stage - 1] - 1 or since >= a.patience or gen["passed"]
@@ -210,6 +215,8 @@ def report(saved: dict) -> None:
           f"strikes/1k {f['strikes_k']:.1f} refused/1k {f['refused_k']:.1f} collapses/1k {f['collapses_k']:.2f}")
     for st in sorted({g["stage"] for g in saved["generations"]}):
         print(f"  step {st}: {STAGES[st][0]}, body {STAGES[st][3]}")
+    if s.get("set"):
+        print(f"  --set {s['set']} overrides these steps' rules")
     for gen in saved["generations"]:
         line(gen)
     for st, (rho, gap) in sorted(selection_check(saved).items()):

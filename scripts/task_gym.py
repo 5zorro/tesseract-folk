@@ -195,6 +195,8 @@ def run(a, measure=measure, executor=None) -> dict:
     parts = task_parts(first, a.parts)
     hall = distinct([fit(e["brain"], first) for e in load_brain_pool(ROOT / a.pool)])[: a.entries or None]
     hall = hall[: a.size]                                     # generation 0 is --size brains, at most
+    if not hall:
+        raise SystemExit(f"no brains in {a.pool}")
     train, held = scenario_seeds(0, a.scenarios), scenario_seeds(HOLDOUT_FROM, a.scenarios)
     mut = (a.rate, a.mut_scale)
     pop = list(hall)
@@ -220,8 +222,10 @@ def run(a, measure=measure, executor=None) -> dict:
                 line(gen)
                 g += 1
                 started = started or gen["held_median_countdown"] > 0
-                if best_group is None or gen["held_median_score"] > best:
-                    best, since, best_group = gen["held_median_score"], 0, [pop[i] for i in kept]
+                score = gen["held_median_score"]
+                score = -np.inf if np.isnan(score) else score       # a kept brain without a score: never "best"
+                if best_group is None or score > best:
+                    best, since, best_group = score, 0, [pop[i] for i in kept]
                 elif started:
                     since += 1
                 last = g_in == a.gens[stage - 1] - 1 or since >= a.patience

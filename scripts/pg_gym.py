@@ -99,7 +99,7 @@ def vary(brain: Brain, parts: tuple, rng, rate: float, scale: float) -> Brain:
 def vary_weights(brain: Brain, rows: list[int], cols: list[int], rng, rate: float, scale: float) -> Brain:
     """A copy with only these weights mutated, each with chance `rate`, by normal(0, scale): the output
     rows `rows` (their weights from the hidden layer, then their biases) and the input columns `cols` (their
-    weights into the hidden layer). The gyms' one mutation (pg_gym, task_gym); draws in that order."""
+    weights into the hidden layer). The gyms' one mutation (pg_gym, task_gym, hu4_gym); draws in that order."""
     w1, b1, w2, b2 = (a.copy() for a in (brain.w1, brain.b1, brain.w2, brain.b2))
     for arr, idx in ([(w2, (r, slice(None))) for r in rows] + [(b2, (list(rows),)), (w1, (slice(None), list(cols)))]):
         cur = arr[idx]

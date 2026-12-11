@@ -76,6 +76,17 @@ Traps that already bit us, by area. Add to this when something surprises you.
   breeding off (`reproduce_min_mass` out of reach), and pick a best brain on some seeds and score it on others.
   Status: guarded for item BS (`scripts/bs_distinct.py`); other pool comparisons still average entries. Found in: `predictions.md`,
   2026-12-10, "item BS", BS2-1b and BS2-1c'.
+- **A gym's scenarios rank brains only while the brains differ more than the scenarios' noise (found 2026-12-10).**
+  With 4 scenarios the task gym climbed while its brains were far apart (4D from 0: train vs held-out Spearman 0.5)
+  and went flat once they were close (2D at once, 4D near 0.09: Spearman ~0, the training score's gain was luck);
+  16 scenarios restored a climb of ~0.003 a generation in both. Read the Spearman before trusting a flat gym line.
+  Status: partly guarded (both gyms' reports print it, `task_gym.selection_check`; hu4_gym's default is 16;
+  task_gym's default stays 4 because TL3b's cited commands rely on it, so pass `--scenarios 16`). Found
+  in: `predictions.md`, 2026-12-10, "item TL step TL3 (continued)", SB2 and B1.
+- **Prey per cell isn't difficulty across dimensions: a strike reaches 3^dims cells (found 2026-12-10).** 9 in 2D,
+  81 in 4D, so the same creatures per cell put ~9x more prey in a 4D hunter's reach; the hunter gym's 4D steps all
+  passed at once. Match creatures in reach, not per cell, when comparing dimensions. Status: open (`hu4_gym.STAGES`
+  thins by cells; plan-hunting HU4d). Found in: `predictions.md`, 2026-12-10, "item HU4", HU4-5 and HU4-6.
 - **`actions_off` changes a brain's shape (found 2026-12-10).** Turning an action off removes its output and its
   reaction-queue inputs, so a pool bred with the action no longer fits (`actions_off=mate`: 99 inputs vs 96, a
   broadcast error). To stop breeding in a measuring world, raise `reproduce_min_mass` instead. Status: not

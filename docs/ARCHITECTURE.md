@@ -104,7 +104,7 @@ its own net, trained in its own gym or world from its own hall, then frozen for 
 
 | Subnet or gym | Built | Its gym or training | Plan or evidence |
 |---|---|---|---|
-| Hunter net | **no** (creatures and melee are built: layer 4) | random brains, stationary prey everywhere, thinned step by step, then a nursery | plan-hunting HU4; relay item HU4 |
+| Hunter net | **no** (creatures and melee are built: layer 4; its gym is built, below) | random brains, stationary prey everywhere, thinned step by step, then a nursery | plan-hunting HU4; relay item HU4 |
 | Potty training for every net | **no** | the potty gym: brains ready to poop race to dig first, then to poop in the hole; needs the "hole here" sense. 5zorro 2026-12-09: every net is potty-trained through it | plan-occupations "The potty gym"; relay item PG |
 | Piety (prayer to secret) | **no** | a prayer-to-secret gym, tested on foragers until it works before other nets (5zorro 2026-12-09) | `docs/plan-prayer-gym.md`; relay item PR |
 | Flee or band together | **no** (needs hunting levels 2-3) | a test, not a training score: do hunters flee an aggro'd megafauna or predator, and fight together when the harm is low for their group? (5zorro 2026-12-08) | plan-hunting "Levels 2 and 3"; relay item HUG |
@@ -201,8 +201,8 @@ All live in `scripts/`; each script's docstring holds its command line and the p
 | Anneal and long nurseries | yes | Hunger that rises with the population; learning curves over long runs | `anneal.py`, `long_nursery.py` | `test_anneal.py` | plan-m2 R7 |
 | Memory gym | yes | Does a brain use memory when a sense requires it (the chime)? | `g1_gym.py` | `test_g1_gym.py` | plan-memory-reaction MR3 |
 | Task-world test | yes | A hand-built script against untrained brains on the three task kinds; the world's rules (and the TL world's loiter rules) live in `tl_world.py` | `o5s_test.py`, `tl_world.py`, `o5b_calibrate.py` | `test_o5b_calibrate.py` | plan-occupations "O5s3" |
-| Task gym (select on doing one's own sandbox tasks, a stage per task kind) | yes | Mutates only the sandbox weights (the `sandbox` output, the task senses) of a hall's brains; stages go from 20-tick countdowns to the full TL world; scored on sandbox pay minus the presses' effort | `task_gym.py` | `test_task_gym.py` | plan-occupations "O5s step 4" (TL3; the AI-LLM's design, vetoable) |
-| Hunter gym (random brains, stationary prey, thinned step by step) | **no** | | | | plan-hunting HU4 (5zorro's design, 2026-12-09) |
+| Task gym (select on doing one's own sandbox tasks, a stage per task kind) | yes | Mutates only the sandbox weights (the `sandbox` output, the task senses; `--parts moves` adds the move outputs) of a hall's brains; stages go from 20-tick countdowns to the full TL world; scored on sandbox pay minus the presses' effort | `task_gym.py` | `test_task_gym.py` | plan-occupations "O5s step 4" (TL3; the AI-LLM's design, vetoable) |
+| Hunter gym (random brains, stationary prey, thinned step by step) | yes | Grows a hunter net from random brains (every weight but the hidden biases mutates); kind A prey from one stationary creature a cell to one per 64 cells moving; scored on food eaten (all from kills, wild food off); a step passes when its hunters eat their upkeep | `hu4_gym.py` | `test_hu4_gym.py` | plan-hunting HU4 (5zorro's steps; the AI-LLM's design, vetoable) |
 | Potty gym (select on digging before pooping, then on burying) and its race check | yes | Mutates only the potty weights of a hall's brains; the kept group goes back to the race world against the hall | `pg_gym.py`, `pg_race_check.py` | `test_pg_gym.py` | plan-occupations "The potty gym" (5zorro's stages; the AI-LLM's details, vetoable) |
 | Probes and one-off measurements | yes | `probe_*.py`, `t1_walls.py`, `z_calibrate.py`, `o3c_two_halls.py`, `d4_dig_knockout.py` and others | `scripts/` | `test_research_scripts.py` (some) | the plan section each docstring names |
 

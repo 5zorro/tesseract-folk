@@ -247,11 +247,9 @@ gets a prediction in `predictions.md` before its run.
   tests passing, information card posted; HU4b the gym's steps run in 2D against the random floor, with the pass
   marks; HU4c the same in 4D (rule R6); HU4d the nursery from the gym's group, measured.
 - **HU4a built (2026-12-10, leg-20261210-150340):** `scripts/hu4_gym.py`, the AI-LLM's design, vetoable (card HU4-i);
-  its docstring is the one home of the steps, the score (food eaten per 1,000 NPC-ticks, all from kills) and the pass
-  mark (the kept group's held-out middle brain eats its upkeep, the food that replaces hunger; a kill count said
-  nothing: random brains already make ~20 kills per 1,000 NPC-ticks on step 1's prey).
-- **HU4b, 2D (2026-12-10):** random brains eat 5.75 per 1,000 NPC-ticks (upkeep 10.9); steps 1-3 pass at generations
-  1, 3 and 6; step 4 (one creature per 64 cells, moving every 3 ticks) climbs 4.7 -> 6.8 in 10 generations, still
+  its docstring is the one home of the steps, the score and the pass mark.
+- **HU4b, 2D (2026-12-10):** random brains eat 5.75 per 1,000 NPC-ticks (upkeep 10.9); steps 1-3 pass after 2, 2 and 3
+  generations; step 4 (one creature per 64 cells, moving every 3 ticks) climbs 4.7 -> 6.8 in 10 generations, still
   rising, with strike spam growing (refused 248 -> 445 per 1,000). Pool `snapshots/hu4-gym-2d`.
 - **HU4c, 4D (2026-12-10):** every step passes at its first generation (upkeep 3.9, no collapses): a strike reaches 81
   cells in 4D against 9 in 2D, so thinning by prey per cell leaves ~9x more prey in reach. With step 4's prey cut to
