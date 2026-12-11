@@ -26,7 +26,10 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   eat and pray rules act as usual (so its prayers stay timed, and an answered one retargets to the nearest
   secret), then the brain: does following on some axes pay (the fresh review's U3)? `--follow-near r`: the best case
   only steps toward a known secret within r steps of it, and the brain decides everything else (its prayers too):
-  does the last stretch, where the trained brains stop leaning (U7), limit their claims?
+  does the last stretch, where the trained brains stop leaning (U7), limit their claims? `--hungry s` (step 3a,
+  `predictions.md` PR3-5): the whole prayer part (following a known secret, eating a claim, praying, worshipping)
+  acts only while some nutrient's satiation is under s; a fed NPC is the brain's. Whether that gate ever closes in
+  the forager world is unchecked (its worships didn't change).
 - **Events:** a *guided claim* is a secret that leaves the world (not gone stale) while an NPC that knows it
   (`known_secret`, learned only from an answered prayer or a `share`) stands on its cell (a secret going
   stale under a knower would count too; it can't at --ticks under `secret_lifetime`, 400). Every other claim
@@ -53,8 +56,10 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   the secret's direction to the hall's own move outputs). `--parts moves` adds the move outputs' rows.
   `--parts worship` (step 2, added by leg-20261211-070401 when worship selection let the learned following drift,
   `predictions.md` PR2-c) keeps the rows but mutates only the piety and shrine columns (`WORSHIP_SENSES`), so the
-  secret's columns stay as step 1 left them.
-  Every other weight stays the hall's, so foraging is kept as bred.
+  secret's columns stay as step 1 left them; it didn't help (PR2-17: +0.00 against the plain arm's +0.10), and step 2
+  passed with `--parts moves` instead. Every other weight stays the hall's. With `--parts moves` foraging is not kept
+  as bred: the move rows are the hall's foraging too, and the gym scores claims only (the step-2 group collapses 37x
+  the hall over 1,200-tick lives, RELATIONSHIPS "Prayer").
 - **Selection:** truncation on the same --scenarios training seeds every generation, as `pg_gym.py` (`--fresh-seeds`:
   new ones each generation, parents re-scored on them; added for the 2D stall, `predictions.md` U5; generation g
   uses round g's seeds, and round 0 is the fixed training set, so a continuation from --start reuses the rounds its
@@ -482,7 +487,8 @@ def report(saved: dict) -> None:
           + (" in blocks (one axis or the prayer rows a child)" if s.get("blocks") else "")
           + (f"; best case prays blind at {s['blind_pray']}" if s.get("blind_pray") is not None else "")
           + (f"; best case follows {s['follow_axes']} axes" if s.get("follow_axes") is not None else "")
-          + (f"; best case only steps toward a secret within {s['follow_near']} steps" if s.get("follow_near") is not None else ""))
+          + (f"; best case only steps toward a secret within {s['follow_near']} steps" if s.get("follow_near") is not None else "")
+          + (f"; best case prays only while a nutrient's satiation is under {s['hungry']}" if s.get("hungry") is not None else ""))
     print("per 1,000 NPC-ticks: guided = secrets claimed by an NPC that knew them; knowing = share of NPC-ticks "
           f"knowing a secret; eaten = share of a guided claim's food gone {s['eat_window']} ticks later")
     if "floor" in saved:

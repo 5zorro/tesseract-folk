@@ -181,6 +181,7 @@ Traps that already bit us, by area. Add to this when something surprises you.
   count from `creatures.kinds(cfg)`, since a run shorter than `log_every` has no window at all. Status:
   guarded in `scripts/hu2_ladder.py`. Found in: relay item HU2L's first timing run.
 
+- **The prayer gym's best case maximises prayer, not survival (found 2026-12-11).** `scripts/pr_gym.py: PrayerScript` worships whenever piety is low and walks to every secret it learns, overriding the brain's foraging, so its collapses rise with denser secrets (the 2D forager hall: 0.71 per 1,000 NPC-ticks alone, 2.8-4.3 under the script over 1,200 ticks) and say nothing about whether prayer can pay. Use it as the ceiling for claims, never for collapses. Status: by design (it is the claims ceiling); a survival-aware best case is open (`--hungry` didn't change its worships; whether its gate ever closes is unchecked). Guarded by: none. Found in: `predictions.md` item PR, PR3-3 to PR3-5.
 - **Every prayer restarts the prayer cooldown, answered or not (found 2026-12-11).** `sim/deity.py: pray` sets
   `last_prayer` before it checks eligibility, so a brain that prays during the cooldown pushes its next answer back:
   spam keeps prayers from being answered even with piety full and smiting off. The prayer gym's best case on the 2D
