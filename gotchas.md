@@ -182,6 +182,13 @@ Traps that already bit us, by area. Add to this when something surprises you.
   guarded in `scripts/hu2_ladder.py`. Found in: relay item HU2L's first timing run.
 
 - **The prayer gym's best case maximises prayer, not survival (found 2026-12-11).** `scripts/pr_gym.py: PrayerScript` worships whenever piety is low and walks to every secret it learns, overriding the brain's foraging, so its collapses rise with denser secrets (the 2D forager hall: 0.71 per 1,000 NPC-ticks alone, 2.8-4.3 under the script over 1,200 ticks) and say nothing about whether prayer can pay. Use it as the ceiling for claims, never for collapses. Status: by design (it is the claims ceiling); a survival-aware best case is open (`--hungry` didn't change its worships; whether its gate ever closes is unchecked). Guarded by: none. Found in: `predictions.md` item PR, PR3-3 to PR3-5.
+- **Collapse causes compete: a collapse refeeds (found 2026-12-11).** `sim/simulation.py: _collapse` tops every
+  nutrient up to `collapse_nutrient_floor` (0.4), so an NPC knocked down by one cause (stink) is refed and stops
+  counting toward another (hunger). Per-cause collapse counts aren't independent: a policy that adds stink collapses
+  can look like it "halves hunger collapses" while feeding no one (the prayer gym's cheap cycle at 2 shrines: hunger
+  11.5 -> 6.0 per 1,000 beside stink 0.02 -> 11.0; with 32 shrines, stink ~0, hunger rose to 13.2). Judge a policy on
+  total collapses; read causes only to find where the cost is. Status: by design. Guarded by: `scripts/pr_gym.py`
+  reports `hunger_k` and `stink_k` beside `collapses_k`. Found in: `predictions.md` item PR, PR3-19 to PR3-20.
 - **Every prayer restarts the prayer cooldown, answered or not (found 2026-12-11).** `sim/deity.py: pray` sets
   `last_prayer` before it checks eligibility, so a brain that prays during the cooldown pushes its next answer back:
   spam keeps prayers from being answered even with piety full and smiting off. The prayer gym's best case on the 2D

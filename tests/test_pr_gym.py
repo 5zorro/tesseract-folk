@@ -147,11 +147,22 @@ def test_script_prays_when_allowed_and_worships_when_low():
     obs[L["shrine"].start + 1] = -0.5                  # the shrine is the minus way along axis 1
     assert script.decide(sim, npc, obs) == A["move-1"]
     assert pr_gym.PrayerScript(worship=False).decide(sim, npc, obs) is None   # step 1: the brain forages
-    hungry = pr_gym.PrayerScript(worship=True, hungry=0.5)                    # --hungry: only while a nutrient is low
+    hungry = pr_gym.PrayerScript(worship=True, hungry=0.5)                    # --hungry: only while a satiation is low
     obs[L["satiation"]] = 1.0
     assert hungry.decide(sim, npc, obs) is None
     obs[L["satiation"].start] = 0.2
     assert hungry.decide(sim, npc, obs) == A["move-1"]
+    starving = pr_gym.PrayerScript(worship=True, hungry_nutrient=0.3)         # --hungry-nutrient: only while hungry
+    obs[L["nutrients"]] = 0.8
+    assert starving.decide(sim, npc, obs) is None
+    obs[L["nutrients"].start + 1] = 0.2
+    assert starving.decide(sim, npc, obs) == A["move-1"]
+    bank = pr_gym.PrayerScript(worship=True, hungry_nutrient=0.3, bank=True)   # --bank: worship while fed, never while hungry
+    assert bank.decide(sim, npc, obs) is None          # hungry, piety 0.1, no prayer allowed: no worship walk
+    obs[L["nutrients"]] = 0.8
+    assert bank.decide(sim, npc, obs) == A["move-1"]   # fed: walk to the shrine to bank piety
+    obs[L["piety"].start] = 0.8
+    assert bank.decide(sim, npc, obs) is None          # banked one prayer's worth: the brain forages
 
 
 def test_totals_rates_per_thousand_npc_ticks():
@@ -311,3 +322,25 @@ def test_follow_near_leaves_a_far_knower_to_the_brain_even_when_it_may_pray():
     obs[lay["secret"].start] = 1.0
     obs[lay["secret"].start + 1] = 3 / (sim.cfg.size / 2)
     assert pr_gym.PrayerScript(worship=False, near=2).decide(sim, npc, obs) is None
+
+
+def test_rows_count_collapses_by_cause():
+    """PR3-7: a row carries every collapse cause, and totals give hunger and stink collapses per 1,000 NPC-ticks."""
+    row = {c: 0 for c in ("npc_ticks", "knower_ticks", "guided", "revealed", "eaten", "toward", "away", "excess", "moves")
+           + pr_gym.COUNTS + pr_gym.CAUSE_COUNTS}
+    row.update(npc_ticks=2000, collapses=5, collapse_nutrient_starve=2, collapse_body_starve=1, collapse_stink=2)
+    t = pr_gym.totals([row])
+    assert t["hunger_k"] == 1.5 and t["stink_k"] == 1.0
+    assert "hunger_k" not in pr_gym.totals([{k: v for k, v in row.items() if k not in pr_gym.CAUSE_COUNTS}])
+
+
+def test_script_eats_a_small_claim():
+    """A secret holds min(secret_amount, its cell's soil), ~0.3 in a run-down world: the script eats from half a bite."""
+    sim = quiet(n_shrines=1)
+    A = {a: i for i, a in enumerate(sim.actions)}
+    npc, L = sim.npcs[0], sim.sense_layout()
+    obs = np.zeros(sim.n_inputs)
+    obs[L["food_here"].start] = 0.3 / sim.cfg.food_capacity      # a 0.3 claim on this cell, nobody full
+    assert pr_gym.PrayerScript(worship=True).decide(sim, npc, obs) == A["eat_most"]
+    obs[L["food_here"].start] = 0.05 / sim.cfg.food_capacity     # under half a bite: not a meal
+    assert pr_gym.PrayerScript(worship=True).decide(sim, npc, obs) != A["eat_most"]

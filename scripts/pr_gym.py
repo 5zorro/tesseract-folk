@@ -28,8 +28,12 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   only steps toward a known secret within r steps of it, and the brain decides everything else (its prayers too):
   does the last stretch, where the trained brains stop leaning (U7), limit their claims? `--hungry s` (step 3a,
   `predictions.md` PR3-5): the whole prayer part (following a known secret, eating a claim, praying, worshipping)
-  acts only while some nutrient's satiation is under s; a fed NPC is the brain's. Whether that gate ever closes in
-  the forager world is unchecked (its worships didn't change).
+  acts only while some food type's satiation is under s; otherwise the NPC is the brain's. Satiation means "ate this
+  type lately", not hunger: in the forager world the gate is open on ~90% of NPC-ticks (PR3-6), so it is a weak
+  gate, not a hunger gate. `--hungry-nutrient n` (PR3-8): the same, gated on true hunger, while the lowest nutrient
+  is under n (the starving threshold is 0.1). `--bank` (with `--hungry-nutrient`, PR3-15): a fed NPC only worships, up
+  to one prayer's worth above the threshold (piety never decays), and a hungry one prays and follows but never
+  worships: religion as insurance, banked while fed.
 - **Events:** a *guided claim* is a secret that leaves the world (not gone stale) while an NPC that knows it
   (`known_secret`, learned only from an answered prayer or a `share`) stands on its cell (a secret going
   stale under a knower would count too; it can't at --ticks under `secret_lifetime`, 400). Every other claim
@@ -68,7 +72,7 @@ praying for a secret and walking to it, a skill gym (AGENT_CONVENTIONS rule 6's 
   NPC-ticks, the kept group's held-out median) reads those.
 - **Calibration** (`--calibrate`, the plan's floor and best case): every hall entry on the held-out seeds
   as it is (the floor), then the same entry with `PrayerScript` deciding the prayer part (the best case:
-  walk to a known secret, else eat any cell holding half a secret's food or more while not full, else pray when
+  walk to a known secret, else eat any cell holding half a bite or more while not full, else pray when
   allowed, else in step 2 walk to a shrine and worship when piety is low, else the brain decides). Because the
   brain decides the rest, a hall that spams `pray` restarts the cooldown and holds its own best case down
   (gotchas "Every prayer restarts the prayer cooldown"; the 2D forager hall). Also the price check (relay rule R2): the Spearman link, across hall
@@ -96,6 +100,7 @@ from sim import keyed  # noqa: E402
 from sim.config import Config  # noqa: E402
 from sim.nursery import load_brain_pool  # noqa: E402
 from sim.simulation import Batch, Simulation  # noqa: E402
+from sim.stats import CAUSES  # noqa: E402
 from sim.world import wrapped_delta  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
 from o2_race import clonal_world, fit  # noqa: E402
@@ -106,6 +111,8 @@ from pg_gym import POOLS, HOLDOUT_FROM, refuse_existing, save_pool, vary_weights
 GYM_SEED = 9_300        # keyed draws of the gym's mutations: Keys(GYM_SEED).stream(generation, child, SCRIPT)
 SCORES = {"guided": "guided_k", "approach": "approach_k", "excess": "excess_k", "near": "near_excess_k"}   # --score: the totals key selection ranks on
 COUNTS = ("prayers_answered", "prayers_ignored", "prayers_silent", "worships", "secrets_claimed", "collapses")
+CAUSE_COUNTS = tuple(f"collapse_{c}" for c in CAUSES)   # collapses by cause (PR3-7: the script's extra collapses were stink)
+HUNGER_CAUSES = ("collapse_nutrient_starve", "collapse_body_starve")
 DIST_BINS = (1, 2, 3, 4, 6, 10)   # lean by distance (fresh review U7): a knower move's steps to its secret before the move,
 #                                   binned 1, 2, 3, 4-5, 6-9, 10+
 NEAR_BINS = 3                     # --score near: the excess of knower moves within 1-3 steps (bins 1, 2, 3)
@@ -145,14 +152,18 @@ def prayer_parts(sim, moves: bool, senses: tuple = PRAYER_SENSES) -> tuple[list[
 
 class PrayerScript:
     """The best case's prayer part (the plan's hand-built script): go to a known secret; else eat what a
-    claim revealed (half a secret's food or more here, not full); else pray when piety allows, the cooldown
+    claim revealed (half a bite or more here, not full: a secret holds min(secret_amount, its cell's soil), ~0.3 once
+    the soil has run down, so the old bar of half a secret, 0.5, skipped most claims; fresh list PR3, leg-20261211-090403);
+    else pray when piety allows, the cooldown
     is over and no prayer is queued; else, with `worship` on, go to the nearest shrine and worship on
     it while piety is under the threshold; else None (the brain decides: foraging stays the hall's)."""
 
     def __init__(self, worship: bool, blind: float | None = None, axes: int | None = None, near: int | None = None,
-                 hungry: float | None = None):
+                 hungry: float | None = None, hungry_nutrient: float | None = None, bank: bool = False):
         self.worship = worship
-        self.hungry = hungry   # --hungry s: the prayer part acts only while some nutrient's satiation is under s (step 3a)
+        self.hungry = hungry   # --hungry s: the prayer part acts only while some food type's satiation is under s (step 3a)
+        self.hungry_nutrient = hungry_nutrient   # --hungry-nutrient n: only while the lowest nutrient is under n (PR3-8)
+        self.bank = bank       # --bank: worship only while fed (up to threshold + one prayer's cost), pray only while hungry
         self.axes = axes       # --follow-axes k: walk toward the secret along the first k axes only (fresh review U3)
         self.blind = blind     # --blind-pray p: pray with chance p a tick, without reading the cooldown (fresh review U1)
         self.near = near       # --follow-near r: step toward a known secret only within r steps, else the brain decides (U7)
@@ -164,6 +175,10 @@ class PrayerScript:
         secret = obs[L["secret"]]
         if self.hungry is not None and obs[L["satiation"]].min() >= self.hungry:
             return None                                # fed enough: the brain forages as bred
+        if self.hungry_nutrient is not None and obs[L["nutrients"]].min() >= self.hungry_nutrient:
+            if self.bank:                              # fed: bank piety for when it's hungry
+                return self._worship(obs, L, A, cfg.piety_threshold + cfg.prayer_piety_cost)
+            return None                                # not hungry: the brain forages as bred
         if self.near is not None:                      # only the last r steps are scripted; everything else is the brain's
             steps = int(np.rint(np.abs(np.asarray(secret[1:], dtype=float)) * (cfg.size / 2)).sum())   # the sense is offset / (size / 2): `sense`
             return step_toward(secret[1:], A) if secret[0] > 0.5 and steps <= self.near else None
@@ -175,7 +190,7 @@ class PrayerScript:
             if step is not None or self.axes is None:
                 return step
         here = obs[L["food_here"]] * cfg.food_capacity
-        if here.sum() >= 0.5 * cfg.secret_amount and obs[L["satiation"]].max() < 0.9:
+        if here.sum() >= 0.5 * cfg.bite_size and obs[L["satiation"]].max() < 0.9:
             return A["eat_most"]                       # eat what a claim revealed
         piety = float(obs[L["piety"]][0])
         queued = A["pray"] in np.asarray(npc.queue).tolist()   # the action queue delays a choice a few ticks
@@ -184,10 +199,17 @@ class PrayerScript:
                 return A["pray"]
         elif piety >= cfg.piety_threshold and sim.tick - npc.last_prayer >= cfg.prayer_cooldown and not queued:
             return A["pray"]
-        if self.worship and piety < cfg.piety_threshold:
-            shrine = obs[L["shrine"]]
-            return A["worship"] if shrine[-1] > 0.5 else step_toward(shrine[:-1], A)
+        if self.worship and not self.bank:
+            return self._worship(obs, L, A, cfg.piety_threshold)
         return None
+
+    @staticmethod
+    def _worship(obs, L, A, target: float):
+        """Walk to the nearest shrine and worship there while piety is under `target`, else None."""
+        if float(obs[L["piety"]][0]) >= target:
+            return None
+        shrine = obs[L["shrine"]]
+        return A["worship"] if shrine[-1] > 0.5 else step_toward(shrine[:-1], A)
 
 
 def mutation_blocks(sim, moves: bool) -> list[tuple[list[int], list[int]]]:
@@ -328,19 +350,20 @@ class Watch:
                 "toward": self.toward, "away": self.away, "excess": self.excess, "moves": self.moves,
                 "revealed": self.revealed, "eaten": self.eaten, "stolen": self.stolen, "shared_ticks": self.shared_ticks,
                 "bin_toward": self.bin_toward, "bin_away": self.bin_away, "bin_chance": self.bin_chance,
-                **{c: int(w.get(c, 0)) for c in COUNTS}}
+                **{c: int(w.get(c, 0)) for c in COUNTS + CAUSE_COUNTS}}
 
 
 def measure(task: tuple) -> list[dict]:
     """One brain on the scenarios, one batch: its counts per world. `script`: None (the brains alone), or
     True/False for PrayerScript with worship on/off (the best case). `scaffold`: (piety hold or None, --reveal,
-    --blind-pray, --follow-axes, --follow-near, --hungry), the last four for the best case only."""
+    --blind-pray, --follow-axes, --follow-near, --hungry, --hungry-nutrient, --bank), the last six for the best case only."""
     key, brain, rules, seeds, ticks, founders, scaffold, eat_window, script = task
-    hold, reveal, blind, axes, near, hungry = scaffold
+    hold, reveal, blind, axes, near, hungry, hungry_nutrient, bank = scaffold
     sims = [clonal_world(rules, seed, founders, brain, log_every=ticks + 1) for seed in seeds]
     if script is not None:
         for s in sims:
-            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind, axes=axes, near=near, hungry=hungry))
+            s.overrides = _Everyone(PrayerScript(worship=script, blind=blind, axes=axes, near=near, hungry=hungry,
+                                                       hungry_nutrient=hungry_nutrient, bank=bank))
     watches = [Watch(s, eat_window) for s in sims]
     batch = Batch(sims)
     for _ in range(ticks):
@@ -355,6 +378,10 @@ def measure(task: tuple) -> list[dict]:
 def totals(rows: list[dict]) -> dict:
     keys = ("npc_ticks", "knower_ticks", "guided", "revealed", "eaten", "toward", "away", "excess", "moves") + COUNTS
     t = {c: sum(r[c] for r in rows) for c in keys}
+    if rows and all(c in rows[0] for c in CAUSE_COUNTS):   # rows saved before PR3-7 lack the causes
+        t.update({c: sum(r[c] for r in rows) for c in CAUSE_COUNTS})
+        k1 = 1000.0 / t["npc_ticks"] if t["npc_ticks"] else float("nan")
+        t.update(hunger_k=sum(t[c] for c in HUNGER_CAUSES) * k1, stink_k=t["collapse_stink"] * k1)
     if rows and "stolen" in rows[0]:                       # U6 and U7's counts (rows saved before them lack these)
         t.update({c: sum(r[c] for r in rows) for c in ("stolen", "shared_ticks")})
         bins = {c: np.sum([r[c] for r in rows], axis=0) for c in ("bin_toward", "bin_away", "bin_chance")}
@@ -383,7 +410,8 @@ def setup(a):
     if probe.cfg.size % 2:       # the nulls by distance (and lean) assume every move changes the distance (fresh review F3)
         raise SystemExit(f"world size {probe.cfg.size} is odd: the gym's lean nulls need an even size")
     hall = [fit(e["brain"], probe) for e in load_brain_pool(ROOT / (a.start or a.pool))][: a.entries or None]
-    scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes, a.follow_near, a.hungry)  # measure's 7th field
+    scaffold = (a.hold if a.step == 1 else None, a.reveal, a.blind_pray, a.follow_axes, a.follow_near, a.hungry,
+                a.hungry_nutrient, a.bank)  # measure's 7th field
     return rules, probe, hall, scaffold
 
 
@@ -464,7 +492,7 @@ def line(gen: dict) -> None:
 
 def summary(label: str, ts: list[dict]) -> None:
     keys = ("guided_k", "stumbled_k", "answered_k", "ignored_k", "worships_k", "knowing", "lean", "approach_k", "excess_k", "near_excess_k", "moves_k",
-            "eaten_share", "collapses_k", "stolen_k", "shared")
+            "eaten_share", "collapses_k", "hunger_k", "stink_k", "stolen_k", "shared")
     print(f"{label:<6} median of {len(ts)} entries: " + " ".join(f"{k} {med(ts, k):.3g}" for k in keys)
           + f"; guided/1k range {min(t['guided_k'] for t in ts):.2f}-{max(t['guided_k'] for t in ts):.2f}")
     if ts and "lean_by_dist" in ts[0]:                     # U7: lean against its random null, by steps to the secret
@@ -488,7 +516,9 @@ def report(saved: dict) -> None:
           + (f"; best case prays blind at {s['blind_pray']}" if s.get("blind_pray") is not None else "")
           + (f"; best case follows {s['follow_axes']} axes" if s.get("follow_axes") is not None else "")
           + (f"; best case only steps toward a secret within {s['follow_near']} steps" if s.get("follow_near") is not None else "")
-          + (f"; best case prays only while a nutrient's satiation is under {s['hungry']}" if s.get("hungry") is not None else ""))
+          + (f"; best case prays only while a food type's satiation is under {s['hungry']}" if s.get("hungry") is not None else "")
+          + (f"; best case prays only while the lowest nutrient is under {s['hungry_nutrient']}" if s.get("hungry_nutrient") is not None else "")
+          + ("; it worships only while fed (banking piety)" if s.get("bank") else ""))
     print("per 1,000 NPC-ticks: guided = secrets claimed by an NPC that knew them; knowing = share of NPC-ticks "
           f"knowing a secret; eaten = share of a guided claim's food gone {s['eat_window']} ticks later")
     if "floor" in saved:
@@ -524,7 +554,11 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--follow-near", type=int, default=None, dest="follow_near",
                     help="--calibrate: the best case only steps toward a known secret within this many steps; the brain does the rest")
     ap.add_argument("--hungry", type=float, default=None,
-                    help="--calibrate: the best case prays, worships and follows only while a nutrient's satiation is under this (0..1)")
+                    help="--calibrate: the best case prays, worships and follows only while some food type's satiation (eaten lately, not hunger) is under this (0..1)")
+    ap.add_argument("--hungry-nutrient", type=float, default=None, dest="hungry_nutrient",
+                    help="--calibrate: the same, gated on hunger: only while the lowest nutrient is under this (0..1)")
+    ap.add_argument("--bank", action="store_true",
+                    help="--calibrate --hungry-nutrient: the best case worships only while fed and prays only while hungry")
     ap.add_argument("--eat-window", type=int, default=10, dest="eat_window")
     ap.add_argument("--parts", default="prayer", choices=("prayer", "moves", "worship"),
                     help="which weights mutate (the docstring's 'What changes')")
@@ -573,6 +607,10 @@ def main() -> None:
         ap.error("--blind-pray, --follow-axes and --follow-near shape the best case: use them with --calibrate")
     if a.hungry is not None and not (a.calibrate and 0.0 < a.hungry <= 1.0):
         ap.error("--hungry shapes the best case: with --calibrate, a satiation in (0, 1]")
+    if a.hungry_nutrient is not None and not (a.calibrate and 0.0 < a.hungry_nutrient <= 1.0):
+        ap.error("--hungry-nutrient shapes the best case: with --calibrate, a nutrient level in (0, 1]")
+    if a.bank and (a.hungry_nutrient is None or a.step != 2):
+        ap.error("--bank splits worship (fed) from prayer (hungry): with --hungry-nutrient and --step 2")
     if a.blind_pray is not None and not 0.0 <= a.blind_pray <= 1.0:
         ap.error("--blind-pray is a chance per tick, 0..1")
     if a.follow_axes is not None and not 1 <= a.follow_axes <= a.dims:
