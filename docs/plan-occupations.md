@@ -115,11 +115,13 @@ Today every worker has the same role; `post_pain` already is the "everyone else"
 - **LW7, the far time (relay leg-20261211-110402).** LW6's world (round 5, hunger x0.6), founders off shift, 20
   entries x 4 seeds x 1,800 ticks (`runs/relay-LW/probe_far.py`, local; predictions LF-1 to LF-3 in the private log).
   The kept pool's far founders (0.55 of off-shift time) aren't lost or hungry: their lowest nutrient is the best of
-  the three places (far 0.37, band 0.28, area 0.26); they eat the wage pack they carry (eat_need on 59% of far ticks)
-  wherever their move+1 lean (41% of all their moves; the start pool's 89%) has taken them, and pay the far pain in
-  health (far 0.28, band 0.33). Their way back doesn't need a dead direction (at chance, 0.48: the kept pool has none,
-  unlike item WL's torus halls). Reading (model): the carried pack makes being far cheap, and only the far pain pulls
-  them back. 2D only so far (LW's world is 2D; the 4D check goes with LW9).
+  the three places (far 0.37, band 0.28, area 0.26); eat_need is the action taken on 59% of far ticks (it eats from
+  the ground first, then the pack; which one fed them wasn't counted), and their move+1 lean is 41% of all their moves
+  taken (the start pool's 89%). Their mean health is lower far (0.28) than in the band (0.33); damage by cause
+  wasn't counted, so the far pain's share is model. Their way back doesn't need their least-used direction more than
+  chance (0.48; counted on moves taken, not chosen as in item WL's drift measure, so not directly comparable).
+  Reading (model): the carried pack makes being far cheap, and only the far pain pulls them back. 2D only so far
+  (LW's world is 2D; the probe's far-direction count is 2D-only, so LW9's 4D check needs it extended).
 
 ### The manager net (waiting on 5zorro, card O3c-m)
 Frozen subnets from their own halls, with a manager choosing among them. A subnet needs its

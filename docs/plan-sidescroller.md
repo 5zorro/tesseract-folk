@@ -212,20 +212,24 @@ not before (except the sight card, which rung 1 needs now).
     (5zorro): no doorway ladder; two probes of the border's cost (relay item WL), then the queued fixes
     (items PG and WS); predictions C1-C5 in the private predictions log, "item WL step 1".
   - **WL, card WL-a's probes (relay leg-20261211-110402).** Same world as the calibration (x0.2, Z3's hall, every
-    NPC, 8 entries x 3 seeds x 1,200 ticks). Probes `runs/relay-WL/probe_border_why.py` and `probe_drift.py` (local;
-    they patch only what the brains read or choose, in their own processes; no `sim/` change). Predictions WL-1 to
+    NPC, 8 entries x 3 seeds x 1,200 ticks; the first 8 entries of Z3's hall are only 3 distinct brains, so the
+    standard errors below, by entry, are too small). Probes `runs/relay-WL/probe_border_why.py` and `probe_drift.py` (local;
+    they patch only what the brains read (senses) or choose (`decide_all`'s actions), in their own processes; no `sim/`
+    change). Predictions WL-1 to
     WL-16 in the private predictions log, "item WL, the two probes of card WL-a".
-    - **Where the stink damage is taken:** 95% at the wall (2.88 per 1,000 NPC-ticks there, at most 0.37 further in),
-      where 58% of the poops are dropped. The collapses fire further in, after the damage (C5's puzzle).
+    - **Where the stink damage is taken:** 95% at the wall (2.88 per 1,000 NPC-ticks there, at most 0.37 at d = 2-12,
+      0.81 at d = 13), where 58% of the poops are dropped. The collapses are counted further in (C5's puzzle); that
+      they fire after the damage is model (the probes keep no per-NPC timeline).
     - **Why NPCs stop at the wall: a dead move direction, not the senses.** Z3's hall chooses move+0 on 0.1% of its
       choices and move-0 on 8-12%, with or without walls: on a torus a one-way walker still reaches everything, so
-      nothing selected against it. With a border, 71% of the wall time is on the x = 1 side. Per 1,000 NPC-ticks:
+      nothing selected against it (model). With a border, 71% of the wall time is on the x = 1 side. Collapses per 1,000
+      NPC-ticks; the other two columns are shares (of NPC-ticks, and of all stink damage taken):
 
-      | arm (the brains' senses or choices patched in the probe) | collapses (se) | NPC-ticks at the wall | stink damage at the wall |
+      | arm (the brains' senses or choices patched in the probe) | collapses (se) | share of NPC-ticks at the wall | share of stink damage taken at the wall |
       |---|---|---|---|
       | no walls | 0.01 (0.00) | 0.154 | 0.19 |
       | border | 0.96 (0.06) | 0.514 | 0.95 |
-      | border, post / secret / shrine directions unwrapped | 0.36 (0.02) | 0.468 | 0.90 |
+      | border, post / secret / shrine directions unwrapped (no NPC knew a secret: that part did nothing) | 0.36 (0.02) | 0.468 | 0.90 |
       | border, only the post's direction unwrapped | 0.92 (0.04) | 0.519 | 0.95 |
       | border, only the shrine's direction unwrapped | 0.43 (0.02) | 0.463 | 0.88 |
       | border, the stink gradient reflecting at walls | 1.21 (0.01) | 0.529 | 0.96 |
@@ -233,8 +237,9 @@ not before (except the sight card, which rung 1 needs now).
       | no walls, the same split (control) | 0.00 (0.00) | 0.155 | 0.12 |
 
       The wrapped post direction points through the wall for only 6% of the post holders at the wall (they head the
-      right way and can't get there). The shrine row is not a fix: unwrapping it changed what the brains do
-      everywhere (staying 3x), an out-of-pattern input. Splitting every axis's moves, not only the dead direction's,
+      right way and can't get there). The shrine row is not read as a fix: unwrapping it changed what the brains do
+      everywhere (staying 3x), an out-of-pattern input; how much the shrine sense adds to the border's cost stays
+      unresolved. Why reflecting the stink gradient raised the cost is unexplained. Splitting every axis's moves, not only the dead direction's,
       costs by itself (no walls 0.01 -> 0.05): the other moves are purposeful.
     - **The drift is general:** pools trained on a torus have it in 2D, 3D and 4D (RELATIONSHIPS "Walls"); WS's rooms
       nurseries evened it out in 2D and 3D (blind better than sighted), not in 4D.
