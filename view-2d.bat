@@ -107,7 +107,7 @@ echo                         tests, no training: does anyone use the filler betw
 echo   16  direction unused   tl-gym-2d-s2x16b in the TL world: task-trained, yet they don't walk to the shown station
 echo                         taught: case 13's tasks, gym-trained on the countdown (item TL); do they go to the diamond, or stay on the post's cell?
 echo   17  wander, not aim    dg-easy-gym-2d: case 16's brains after 8 generations scored on the far station only
-echo                         taught: 20-tick tasks, the post fixed, presses free (item G3); they wander when a task opens instead of heading for it
+echo                         taught: 20-tick tasks, walked in by script, the post fixed, presses free (item G3); they wander when a task opens, not head for it
 echo  The decisions on these are relay Shelf cards LW-a (9, 10), E1-a (11, decided: item WS), G3-a (12), T1-a and E1-b (6, 7), O5s-a (13-15), G3-b (16, 17): relay\shelf.md.
 echo  Case 8 was removed when solved (2026-12-09).
 set "C=1"
@@ -129,7 +129,7 @@ if "%C%"=="13" (set "GYM=three" & set "WATCH=click a worker: the stations show i
 if "%C%"=="14" (set "GYM=countup" & set "WATCH=click a worker: orange diamond = its countdown, press before the bar runs out; teal ring with a number = its count-up and the ticks to its target, press on that tick, earlier spoils it. Not measured on its own: case 13 is the measured world. Source: plan-occupations O5s2c; card O5s-a" & goto :gyms)
 if "%C%"=="15" (set "GYM=filler" & set "WATCH=click a worker: green square = the filler, filled while a press would pay, then it waits a while; orange diamond = its countdown. Measured in case 13's world: idle shift ticks spent on the filler 0.22 for the hand-written worker vs 0.12 for these brains. Source: plan-occupations O5s2b and O5s3; card O5s-a" & goto :gyms)
 if "%C%"=="16" (set "GYM=tl" & set "WATCH=click a worker: orange diamond = its countdown, at one of its two stations (they alternate). Does it walk to the diamond, or stay on the post's cell (station 0)? Measured: with random stations, showing the station all the time or never changes these brains' tasks done by -0.002 (0.135 vs 0.137), and the far station gets about 1 percent of its tasks done; in this world a hand-written walker does 0.60 of countdowns, these brains 0.163. Source: plan-memory-reaction MR3 The chime on task-trained brains; card G3-b" & goto :gyms)
-if "%C%"=="17" (set "GYM=wander" & set "WATCH=click a worker: orange diamond = its countdown at one of its two stations, drawn at random and named by the chime; it stays open 20 ticks. Do workers head for the diamond, or wander? Measured on its 10 brains: the far station gets 0.063 of its tasks done (case 16's brains 0.016 in this world), 0.006 with the task senses hidden; yet aim barely rose: steps that close on the open station minus steps that open from it, per step, +0.084 toward the far station vs +0.064 before, +0.081 toward the post's cell vs +0.121; steps away rose from ~0.015 to ~0.11. Source: plan-memory-reaction MR3 The chime on task-trained brains, check (ii) and the easy gym; card G3-b" & goto :gyms)
+if "%C%"=="17" (set "GYM=wander" & set "WATCH=click a worker: orange diamond = its countdown at one of its two stations, drawn at random and named by the chime; it stays open 20 ticks. Do workers head for the diamond, or walk about? Measured in the gym (adult founders, no births; this view breeds): the far station gets 0.063 of its tasks done (held-out median of the best 10; case 16's own brains in these rules 0.010, training), 0.006 with the task senses hidden; by their own moves (the scripted walk-in left out), steps that close on the open station minus steps that open from it, per step: -0.029 toward the far station and -0.045 toward the post's cell, against +0.002 and +0.024 for case 16's brains. Source: plan-memory-reaction MR3 Check (ii) and the easy gym; card G3-b" & goto :gyms)
 if defined P goto :preset
 echo  Not a choice: %C%
 goto :end
@@ -182,7 +182,8 @@ if "%GYM%"=="filler" set "EXTRA=%GYMBASE%,sandbox_filler=true"
 rem Case 16: the TL world (scripts/tl_world.py, WORLD_SET then TL_SET) and item TL's gym-trained pool, as measured.
 if "%GYM%"=="tl" (set "POOL=tl-gym-2d-s2x16b" & set "EXTRA=%GYMBASE%,sandbox_filler=true,sandbox_countup=true,sandbox_task_ticks=4,walk_to_shift=false,sandbox_margin=1,post_moves=true,post_far_pain=0.02,post_far_distance=8")
 rem Case 17: the direction gym's easy world (scripts/task_gym.py DIRECTION_STAGES with check (ii)'s and G3D-3's --set:
-rem runs/relay-G3/commands.txt "easy direction gym") and its saved pool; the gym's own founders are all adults, the viewer's are not.
+rem runs/relay-G3/commands.txt "easy direction gym") and its saved pool; tests/test_view.py checks it against the gym's rules. The gym's founders
+rem are all adults and never breed (task_gym GYM_ONLY); here they age in and breed, so the view differs there.
 if "%GYM%"=="wander" (set "POOL=dg-easy-gym-2d" & set "EXTRA=sandbox_effort=0,sandbox_per_npc=true,sandbox_filler=true,sandbox_countup=true,sandbox_task_ticks=20,walk_to_shift=true,sandbox_margin=1,post_moves=false,post_far_pain=0,post_far_distance=8,sandbox_chime=true,sandbox_chime_delay=2,sandbox_chime_memory=12,sandbox_chime_cue=1")
 goto :common
 

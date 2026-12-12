@@ -471,3 +471,22 @@ def test_launcher_case_16_is_the_tl_world(tmp_path):
     measured = clonal_world(rules, 0, 4, load_brain_pool(pool(tmp_path, 2))[0]["brain"]).cfg
     for key in rules:
         assert getattr(sim.cfg, key) == getattr(measured, key), key
+
+
+def test_launcher_case_17_is_the_easy_direction_world(tmp_path):
+    """view-2d.bat's case 17 (the sandbox world plus its EXTRA) must be the direction gym's world its pool was trained
+    in: task_gym's direction stage with the easy rules of runs/relay-G3/commands.txt "easy direction gym" (2D, x0.3,
+    wage 1), all but the gym-only rules (task_gym.GYM_ONLY: no births), which the comment in view-2d.bat names."""
+    import re
+    import task_gym
+    from sim.config import parse_overrides
+    bat = (Path(__file__).resolve().parent.parent / "view-2d.bat").read_text(encoding="utf-8")
+    extra = re.search(r'if "%GYM%"=="wander" \(set "POOL=dg-easy-gym-2d" & set "EXTRA=([^"]*)"\)', bat).group(1)
+    sim, _rec = view.main(["--world", "sandbox", "--pool", str(pool(tmp_path, 2)), "--scale", "0.3",
+                           "--add", extra, "--frames", "1"])
+    easy = "sandbox_task_ticks=20,sandbox_effort=0,walk_to_shift=true,post_moves=false,post_far_pain=0"
+    rules = task_gym.stage_rules(2, 0.3, 1.0, 1, parse_overrides(easy), "direction")
+    measured = clonal_world(rules, 0, 4, load_brain_pool(pool(tmp_path, 2))[0]["brain"]).cfg
+    for key in rules:
+        if key not in task_gym.GYM_ONLY:
+            assert getattr(sim.cfg, key) == getattr(measured, key), key

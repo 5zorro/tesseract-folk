@@ -85,19 +85,23 @@ estimate from a timed smoke).
     rerun with the fixed tally. Slow thinking (predictions.md, after DG-2) points next to (a) no variance and
     (b) the press price: check (ii), gen 0 with 20-tick windows and no press price (~3 min), then the gym there
     and the window stepped down, which waits on card G3-b (R7's 4 h).
-  - **Check (ii) and the easy gym (2D, leg-20261211-210407; predictions.md "Check (ii)", G3D-1 to G3D-10).** In TL's
-    world 20-tick windows and free presses left the far share at 0.0021 (median of 40 brains; training vs held-out
-    Spearman -0.03): no variance, and the press price wasn't the block. Where workers stand (`runs/relay-G3/
-    occupancy_probe.py`): outside the area on ~58% of on-shift ticks (4D ~59%), because TL's world moves the post at
-    each shift's end and workers walk back unaided. With the commute removed as the gym's EASY stage does
-    (`walk_to_shift=true,post_moves=false,post_far_pain=0`) the far share is 0.010 and ranks brains (Spearman 0.81),
-    and 8 generations raised it 0.016 -> 0.063 held out (`snapshots/dg-easy-gym-2d`, 21 min), with the near station
-    0.32 -> 0.12. But it is wandering, not aim: hiding the task senses cuts the far share 10x (0.063 -> 0.006), yet
-    net closing on the open task's station (`runs/relay-G3/heading_probe.py`) rose only +0.020 toward the far station
-    and fell -0.040 toward the post's cell, while steps away from it rose ~0.015 -> ~0.11: an open task makes these
-    brains walk about, and a 20-tick window pays that. 4D has nothing to select even without the commute (16 far
-    tasks done of 88,366). Next (card G3-b, updated): from this pool, step the window down 20 -> 12 -> 8 -> 4, where
-    wandering pays less than aim; 4D needs a longer window or a graded score first. View: `view-2d.bat` case 17.
+  - **Check (ii) and the easy gym (2D, leg-20261211-210407; predictions.md "Check (ii)", G3D-1 to G3D-10, and "The
+    fresh review's corrections", R-1, R-2).** In TL's world 20-tick windows and free presses left the far share at
+    0.0021 (median of gen 0's 40 brains, training scenarios; training vs held-out Spearman -0.03): no variance, and
+    the press price wasn't the block. Where workers stand (`runs/relay-G3/occupancy_probe.py`, local): outside the
+    area on ~58% of on-shift ticks (4D ~59%), because they don't walk back on their own: the scripted walk alone
+    (`walk_to_shift=true`, the post still moving) cuts it to 0.23; fixing the post alone leaves 0.58. In the gym's
+    EASY rules (`walk_to_shift=true,post_moves=false,post_far_pain=0`; which of the three matters for the ranking is
+    unread) the far share is 0.010 (same statistic) and ranks brains (Spearman 0.81), and 8 generations raised the
+    kept 10's held-out median 0.015 -> 0.063 (`snapshots/dg-easy-gym-2d`, 21 min; the saved generation was picked on
+    those held-out seeds, a small winner's curse: generations 5-6 read 0.056), with the near station 0.32 -> 0.12.
+    It is wandering, with no aim: hiding the task senses cuts the far share 10x (0.063 -> 0.006), yet by the brains'
+    own moves (scripted walk-in steps left out: `runs/relay-G3/heading_probe.py`, local) net steps toward the open
+    station went from +0.024 / +0.002 (near / far) to -0.045 / -0.029, while their own steps away rose ~0.02 -> ~0.12:
+    an open task makes these brains walk about, and a 20-tick window pays that by chance. 4D has nothing to select
+    even with the easy rules (16 far tasks done of 88,366). Next (card G3-b, updated): from this pool, step the window
+    down 20 -> 12 -> 8 -> 4, where wandering pays less; 4D needs a longer window or a graded score first. View:
+    `view-2d.bat` case 17.
 
 ### G1b, the manager net's memory options in the chime world (waiting on 5zorro, card O3c-m)
 Card O3c-m's memory options for a subnet from another hall (clamp, own memory paused, reset on
@@ -179,7 +183,7 @@ What this means for MR1-MR4:
 | MR2c sparse-food world | parked by 5zorro 2026-11-18 |
 | MR3 G1a the chime gym | done 2026-11-30 (no skill) |
 | MR3 G2 sandboxing first, then the chime; effort | done 2026-12-05 (no skill) |
-| MR3 G3 the scripted chime where guessing costs | in progress: the rerun with per-NPC tasks done 2026-12-11 (G3r-1 to G3r-4 in 2D: no chime skill; 4D not run, since no pool follows a shown direction); the chime stages built, not run; the direction gym DG-1, DG-2, check (ii) and the easy gym done (2D: without the commute selection grows wandering on an open task, not aim; 4D: nothing to select), the window step-down waits on card G3-b; G3 done 2026-12-06 (no skill) |
+| MR3 G3 the scripted chime where guessing costs | in progress: the rerun with per-NPC tasks done 2026-12-11 (G3r-1 to G3r-4 in 2D: no chime skill; 4D not run, since no pool follows a shown direction); the chime stages built, not run; the direction gym DG-1, DG-2, check (ii) and the easy gym done (2D: in the easy rules selection grows wandering on an open task, with no aim; 4D: nothing to select), the window step-down waits on card G3-b; G3 done 2026-12-06 (no skill) |
 | MR3 G1b the manager net's memory options | waiting on 5zorro (card O3c-m) |
 | The obstruction gym | not started (needs a sight model) |
 | MR4 one brain vs two nets | superseded by plan-occupations O3 (one brain vs two on a real second job) |
