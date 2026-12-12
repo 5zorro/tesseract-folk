@@ -73,11 +73,16 @@ estimate from a timed smoke).
   (`--parts moves`), from TL's 2D pool, 8 generations at 16 scenarios. Measure: the saved pool's cue check (cue 1
   minus cue 0, held out) against the bar +0.05. Transition points: DG-1 the area's cue check on the start pool;
   DG-2 the gym run and its cue check, recorded. The chime stages follow only on a pool that passes the bar.
-  - **DG-1 (2D):** the 4 x 5 area left the share unchanged (0.136 vs 0.135), so covering isn't the escape; a probe put
-    82-84% of tasks done at station 0 (a lower bound). Changed to the far-station score (`--stages direction`,
+  - **Updated after DG-2:** the measure became the far station's share (not the cue check), in the default 2 x 3 area
+    (a bigger one can't move station 0 off the post's cell).
+  - **DG-1 (2D):** the 4 x 5 area left the share unchanged (0.136 vs 0.135), so covering isn't the escape; a probe (DG-1b)
+    put 82-84% of tasks done at station 0 (a lower bound). Changed to the far-station score (`--stages direction`,
     `StationTally`), since a bigger area can't move station 0 off the post's cell.
-  - **DG-2 (2D, 47 min):** gen 0 did 0.15% of far tasks (best brain 0.0057); selection stopped pressing by gen 3
-    (`runs/relay-G3/dg-gym-2d.json`). Slow thinking (predictions.md, after DG-2) points next to (a) no variance and
+  - **DG-2 (2D, 47 min):** selection stopped pressing by gen 3 (`runs/relay-G3/dg-gym-2d.json`; its kept group is
+    `snapshots/dg-gym-2d`, brains that never press: not a pool to build on). Void in part: its station tally missed
+    tasks done on meal-break ticks (the fresh review's F1; fixed, guarded by a test), so it read 0.15% of far tasks
+    where the fixed tally reads ~1% (TL's first brain, 4 worlds) and the far pay it selected on was ~5x too low; to be
+    rerun with the fixed tally. Slow thinking (predictions.md, after DG-2) points next to (a) no variance and
     (b) the press price: check (ii), gen 0 with 20-tick windows and no press price (~3 min), then the gym there
     and the window stepped down, which waits on card G3-b (R7's 4 h).
 

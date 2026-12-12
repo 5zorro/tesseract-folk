@@ -173,7 +173,7 @@ def test_a_task_pool_brain_gets_the_chime_columns_where_the_layout_puts_them(dim
     new = chime_probe(dims, 1)                       # + chime and buffer, between the task and the filler
     b = old.npcs[0].brain
     b = type(b)(np.arange(b.w1.size, dtype=float).reshape(b.w1.shape) + 1.0, b.b1, b.w2, b.b2, b.memory, b.worker)
-    fitted = task_gym.fit_pool(b, new, "chime")
+    fitted = task_gym.fit_pool(b, new)
     assert fitted.n_in == new.n_inputs
     base_old = old.sense_layout()["work"].stop - sandbox.inputs(old.cfg)
     base_new = new.sense_layout()["work"].stop - sandbox.inputs(new.cfg)
@@ -201,13 +201,11 @@ def test_the_chime_stages_keep_the_brains_shape_and_fade_the_cue():
     assert all(s.cfg.sandbox_chime and s.cfg.sandbox_chime_memory == 12 and s.cfg.sandbox_per_npc for s in sims)
 
 
-@pytest.mark.parametrize("dims", [2, 4])
-def test_the_station_tally_counts_a_far_task_done_and_matches_the_engine(dims):
-    """DG-2: a worker standing on its own named station and pressing does the task; the tally puts it at that
-    station, its total matches the engine's sandbox_done counter, and a far task counts only at station 1."""
+def tally_one_task(dims, seed):
+    """One worker's first own task, pressed from its station: (the station, the tally)."""
     from sim import sandbox
     from test_sandbox import BASE, Do
-    sim = Simulation(Config(**{**BASE, "dims": dims, "sandbox_per_npc": True, "sandbox_chime": True,
+    sim = Simulation(Config(**{**BASE, "dims": dims, "seed": seed, "sandbox_per_npc": True, "sandbox_chime": True,
                                "sandbox_chime_delay": 2, "sandbox_chime_cue": 1.0, "sandbox_gap": 50}))
     npc = sim.npcs[0]
     npc.pos = tuple(sim.posts[0][0])
@@ -228,4 +226,31 @@ def test_the_station_tally_counts_a_far_task_done_and_matches_the_engine(dims):
         sim.step()
         tally.after()
     assert sim.stats.window.get("sandbox_done", 0) == 1
-    assert tally.far_done == int(st == 1) and tally.station_miscount == 0
+    return st, tally
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_the_station_tally_counts_a_task_done_at_either_station(dims):
+    """DG-2: a worker standing on its own named station and pressing does the task; the tally puts it at that
+    station (both stations covered, over seeds) and matches the engine's sandbox_done counter."""
+    seen = {}
+    for seed in range(1, 40):
+        st, tally = tally_one_task(dims, seed)
+        assert tally.far_done == int(st == 1) and tally.station_miscount == 0
+        seen[st] = True
+        if len(seen) == 2:
+            break
+    assert set(seen) == {0, 1}
+
+
+def test_the_station_tally_agrees_with_the_engine_through_meal_breaks():
+    """The fresh review's F1: the meal-break pay clears the owed tally before a press, so the tally reads the
+    record's NEXT instead. A short direction-stage world of random brains: every tick's count matches the engine's."""
+    scale, wage = task_gym.WORLD[2]
+    rules = task_gym.stage_rules(2, scale, wage, 1, {"sandbox_effort": 0.0}, "direction")
+    sim = Simulation(Config(**{**rules, "initial_npcs": 1}))
+    rows = task_gym.measure((0, sim.npcs[0].brain, rules, [1, 2], 400, 20))
+    assert all(r["station_miscount"] == 0 and r["far_done"] <= r["far_opened"] for r in rows)
+    assert sum(r["far_opened"] for r in rows) > 0
+
+

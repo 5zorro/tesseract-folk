@@ -88,13 +88,18 @@ def fit(brain, sim):
     return brain
 
 
+def sandbox_offset(sim) -> int:
+    """The index of the first sandbox sense in `sim`'s input vector: the sandbox senses end the work senses."""
+    return sim.sense_layout()["work"].stop - sandbox.inputs(sim.cfg)
+
+
 def insert_sandbox_groups(brain, sim, names: tuple):
     """`brain` with zero-weight inputs for the sandbox sense groups `names` (e.g. ("chime", "buffer")), inserted
     where `sim`'s layout puts them. `fit`'s widen only appends, which is right for a trailing group but puts a middle
     one (the chime and its buffer come before the filler and the count-up, `sandbox.layout`) on the wrong senses.
     The caller names the groups the brain lacks: a brain doesn't record its senses. Raises unless the result has
     `sim`'s input count (call it before `fit`)."""
-    base = sim.sense_layout()["work"].stop - sandbox.inputs(sim.cfg)   # the sandbox senses end the work senses
+    base = sandbox_offset(sim)
     at, missing = [], 0
     for name, start, size in sandbox.layout(sim.cfg):
         if name in names:

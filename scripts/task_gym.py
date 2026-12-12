@@ -44,6 +44,15 @@ rounds raised countdowns only to 11% of the hand-built script's and left the cou
     python scripts/task_gym.py --dims 2 --out runs/relay-TL/gym-2d.json --save snapshots/tl-gym-2d
     python scripts/task_gym.py --dims 4 --out runs/relay-TL/gym-4d.json --save snapshots/tl-gym-4d
     python scripts/task_gym.py --report-only --out runs/relay-TL/gym-2d.json
+    python scripts/task_gym.py --stages chime --pool snapshots/tl-gym-2d-s2x16b --scenarios 16 --out ... --save ...
+    python scripts/task_gym.py --deaf snapshots/<a chime-trained pool> --scenarios 16 --out ...
+    python scripts/task_gym.py --stages direction --parts moves --gens 8 0 0 0 --pool ... --scenarios 16 --out ...
+
+Relay item G3 added (plan-memory-reaction MR3 "The chime on task-trained brains"; the AI-LLM's design, vetoable):
+`--stages chime` (CHIME_STAGES: the chime and its buffer in the TL world, the cue faded 1 / 0.5 / 0.25 / 0; a pool
+without the chime gets its columns by `fit_pool`), `--deaf` (tasks done as saved minus chime-and-buffer-zeroed, cue
+0, held out) and `--stages direction` (DIRECTION_STAGES: scored on the far station's tasks only, counted by
+`StationTally`, which `far` in the report reads).
 
 The report adds, per stage, the median Spearman between a kept brain's training and held-out score: near 0, the
 scenarios don't rank brains and selection picks luck (TL3b, check SB).
@@ -67,7 +76,7 @@ from sim.config import Config  # noqa: E402
 from sim.nursery import load_brain_pool  # noqa: E402
 from sim.simulation import Batch, Simulation  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
-from o2_race import clonal_world, fit, insert_sandbox_groups  # noqa: E402
+from o2_race import clonal_world, fit, insert_sandbox_groups, sandbox_offset  # noqa: E402
 from o2_race_loop import scenario_seeds  # noqa: E402
 from pg_gym import HOLDOUT_FROM, refuse_existing, save_pool, vary_weights  # noqa: E402
 from bs_distinct import brain_key  # noqa: E402
@@ -107,10 +116,10 @@ def stage_rules(dims: int, scale: float, wage: float, stage: int, extra: dict, s
     return {**tl_world.world(scale, dims, wage, STAGE_SETS[stages][stage][1]), **GYM_ONLY, **extra}
 
 
-def fit_pool(brain, sim, stages: str):
+def fit_pool(brain, sim):
     """A pool brain fitted to the gym's world: in a world with the chime (--stages chime or direction), a brain from
     a world without it gets zero-weight chime and buffer inputs where the layout puts them (before the filler and the
-    count-up), first. `stages` is kept for the callers' record; the world decides."""
+    count-up), first (`o2_race.fit` alone would append them: gotchas.md)."""
     if sim.cfg.sandbox_chime and brain.n_in < sim.n_inputs:
         brain = insert_sandbox_groups(brain, sim, CHIME_GROUPS)
     return fit(brain, sim)
@@ -118,9 +127,10 @@ def fit_pool(brain, sim, stages: str):
 
 def deafen(brain, sim):
     """`brain` (fitted to `sim`) with the chime and buffer inputs zeroed, in its memory and worker nets too: the
-    deaf control of the chime check."""
+    deaf control of the chime check. `g1_gym.versions` zeroes the forager's only (its pools are one-net brains);
+    the two differ on purpose-built pools only (openitems, leg-20261211-170407)."""
     cols = []
-    base = sim.sense_layout()["work"].stop - sandbox.inputs(sim.cfg)
+    base = sandbox_offset(sim)
     for name, start, size in sandbox.layout(sim.cfg):
         if name in CHIME_GROUPS:
             cols += range(base + start, base + start + size)
@@ -150,7 +160,7 @@ def task_parts(sim, parts: str = "sandbox") -> tuple[list[int], list[int]]:
     rows = [sim.actions.index("sandbox")]
     if parts == "moves":
         rows += [i for i, name in enumerate(sim.actions) if name.startswith("move")]
-    return rows, list(range(work.stop - sandbox.inputs(sim.cfg), work.stop))
+    return rows, list(range(sandbox_offset(sim), work.stop))
 
 
 def food_per_tick(sim) -> float:
@@ -178,9 +188,10 @@ def world_at(rules: dict, seed: int, founders: int, brain) -> Simulation:
 class StationTally:
     """One world's per-NPC countdowns opened and done at the far station (station 1), read around each tick: the
     engine counts tasks done but not where. A task was done at station k when its owner's record was open at k
-    before the tick, is closed after it, and the owner's owed-task tally (`sim.sandbox_done`) rose; a count-up done
-    by the same worker on a tick its countdown expired would be miscounted, so the tick's count is checked against
-    the engine's own `sandbox_done` counter and any difference kept (`station_miscount`)."""
+    before the tick and a press closed it (`sandbox._close` sets NEXT to tick + 1 + sandbox_gap; an expiry sets
+    tick + gap, a shift's end 0). The owed-task tally can't tell: the meal-break pay clears it before the press
+    (the fresh review, leg-20261211-170407). Each tick's count is checked against the engine's `sandbox_done`
+    counter and any difference kept (`station_miscount`). Only in chime worlds (`measure`)."""
 
     def __init__(self, sim):
         self.sim = sim
@@ -190,16 +201,16 @@ class StationTally:
         s = self.sim
         self.open = {k: (int(t[sandbox.STATION]), int(t[sandbox.OPENED])) for k, t in s.npc_tasks.items()
                      if t[sandbox.STATION] >= 0}
-        self.owed = dict(s.sandbox_done)
         self.engine_done = s.stats.window.get("sandbox_done", 0)
 
     def after(self) -> None:
         s, done = self.sim, 0
+        pressed = s.tick + 1 + s.cfg.sandbox_gap        # s.tick: the tick just run (as `measure` reads it)
         for k, t in s.npc_tasks.items():
             was = self.open.get(k)
             if t[sandbox.STATION] >= 0 and was != (int(t[sandbox.STATION]), int(t[sandbox.OPENED])):
                 self.far_opened += int(t[sandbox.STATION] == 1)
-            if was and t[sandbox.STATION] < 0 and s.sandbox_done.get(k, 0) > self.owed.get(k, 0):
+            if was and t[sandbox.STATION] < 0 and t[sandbox.NEXT] == pressed:
                 done += 1
                 self.far_done += int(was[0] == 1)
         self.station_miscount += abs(done - (s.stats.window.get("sandbox_done", 0) - self.engine_done))
@@ -214,7 +225,9 @@ def measure(task: tuple) -> list[dict]:
     P = batch.pop
     shift, npc_ticks = [0] * len(sims), [0] * len(sims)
     tallies = [StationTally(s) for s in sims]
-    per_npc = sims[0].cfg.sandbox_per_npc
+    # chime worlds only: there a task's station is random and it opens 2 ticks before it can be done; without the
+    # chime a task can open and be done in one tick, unseen by `before` (the fresh review's F2), and stations alternate
+    per_npc = bool(sims[0].cfg.sandbox_per_npc and sims[0].cfg.sandbox_chime)
     for _ in range(ticks):
         if per_npc:
             for tl in tallies:
@@ -237,7 +250,8 @@ def measure(task: tuple) -> list[dict]:
 
 def totals(rows: list[dict], kinds: tuple, cfg, price: float) -> dict:
     """Sums over a brain's worlds, its score (food per 1,000 shift ticks) and the measures beside it."""
-    t = {c: sum(r.get(c, 0) for r in rows) for c in COUNTS + STATION_COUNTS}   # files before DG-2 lack the far
+    t = {c: sum(r[c] for r in rows) for c in COUNTS}
+    t.update({c: sum(r.get(c, 0) for r in rows) for c in STATION_COUNTS})      # files before DG-2 lack them
     sh, n = sum(r["shift_ticks"] for r in rows), sum(r["npc_ticks"] for r in rows)
     pay = {"countdown": cfg.sandbox_wage * t["sandbox_done"], "countup": cfg.sandbox_wage * t["sandbox_countup_done"],
            "filler": cfg.sandbox_filler_wage * t["sandbox_filler_done"], "far": cfg.sandbox_wage * t["far_done"]}
@@ -281,7 +295,7 @@ def run(a, measure=measure, executor=None) -> dict:
     first = probes[stages[0]]
     assert len({p.n_inputs for p in probes.values()}) == 1, "every stage must keep the brain's shape"
     parts = task_parts(first, a.parts)
-    hall = distinct([fit_pool(e["brain"], first, a.stages) for e in load_brain_pool(ROOT / a.pool)])[: a.entries or None]
+    hall = distinct([fit_pool(e["brain"], first) for e in load_brain_pool(ROOT / a.pool)])[: a.entries or None]
     hall = hall[: a.size]                                     # generation 0 is --size brains, at most
     if not hall:
         raise SystemExit(f"no brains in {a.pool}")
@@ -342,7 +356,7 @@ def deaf_check(a, measure=measure, executor=None) -> dict:
     rules = stage_rules(a.dims, a.scale, a.wage, stage, a.extra, "chime")
     probe = Simulation(Config(**{**rules, "initial_npcs": 1}))
     cfg, price = probe.cfg, press_price(probe)
-    brains = distinct([fit_pool(e["brain"], probe, "chime") for e in load_brain_pool(ROOT / a.deaf)])
+    brains = distinct([fit_pool(e["brain"], probe) for e in load_brain_pool(ROOT / a.deaf)])
     brains = brains[: a.entries or None]
     held = scenario_seeds(HOLDOUT_FROM, a.scenarios)
     tasks = [(2 * i + v, deafen(b, probe) if v else b, rules, held, a.ticks, a.founders)
@@ -379,7 +393,8 @@ def line(gen: dict) -> None:
           f"best {max(t['score'] for t in alls):.2f}; kept countdown {med(kept, 'countdown'):.3f} countup "
           f"{med(kept, 'countup'):.3f} spoiled {med(kept, 'spoiled'):.3f} filler/1k {med(kept, 'filler_k'):.1f} "
           f"refused/1k {med(kept, 'refused_k'):.0f}; held-out median score {gen['held_median_score']:.2f} countdown "
-          f"{gen['held_median_countdown']:.3f} far {gen.get('held_median_far', float('nan')):.3f} countup {gen['held_median_countup']:.3f} filler/1k "
+          f"{gen['held_median_countdown']:.3f} far {gen.get('held_median_far', float('nan')):.3f} countup "
+          f"{gen['held_median_countup']:.3f} filler/1k "
           f"{gen['held_median_filler_k']:.1f} refused/1k {gen['held_median_refused_k']:.0f} collapses/1k "
           f"{gen['held_median_collapses_k']:.2f} spawns {sum(t['spawns'] for t in gen['held'])}", flush=True)
 
@@ -389,7 +404,8 @@ def report(saved: dict) -> None:
     print(f"TL task gym, {s['dims']}D, start {s['pool']}, hunger x{s['scale']} wage {s['wage']}, {s['size']} brains a "
           f"generation, keep {s['keep']}, {s['scenarios']} scenarios x {s['ticks']} ticks x {s['founders']} founders")
     print("score = sandbox pay minus the presses' effort, food per 1,000 on-shift ticks (the stage's kinds); "
-          "countdown and countup = done / opened; medians of the kept group, then of it on held-out scenarios")
+          "countdown and countup = done / opened; far = the far station's countdowns done / opened (chime worlds "
+          "only, StationTally); medians of the kept group, then of it on held-out scenarios")
     table = STAGE_SETS[s.get("stages", "tasks")]      # files from before G3's chime stages are "tasks"
     for st in sorted({g["stage"] for g in saved["generations"]}):
         print(f"  stage {st}: {table[st][0]} (scores {', '.join(table[st][2])})")
@@ -459,39 +475,37 @@ def main() -> None:
         saved = json.loads((ROOT / a.out).read_text())
         deaf_report(saved) if "deaf_check" in saved else report(saved)
         return
+    if a.dims not in WORLD and (a.scale is None or a.wage is None or (a.pool is None and not a.deaf)):
+        ap.error(f"no default world or pool for --dims {a.dims}: give --scale, --wage and --pool")
+    scale, wage = WORLD.get(a.dims, (a.scale, a.wage))
+    a.scale = scale if a.scale is None else a.scale
+    a.wage = wage if a.wage is None else a.wage
+    a.extra = parse_overrides(a.set) if a.set else {}
     if a.deaf:
         if not a.out:
             ap.error("--deaf needs --out")
-        scale, wage = WORLD.get(a.dims, (a.scale, a.wage))
-        a.scale = scale if a.scale is None else a.scale
-        a.wage = wage if a.wage is None else a.wage
-        a.extra = parse_overrides(a.set) if a.set else {}
         saved = deaf_check(a)
-        out = ROOT / a.out
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(saved, default=float))
+        write_out(a.out, saved)
         deaf_report(saved)
         return
     if not any(a.gens):
         ap.error("--gens are all 0: nothing to run")
     if not (a.smoke or a.out):
         ap.error("--out is needed (except with --smoke)")
-    if a.dims not in WORLD and (a.scale is None or a.wage is None or a.pool is None):
-        ap.error(f"no default world or pool for --dims {a.dims}: give --scale, --wage and --pool")
     refuse_existing(ap, a.save)
     a.pool = a.pool or POOLS[a.dims]
-    scale, wage = WORLD.get(a.dims, (a.scale, a.wage))
-    a.scale = scale if a.scale is None else a.scale
-    a.wage = wage if a.wage is None else a.wage
-    a.extra = parse_overrides(a.set) if a.set else {}
     if a.smoke:
         a.entries, a.size, a.keep, a.gens, a.scenarios, a.ticks = 2, 4, 2, [1, 1, 1, 1], 2, 300
     saved = run(a)
     if a.out:
-        out = ROOT / a.out
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(saved, default=float))
+        write_out(a.out, saved)
     report(saved)
+
+
+def write_out(path: str, saved: dict) -> None:
+    out = ROOT / path
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(saved, default=float))
 
 
 if __name__ == "__main__":

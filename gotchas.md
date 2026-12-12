@@ -198,6 +198,22 @@ Traps that already bit us, by area. Add to this when something surprises you.
   prayer score. Status: by design (the docstring says "including spamming during the cooldown"). Guarded by:
   `scripts/pr_gym.py` reports ignored prayers. Found in: `predictions.md` item PR, PR1-14.
 
+- **`o2_race.fit` appends missing inputs, so a pool from a world without the chime is seated wrongly in a chime world
+  that also has the filler or the count-up (found 2026-12-11).** The sandbox groups go task, chime, buffer, filler,
+  count-up (`sandbox.layout`); widening appends at the end, so the old filler and count-up weights land on the chime
+  and buffer senses. `g1_gym.versions` caught it with its empty-chime assert; `scripts/view.py` would not.
+  Status: fixed for the task gym (`o2_race.insert_sandbox_groups`, `task_gym.fit_pool`); the viewer and `fit` itself
+  unchanged (openitems). Guarded by: `tests/test_task_gym.py` (the columns move with their groups, 2D and 4D).
+  Found in: predictions.md, item G3 rerun, G3N-5.
+- **A worker's tasks done "at a station" can't be read from a record closing early (found 2026-12-11).** A task
+  record closes the same way when done, at a shift's end and (one tick later) when expired; a probe that counted
+  early closes as done put 90 tasks at the far station where a gym that also checks the owner's owed tally found
+  ~1% (and a first version of that gym, reading the owner's owed tally, missed dones on meal-break ticks, where the pay
+  clears the tally before the press: 0.15%). Status: noted. Guarded by: `task_gym.StationTally` checks each tick against the engine's `sandbox_done`
+  counter (`station_miscount`). Found in: predictions.md, DG-1b and DG-2.
+- **Founders take a post only at `adult_age` (300 ticks):** a smoke run of a posts world shorter than that opens no
+  per-NPC task at all (per-post tasks still open, with no one to work them). Found in: G3r-2's smoke, 2026-12-11.
+
 ## Time and aging
 - **Collapses add `collapse_age_penalty` of age** (300 since 2026-11-02, 600 in
   the nursery). A few collapses can use up most of the 1,500 years before

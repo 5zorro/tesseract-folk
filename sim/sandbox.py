@@ -179,8 +179,9 @@ def check_settings(cfg) -> None:
 def input_groups(cfg) -> tuple:
     """The sandbox senses' groups, in sense order (see the module docstring): the open task's
     2 + dims, the chime's N_STATIONS with sandbox_chime, the chime buffer's N_STATIONS with
-    sandbox_chime_memory, the filler's 2 + dims, the count-up's 2 + dims (`_layout`). Each is a trailing group a pool's brains may lack (sim/nursery.py
-    seed_brains widens them with zero weights), so a sandbox pool seeds a chime world."""
+    sandbox_chime_memory, the filler's 2 + dims, the count-up's 2 + dims (`_layout`). Widening by appending (sim/nursery.py
+    seed_brains, `o2_race.fit`) seats a pool correctly only when its missing groups are the last ones: a pool without
+    the chime in a world with the filler or count-up needs `o2_race.insert_sandbox_groups` (gotchas.md)."""
     return tuple(size for _, _, size in _layout(cfg))
 
 
