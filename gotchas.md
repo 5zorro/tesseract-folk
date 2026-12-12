@@ -211,6 +211,17 @@ Traps that already bit us, by area. Add to this when something surprises you.
   ~1% (and a first version of that gym, reading the owner's owed tally, missed dones on meal-break ticks, where the pay
   clears the tally before the press: 0.15%). Status: noted. Guarded by: `task_gym.StationTally` checks each tick against the engine's `sandbox_done`
   counter (`station_miscount`). Found in: predictions.md, DG-1b and DG-2.
+- **In TL's world a shift is mostly a commute (found 2026-12-11).** `post_moves` draws each post's cell anew at its first
+  off-shift tick and `walk_to_shift=false` leaves workers to walk back, so on shift they stand outside the area on
+  ~58% of ticks (2D; 4D ~59%) while their tasks already open. A score on work at a far station there sees no
+  difference between brains (Spearman -0.03); with the post fixed and the walk scripted it ranks them (0.81). Before
+  blaming the brains for not reaching a station, read where they stand. Status: noted. Guarded by: none (a probe,
+  `runs/relay-G3/occupancy_probe.py`). Found in: predictions.md, "Check (ii)", OC-1, OC-2, G3D-3.
+- **"Hide the cue" hides more than the direction:** `sandbox_chime_cue=0` zeroes all three task senses (open, time
+  left, direction), so a drop at cue 0 shows a brain reacts to an open task, not that it follows the direction. Count
+  steps that close on the open station minus steps that open from it, per station, to tell aim from wandering
+  (`runs/relay-G3/heading_probe.py`; a closing rate alone rises with any extra walking). Status: noted. Found in:
+  predictions.md G3D-6 to G3D-9.
 - **Founders take a post only at `adult_age` (300 ticks):** a smoke run of a posts world shorter than that opens no
   per-NPC task at all (per-post tasks still open, with no one to work them). Found in: G3r-2's smoke, 2026-12-11.
 
