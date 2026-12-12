@@ -19,7 +19,8 @@ on-shift memory from the first race (`o3c_two_halls.clamp_memory`, the O3c clamp
 Measured per chime event (a post's chime, and each of its workers in the post's area or within
 reach at the chime): whether the worker stood on the named station (hit) and on the other one
 (wrong) at the end of any tick from the one before the task can be worked to the one before it
-closes (where it must stand to work it). The skill is hits minus wrongs, per worker-event: 0 for a
+closes (where it must stand to work it). With `sandbox_per_npc` (through --set; relay item G3's rerun) each
+worker's own task chimes to it alone, and an event is one worker's chime, counted when it is near its post. The skill is hits minus wrongs, per worker-event: 0 for a
 worker that ignores the chime (the station is a coin toss), 1 for one that always goes to the
 named station and never the other. Measured, not scored or selected on (rule 6): this script ranks
 nothing; it reports whether any version beats the deaf floor and whether memory carries it (memory
@@ -75,20 +76,26 @@ class ChimeWatch(MemWatch):
         sim, cfg, P = self.sim, self.sim.cfg, self.sim.pop
         live = sim._by_id(P.live(sim.index))
         ids = P.id[live]
-        for p, (cell, _) in enumerate(sim.posts):
-            if not sandbox.chiming(sim, p):
-                continue
-            t = sim.tasks[p]
-            w = live[P.post[live] == p]
-            near = [int(P.id[s]) for s in w
-                    if within_reach(P.pos[s], cell, cfg.size) or sandbox.in_area(cfg, P.pos[s], cell)]
-            st = int(t[sandbox.STATION])
-            self.events_seen += 1
-            self.events.append({"ids": set(near), "named": sandbox.station_cell(cfg, cell, st),
-                                "other": sandbox.station_cell(cfg, cell, 1 - st),
-                                "from": int(t[sandbox.OPENED]) - 1,
-                                "to": int(t[sandbox.OPENED]) + cfg.sandbox_task_ticks - 2,
-                                "hit": set(), "wrong": set()})
+
+        def near(s, cell) -> bool:
+            return bool(within_reach(P.pos[s], cell, cfg.size) or sandbox.in_area(cfg, P.pos[s], cell))
+
+        if cfg.sandbox_per_npc:
+            # G3 rerun (G3r-3, the AI-LLM's design under carry-on rule R3, docs/plan-memory-reaction.md MR3):
+            # each worker's own task chimes to it alone, so an event is one worker's chime, counted for it
+            # when it is near its post at the chime (as a post's workers are below). `sandbox._chiming` is
+            # the engine's own chime test on one record; the public `sandbox.chiming` reads per-post tasks only.
+            for s in live[P.post[live] >= 0]:
+                t = sim.npc_tasks.get(int(P.id[s]))
+                if t is None or not sandbox._chiming(sim, t):
+                    continue
+                cell = sim.posts[int(P.post[s])][0]
+                self._open(t, cell, {int(P.id[s])} if near(s, cell) else set())
+        else:
+            for p, (cell, _) in enumerate(sim.posts):
+                if sandbox.chiming(sim, p):
+                    w = live[P.post[live] == p]
+                    self._open(sim.tasks[p], cell, {int(P.id[s]) for s in w if near(s, cell)})
         if not self.events:
             return
         where = {int(i): tuple(int(v) for v in P.pos[s]) for i, s in zip(ids, live)}
@@ -109,6 +116,16 @@ class ChimeWatch(MemWatch):
             else:
                 keep.append(e)
         self.events = keep
+
+    def _open(self, t: list, cell, ids: set) -> None:
+        """One chime event on task record t (at the post at `cell`), for the worker ids that heard it near."""
+        cfg, st = self.sim.cfg, int(t[sandbox.STATION])
+        self.events_seen += 1
+        self.events.append({"ids": ids, "named": sandbox.station_cell(cfg, cell, st),
+                            "other": sandbox.station_cell(cfg, cell, 1 - st),
+                            "from": int(t[sandbox.OPENED]) - 1,
+                            "to": int(t[sandbox.OPENED]) + cfg.sandbox_task_ticks - 2,
+                            "hit": set(), "wrong": set()})
 
     def result(self) -> dict:
         return {"mem_sum": np.atleast_1d(self.total).tolist(), "mem_n": self.n, "chimes": self.events_seen,

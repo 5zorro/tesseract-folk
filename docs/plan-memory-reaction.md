@@ -129,7 +129,7 @@ What this means for MR1-MR4:
 | MR2c sparse-food world | parked by 5zorro 2026-11-18 |
 | MR3 G1a the chime gym | done 2026-11-30 (no skill) |
 | MR3 G2 sandboxing first, then the chime; effort | done 2026-12-05 (no skill) |
-| MR3 G3 the scripted chime where guessing costs | in progress (relay item G3: the rerun with per-NPC tasks; G3r-1 the design done 2026-12-11, next G3r-2 the loop); G3 done 2026-12-06 (no skill) |
+| MR3 G3 the scripted chime where guessing costs | in progress (relay item G3: the rerun with per-NPC tasks; G3r-1 the design done 2026-12-11; G3r-3 the gym's per-NPC chime events built and tested 2026-12-11 (`scripts/g1_gym.py` `ChimeWatch`, `tests/test_g1_gym.py`, 2D and 4D); G3r-2 the loop running (`runs/relay-G3/commands.txt` "rerun loop"), then G3r-4); G3 done 2026-12-06 (no skill) |
 | MR3 G1b the manager net's memory options | waiting on 5zorro (card O3c-m) |
 | The obstruction gym | not started (needs a sight model) |
 | MR4 one brain vs two nets | superseded by plan-occupations O3 (one brain vs two on a real second job) |

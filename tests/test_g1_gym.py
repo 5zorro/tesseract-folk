@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -57,3 +58,29 @@ def test_the_deaf_version_silences_the_chime_buffer_too(tmp_path):
     out = g1_gym.versions(str(tmp_path), rules, 2, trained=True)
     deaf, trained = out[0][2], out[1][2]
     assert np.all(deaf.w1[:, -4:] == 0) and np.all(deaf.w1[:, :-4] == 1.0) and np.all(trained.w1 == 1.0)
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_per_npc_chimes_are_each_workers_own(dims):
+    """G3's rerun (sandbox_per_npc): each worker's own task chimes to it alone; standing on one's own named
+    station is a hit, on one's own other station a wrong, whatever the other worker's task names."""
+    sim = Simulation(Config(**{**GYM, "dims": dims, "initial_npcs": 2, "sandbox_per_npc": True}))
+    watch = g1_gym.ChimeWatch(sim)
+    for npc in sim.npcs:
+        npc.pos = tuple(sim.posts[0][0])
+    sim.overrides = {npc.id: Do("stay") for npc in sim.npcs}
+    for _ in range(5):                             # until both workers' own chimes have sounded
+        sim.step()
+        watch.after_tick()
+        if watch.events_seen >= 2:
+            break
+    assert watch.events_seen == 2 and all(int(n.post) == 0 for n in sim.npcs)
+    a, b = sim.npcs
+    for npc, k in ((a, 0), (b, 1)):                # a on its named station, b on its other one
+        st = sim.npc_tasks[int(npc.id)][sandbox.STATION]
+        npc.pos = sandbox.station_cell(sim.cfg, sim.posts[0][0], st if k == 0 else 1 - st)
+    for _ in range(10):
+        sim.step()
+        watch.after_tick()
+    r = watch.result()
+    assert r["chimes"] == 2 and r["worker_events"] == 2 and r["hits"] == 1 and r["wrongs"] == 1
