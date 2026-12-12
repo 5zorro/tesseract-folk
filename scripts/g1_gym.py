@@ -83,11 +83,10 @@ class ChimeWatch(MemWatch):
         if cfg.sandbox_per_npc:
             # G3 rerun (G3r-3, the AI-LLM's design under carry-on rule R3, docs/plan-memory-reaction.md MR3):
             # each worker's own task chimes to it alone, so an event is one worker's chime, counted for it
-            # when it is near its post at the chime (as a post's workers are below). `sandbox._chiming` is
-            # the engine's own chime test on one record; the public `sandbox.chiming` reads per-post tasks only.
+            # when it is near its post at the chime (as a post's workers are below).
             for s in live[P.post[live] >= 0]:
                 t = sim.npc_tasks.get(int(P.id[s]))
-                if t is None or not sandbox._chiming(sim, t):
+                if t is None or not sandbox.record_chiming(sim, t):
                     continue
                 cell = sim.posts[int(P.post[s])][0]
                 self._open(t, cell, {int(P.id[s])} if near(s, cell) else set())

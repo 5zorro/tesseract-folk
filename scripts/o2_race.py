@@ -50,6 +50,7 @@ from sim.simulation import Batch  # noqa: E402
 from sim.nursery import add_new_outputs, grow_to_world  # noqa: E402
 from sim.snapshot import load_snapshot  # noqa: E402
 from sim.stats import CAUSES  # noqa: E402
+from sim import sandbox  # noqa: E402
 from sim.sandbox import SANDBOX_COUNTERS  # noqa: E402
 from arena import components, spearman, tests_for  # noqa: E402
 from m3_ladder import ROOT  # noqa: E402
@@ -85,6 +86,23 @@ def fit(brain, sim):
     if sim.cfg.worker_net and brain.worker is None:
         brain = brain.split_worker()
     return brain
+
+
+def insert_sandbox_groups(brain, sim, names: tuple):
+    """`brain` with zero-weight inputs for the sandbox sense groups `names` (e.g. ("chime", "buffer")), inserted
+    where `sim`'s layout puts them. `fit`'s widen only appends, which is right for a trailing group but puts a middle
+    one (the chime and its buffer come before the filler and the count-up, `sandbox.layout`) on the wrong senses.
+    The caller names the groups the brain lacks: a brain doesn't record its senses. Raises unless the result has
+    `sim`'s input count (call it before `fit`)."""
+    base = sim.sense_layout()["work"].stop - sandbox.inputs(sim.cfg)   # the sandbox senses end the work senses
+    at, missing = [], 0
+    for name, start, size in sandbox.layout(sim.cfg):
+        if name in names:
+            at += [base + start - missing] * size          # an index of the old brain: earlier missing groups aren't in it
+            missing += size
+    if brain.n_in + len(at) != sim.n_inputs:
+        raise ValueError(f"a brain of {brain.n_in} inputs plus {names} ({len(at)}) isn't this world's {sim.n_inputs}")
+    return brain.insert_inputs(at)
 
 
 def hall(path: Path) -> list[dict]:

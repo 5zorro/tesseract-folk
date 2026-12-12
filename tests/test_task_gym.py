@@ -156,3 +156,76 @@ def test_patience_waits_until_the_stage_has_started(monkeypatch, done, opened, p
     stages = [g["stage"] for g in out["generations"]]
     assert stages == [1] * per_stage + [2] * per_stage
     assert all(len(g["all"]) == 4 for g in out["generations"])
+
+
+# --- G3's chime stages (relay item G3, plan-memory-reaction MR3 "The chime on task-trained brains") ---------------
+
+def chime_probe(dims, stage):
+    scale, wage = task_gym.WORLD[dims]
+    rules = task_gym.stage_rules(dims, scale, wage, stage, {}, "chime")
+    return Simulation(Config(**{**rules, "initial_npcs": 1}))
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_a_task_pool_brain_gets_the_chime_columns_where_the_layout_puts_them(dims):
+    from sim import sandbox
+    _, old = probe(dims, 2)                          # TL's world: task, filler, count-up
+    new = chime_probe(dims, 1)                       # + chime and buffer, between the task and the filler
+    b = old.npcs[0].brain
+    b = type(b)(np.arange(b.w1.size, dtype=float).reshape(b.w1.shape) + 1.0, b.b1, b.w2, b.b2, b.memory, b.worker)
+    fitted = task_gym.fit_pool(b, new, "chime")
+    assert fitted.n_in == new.n_inputs
+    base_old = old.sense_layout()["work"].stop - sandbox.inputs(old.cfg)
+    base_new = new.sense_layout()["work"].stop - sandbox.inputs(new.cfg)
+    lo, ln = ({n: (st, sz) for n, st, sz in sandbox.layout(c)} for c in (old.cfg, new.cfg))
+    for name in ("task", "filler", "countup"):       # every old group's columns moved with it
+        (so, sz), (sn, _) = lo[name], ln[name]
+        assert np.array_equal(fitted.w1[:, base_new + sn:base_new + sn + sz], b.w1[:, base_old + so:base_old + so + sz])
+    for name in task_gym.CHIME_GROUPS:              # the new groups are silent
+        sn, sz = ln[name]
+        assert not fitted.w1[:, base_new + sn:base_new + sn + sz].any()
+    assert np.array_equal(fitted.w1[:, :base_new], b.w1[:, :base_old])    # the senses before the sandbox's unchanged
+    deaf = task_gym.deafen(fitted, new)
+    assert np.array_equal(deaf.w1, fitted.w1)       # nothing to zero yet
+    wired = type(fitted)(np.ones_like(fitted.w1), fitted.b1, fitted.w2, fitted.b2, fitted.memory, fitted.worker)
+    deaf = task_gym.deafen(wired, new)
+    zeroed = np.flatnonzero(~deaf.w1.any(axis=0))
+    want = [base_new + ln[n][0] + k for n in task_gym.CHIME_GROUPS for k in range(ln[n][1])]
+    assert zeroed.tolist() == want
+
+
+def test_the_chime_stages_keep_the_brains_shape_and_fade_the_cue():
+    sims = [chime_probe(2, s) for s in task_gym.CHIME_STAGES]
+    assert len({s.n_inputs for s in sims}) == 1
+    assert [s.cfg.sandbox_chime_cue for s in sims] == [1.0, 0.5, 0.25, 0.0]
+    assert all(s.cfg.sandbox_chime and s.cfg.sandbox_chime_memory == 12 and s.cfg.sandbox_per_npc for s in sims)
+
+
+@pytest.mark.parametrize("dims", [2, 4])
+def test_the_station_tally_counts_a_far_task_done_and_matches_the_engine(dims):
+    """DG-2: a worker standing on its own named station and pressing does the task; the tally puts it at that
+    station, its total matches the engine's sandbox_done counter, and a far task counts only at station 1."""
+    from sim import sandbox
+    from test_sandbox import BASE, Do
+    sim = Simulation(Config(**{**BASE, "dims": dims, "sandbox_per_npc": True, "sandbox_chime": True,
+                               "sandbox_chime_delay": 2, "sandbox_chime_cue": 1.0, "sandbox_gap": 50}))
+    npc = sim.npcs[0]
+    npc.pos = tuple(sim.posts[0][0])
+    sim.overrides = {npc.id: Do("stay")}
+    tally = task_gym.StationTally(sim)
+    for _ in range(5):                              # until its own task is drawn
+        tally.before()
+        sim.step()
+        tally.after()
+        if sim.npc_tasks.get(int(npc.id), [-1])[sandbox.STATION] >= 0:
+            break
+    st = int(sim.npc_tasks[int(npc.id)][sandbox.STATION])
+    assert tally.far_opened == int(st == 1)
+    npc.pos = sandbox.station_cell(sim.cfg, sim.posts[0][0], st)
+    sim.overrides = {npc.id: Do("sandbox")}
+    for _ in range(4):
+        tally.before()
+        sim.step()
+        tally.after()
+    assert sim.stats.window.get("sandbox_done", 0) == 1
+    assert tally.far_done == int(st == 1) and tally.station_miscount == 0

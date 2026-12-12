@@ -48,6 +48,31 @@ next test the relay proposes is the chime in that world (card G3-a).
   or Z5's pool `snapshots/o2-loopZ-best-4d`, smaller.
 - **Transition points:** G3r-1 the design written (this bullet); G3r-2 the loop run and its pool exported; G3r-3 the
   gym's per-NPC chime events built and tested; G3r-4 the gym run, 2D and 4D, recorded.
+- **Results (leg-20261211-170407; predictions.md "item G3 rerun").** G3r-2: the loop ran (2 h 10 min); the kept
+  pool's own-task share fell 0.073 -> 0.054 from round 1 to 5 as the cue faded and hunger rose (control fell too).
+  G3r-4 2D: no chime skill (gym lift +0.001 / +0.000 / -0.003 / -0.005 at delays 1 / 2 / 4 / 8, 0 of 20 brains above
+  2 se; `runs/relay-G3/gym-n-buffer-2d.log`). Why, measured: no pool follows the station's direction even when it
+  is shown (next section), so naming the station can't help. G3r-4 in 4D was not run (the same reason); option b
+  (the direction kept in the buffer) would go unused for the same reason.
+
+### The chime on task-trained brains (built; waiting on 5zorro, card G3-b)
+**The AI-LLM's design under carry-on rule R2, vetoable.** The chime as task-gym stages: `scripts/task_gym.py
+--stages chime` (TL's world with G3's chime, delay 2, and buffer, 12 ticks; the cue faded 1 / 0.5 / 0.25 / 0 over
+four stages; scored on the worker's own task pay, as TL's stages) from a pool that does its tasks, then `--deaf`
+(tasks done as saved minus with the chime and buffer zeroed, cue 0, held out) as the measure. The check before it
+(R4): TL's pools, the only task-trained ones, do as many chime tasks with the station's direction shown as without
+it (2D 0.135 vs 0.137, 4D 0.074 vs 0.078; `runs/relay-G3/chime-cue-check-*.json`), so their tasks come from covering
+both stations. The stages wait for a pool that follows a shown direction (cue 1 minus cue 0 at least +0.05: the
+AI-LLM's bar), which is item TL's open problem (cards TL-c, TL-i option c); the run is ~1 h at 16 scenarios (an
+estimate from a timed smoke).
+- **The direction gym (the AI-LLM's design under carry-on rules R2 and R3, vetoable; leg-20261211-170407).** Why no
+  pool follows a shown station (model): in the 2 x 3 work area the two stations are 1-3 steps apart, so a worker
+  near both does tasks without the direction (the escape route). The gym closes it with settings only: the chime
+  stages' stage 1 (random stations shown at cue 1, no memory needed) in a bigger area (`sandbox_width=4,
+  sandbox_depth=5`: the far station 3 + 4 = 7 steps from the post's cell; the AI-LLM's numbers), move rows mutable
+  (`--parts moves`), from TL's 2D pool, 8 generations at 16 scenarios. Measure: the saved pool's cue check (cue 1
+  minus cue 0, held out) against the bar +0.05. Transition points: DG-1 the area's cue check on the start pool;
+  DG-2 the gym run and its cue check, recorded. The chime stages follow only on a pool that passes the bar.
 
 ### G1b, the manager net's memory options in the chime world (waiting on 5zorro, card O3c-m)
 Card O3c-m's memory options for a subnet from another hall (clamp, own memory paused, reset on
@@ -129,7 +154,7 @@ What this means for MR1-MR4:
 | MR2c sparse-food world | parked by 5zorro 2026-11-18 |
 | MR3 G1a the chime gym | done 2026-11-30 (no skill) |
 | MR3 G2 sandboxing first, then the chime; effort | done 2026-12-05 (no skill) |
-| MR3 G3 the scripted chime where guessing costs | in progress (relay item G3: the rerun with per-NPC tasks; G3r-1 the design done 2026-12-11; G3r-3 the gym's per-NPC chime events built and tested 2026-12-11 (`scripts/g1_gym.py` `ChimeWatch`, `tests/test_g1_gym.py`, 2D and 4D); G3r-2 the loop running (`runs/relay-G3/commands.txt` "rerun loop"), then G3r-4); G3 done 2026-12-06 (no skill) |
+| MR3 G3 the scripted chime where guessing costs | waiting on 5zorro (card G3-b): the rerun with per-NPC tasks done 2026-12-11 (G3r-1 to G3r-4 in 2D: no chime skill; 4D not run, since no pool follows a shown direction); the chime stages built ("The chime on task-trained brains"), not run; G3 done 2026-12-06 (no skill) |
 | MR3 G1b the manager net's memory options | waiting on 5zorro (card O3c-m) |
 | The obstruction gym | not started (needs a sight model) |
 | MR4 one brain vs two nets | superseded by plan-occupations O3 (one brain vs two on a real second job) |

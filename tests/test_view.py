@@ -455,3 +455,19 @@ def test_launcher_case_13_is_the_o5s_test_world(tmp_path):
     measured = clonal_world(rules, 0, 4, load_brain_pool(pool(tmp_path, 2))[0]["brain"]).cfg   # as its races build it
     for key in rules:
         assert getattr(sim.cfg, key) == getattr(measured, key), key
+
+
+def test_launcher_case_16_is_the_tl_world(tmp_path):
+    """view-2d.bat's case 16 (the sandbox world plus its EXTRA) must be the TL world its pool was measured in
+    (scripts/tl_world.py at x0.3, the 2D wage 1), as case 13's guard above."""
+    import re
+    import tl_world
+    bat = (Path(__file__).resolve().parent.parent / "view-2d.bat").read_text(encoding="utf-8")
+    base = re.search(r'set "GYMBASE=([^"]*)"', bat).group(1)
+    extra = re.search(r'if "%GYM%"=="tl" \(set "POOL=tl-gym-2d-s2x16b" & set "EXTRA=([^"]*)"\)', bat).group(1)
+    sim, _rec = view.main(["--world", "sandbox", "--pool", str(pool(tmp_path, 2)), "--scale", "0.3",
+                           "--add", extra.replace("%GYMBASE%", base), "--frames", "1"])
+    rules = tl_world.world(0.3, 2, 1.0, tl_world.TL_SET)
+    measured = clonal_world(rules, 0, 4, load_brain_pool(pool(tmp_path, 2))[0]["brain"]).cfg
+    for key in rules:
+        assert getattr(sim.cfg, key) == getattr(measured, key), key

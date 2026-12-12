@@ -184,6 +184,12 @@ def input_groups(cfg) -> tuple:
     return tuple(size for _, _, size in _layout(cfg))
 
 
+def layout(cfg) -> list[tuple]:
+    """The sandbox sense groups in order, as (name, first index within the sandbox senses, size), present groups
+    only: for scripts that place a group's columns in a brain (the public face of `_layout`)."""
+    return _layout(cfg)
+
+
 def _layout(cfg) -> list[tuple]:
     """The sandbox sense groups in order, as (name, first index, size), present groups only: the one place
     their order lives (input_groups and sense read it)."""
@@ -341,6 +347,11 @@ def task_of(sim, npc) -> list | None:
 
 def _chiming(sim, t: list) -> bool:
     return bool(sim.cfg.sandbox_chime) and t[STATION] >= 0 and sim.tick == t[OPENED] - sim.cfg.sandbox_chime_delay
+
+
+def record_chiming(sim, t: list) -> bool:
+    """Whether task record t's chime sounds this tick (a post's or, with sandbox_per_npc, an NPC's record)."""
+    return _chiming(sim, t)
 
 
 def record_workable(sim, t: list) -> bool:
