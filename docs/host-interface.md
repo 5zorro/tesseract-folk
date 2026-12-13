@@ -11,8 +11,8 @@ Sources. Labels follow the project's evidence ranks: **code** = what `sim/` does
 2026-12-05; file and function named), **primary** = a framework's or licence's own text,
 **secondary** = a practitioner essay or community wiki, **model** = the AI-LLM's or the
 game-modding expert's reasoning, a hypothesis until tested. The game-modding expert
-(`.claude/agents/game-modding-expert.md`) was consulted for this draft; the sources it
-relied on are named inline.
+(a private expert persona with researched notes, kept locally) was consulted for this draft;
+the sources it relied on are named inline.
 
 Terms used here:
 - **cell**: one square of the sim's grid (in 4D, one hypercube). The sim's world is
